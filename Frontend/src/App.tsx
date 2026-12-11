@@ -1,6 +1,6 @@
 import { Suspense, lazy, useEffect, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
-import PpsrSheetInspect from './ppsr/PpsrSheetInspect';
+import PpsrSheetInspect from './modules/ppsr/PpsrSheetInspect';
 import KaizenInspectModal from './modules/kaizen/KaizenInspectModal';
 import AccessDeniedModal from './shared/components/AccessDeniedModal';
 import AppShell from './shell/AppShell';
@@ -23,7 +23,7 @@ const KaizenModule = lazy(() => import('./modules/kaizen/KaizenModule'));
 const RedFlagModule = lazy(() => import('./modules/redflag/RedFlagModule'));
 const FiveSModule = lazy(() => import('./modules/fiveS/FiveSModule'));
 const SafetyModule = lazy(() => import('./modules/safety/SafetyModule'));
-const PpsrModule = lazy(() => import('./ppsr/PpsrModule'));
+const PpsrModule = lazy(() => import('./modules/ppsr/PpsrModule'));
 const CftAwardsModule = lazy(() => import('./modules/cft/CftAwardsModule'));
 
 const VALID_MODULES = ['global-dashboard', 'kaizen', 'redflag', 'fives', 'safety', 'ppsr', 'cft-awards'] as const;
