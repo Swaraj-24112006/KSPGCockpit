@@ -107,9 +107,8 @@ export const WeeklyRMDetailModal: React.FC<WeeklyRMDetailModalProps> = ({
                   </Td>
                   <Td
                     numeric
-                    className={`font-semibold ${
-                      w.status === 'SHORTAGE' ? 'text-danger-ink' : 'text-ink'
-                    }`}
+                    className={`font-semibold ${w.status === 'SHORTAGE' ? 'text-danger-ink' : 'text-ink'
+                      }`}
                   >
                     {w.projectedStock.toLocaleString()}
                   </Td>

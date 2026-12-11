@@ -13,7 +13,7 @@ import type {
   UserPersona,
 } from '../types';
 import { normalizeImpactAction, normalizeKaizen, normalizePpsrReport } from './sfcNormalizers';
-
+import { buildKaizenPayload, fetchJsonSafe, fetchPaginatedList, uploadKaizenPhoto } from './sfcHelpers';
 interface SfcContextValue {
   persona: UserPersona;
   setPersona: (p: UserPersona) => void;
@@ -59,16 +59,6 @@ interface SfcContextValue {
 
 const SfcContext = createContext<SfcContextValue | null>(null);
 
-const fetchJsonSafe = async (url: string) => {
-  try {
-    const res = await authFetch(url);
-    if (!res.ok) return null;
-    const contentType = res.headers.get('content-type');
-    return contentType && contentType.includes('application/json') ? await res.json() : null;
-  } catch {
-    return null;
-  }
-};
 
 export function SfcProvider({ children }: { children: React.ReactNode }) {
   const navigate = useNavigate();
@@ -114,27 +104,8 @@ export function SfcProvider({ children }: { children: React.ReactNode }) {
   const fetchAllData = async () => {
     try {
       setIsLoading(true);
-      const dataK = await fetchJsonSafe('/api/v1/kaizens/?all=true');
-      if (dataK) {
-        let rawList: any[] = [];
-        if (Array.isArray(dataK)) rawList = dataK;
-        else if (dataK.data && Array.isArray(dataK.data)) rawList = dataK.data;
-        else if (dataK.results && Array.isArray(dataK.results)) {
-          rawList = [...dataK.results];
-          let nextUrl = dataK.next;
-          while (nextUrl) {
-            const nextPage = await fetchJsonSafe(nextUrl);
-            if (nextPage?.results && Array.isArray(nextPage.results)) {
-              rawList.push(...nextPage.results);
-              nextUrl = nextPage.next;
-            } else if (Array.isArray(nextPage)) {
-              rawList.push(...nextPage);
-              break;
-            } else break;
-          }
-        }
-        setKaizens(rawList.map(normalizeKaizen));
-      }
+      const listK = await fetchPaginatedList('/api/v1/kaizens/?all=true');
+      if (listK) setKaizens(listK.map(normalizeKaizen));
       const dataD = await fetchJsonSafe('/api/v1/kaizens/drafts/');
       if (dataD) {
         const rawDrafts = Array.isArray(dataD.data) ? dataD.data : Array.isArray(dataD) ? dataD : [];
@@ -147,27 +118,8 @@ export function SfcProvider({ children }: { children: React.ReactNode }) {
       const dataS = await fetchJsonSafe('/api/safetyincidents');
       if (dataS?.success && Array.isArray(dataS.data)) setSafetyIncidents(dataS.data);
 
-      const dataP = await fetchJsonSafe('/api/v1/ppsr/reports/?all=true');
-      if (dataP) {
-        let rawReports: any[] = [];
-        if (Array.isArray(dataP)) rawReports = dataP;
-        else if (dataP.data && Array.isArray(dataP.data)) rawReports = dataP.data;
-        else if (dataP.results && Array.isArray(dataP.results)) {
-          rawReports = [...dataP.results];
-          let nextUrl = dataP.next;
-          while (nextUrl) {
-            const nextPage = await fetchJsonSafe(nextUrl);
-            if (nextPage?.results && Array.isArray(nextPage.results)) {
-              rawReports.push(...nextPage.results);
-              nextUrl = nextPage.next;
-            } else if (Array.isArray(nextPage)) {
-              rawReports.push(...nextPage);
-              break;
-            } else break;
-          }
-        }
-        setPpsrReports(rawReports.map(normalizePpsrReport));
-      }
+      const listP = await fetchPaginatedList('/api/v1/ppsr/reports/?all=true');
+      if (listP) setPpsrReports(listP.map(normalizePpsrReport));
       const dataM = await fetchJsonSafe('/api/v1/ppsr/meetings/');
       if (dataM) {
         const rawMtgs = dataM.results || dataM.data || (Array.isArray(dataM) ? dataM : []);
@@ -191,44 +143,6 @@ export function SfcProvider({ children }: { children: React.ReactNode }) {
   };
 
   useEffect(() => { fetchAllData(); }, []);
-
-  const uploadKaizenPhoto = async (kaizenId: string, photoType: 'before' | 'after', file: File) => {
-    const formData = new FormData();
-    formData.append('photo_type', photoType);
-    formData.append('image', file);
-    return authFetch(`/api/v1/kaizens/${kaizenId}/upload-photo/`, { method: 'POST', body: formData });
-  };
-
-  const buildKaizenPayload = (k: Partial<Kaizen>, titleFallback?: string) => {
-    const payload: Record<string, any> = {
-      title: k.title ?? titleFallback,
-      month: k.month || new Date().toLocaleString('en-US', { month: 'long' }),
-      suggestion_date: k.suggestionDate || new Date().toISOString().split('T')[0],
-      problem_before: k.problemBefore || '',
-      counter_measure_after: k.counterMeasureAfter || '',
-      area: k.area || '',
-      mini_factory: k.minifactory || '',
-      location: k.location || '',
-      machine: k.machine || '',
-      closing_target_date: k.closingTargetDate || null,
-      implementation_date: k.implementedDate || null,
-      cost_save: k.costSave ?? 0,
-      idea_by: k.ideaBy || '',
-      implemented_by: k.implementedBy || '',
-      prepared_by: k.preparedBy || '',
-      remark: k.remark || '',
-      result: k.result || '',
-      status: 'draft',
-      classification: 'pending',
-    };
-    if (k.benefits) {
-      payload.benefits = {
-        productivity: Boolean(k.benefits.p), quality: Boolean(k.benefits.q), cost: Boolean(k.benefits.c),
-        delivery: Boolean(k.benefits.d), safety: Boolean(k.benefits.s), morale: Boolean(k.benefits.m),
-      };
-    }
-    return payload;
-  };
 
   const handleSaveDraft = async (draftData: Partial<Kaizen> & { photoBeforeFile?: File; photoAfterFile?: File }) => {
     try {
