@@ -1,21 +1,22 @@
 import React from 'react';
 import {
   AlertTriangle,
-  Factory,
-  Truck,
-  User,
   Building,
-  Clock,
+  Check,
   ChevronDown,
   ChevronRight,
-  Sparkles,
-  Zap,
-  PhoneCall,
+  ClipboardCheck,
+  Clock,
   ExternalLink,
-  Check,
+  Factory,
+  Info,
   Package,
-  Info
+  PhoneCall,
+  Truck,
+  User,
+  Zap
 } from 'lucide-react';
+import { Badge, Banner, Button, Card, Input, Select, Textarea } from '../../../../ui';
 import { ManagementCriticalLossItem } from '../../types';
 
 interface LossCriticalItemCardProps {
@@ -37,24 +38,36 @@ export const LossCriticalItemCard: React.FC<LossCriticalItemCardProps> = ({
   onNavigateToVendorSchedule,
   onNavigateToCockpitFirstFg
 }) => {
+  const isSeverest = item.criticalityLevel === 'SEVEREST_IMMEDIATE_STOPPAGE';
+
+  const decisionTone = (status: string): 'ok' | 'danger' | 'info' => {
+    if (status === 'EXPEDITE_APPROVED') return 'ok';
+    if (status === 'PENDING_EXECUTIVE_DECISION') return 'danger';
+    return 'info';
+  };
+
+  const decisionLabel = (status: string) => {
+    if (status === 'EXPEDITE_APPROVED') return 'Expedite approved';
+    if (status === 'PENDING_EXECUTIVE_DECISION') return 'Pending executive decision';
+    const raw = status.replace(/_/g, ' ').toLowerCase();
+    return raw.charAt(0).toUpperCase() + raw.slice(1);
+  };
+
+  const deliveryLabel = (rating: string) => {
+    const raw = rating.replace(/_/g, ' ').toLowerCase();
+    return raw.charAt(0).toUpperCase() + raw.slice(1);
+  };
+
   return (
-    <div
-      className={`bg-white rounded-xl border transition-all shadow-sm hover:shadow-md overflow-hidden ${
-        item.criticalityLevel === 'SEVEREST_IMMEDIATE_STOPPAGE'
-          ? 'border-rose-300 hover:border-rose-400'
-          : 'border-amber-300 hover:border-amber-400'
-      }`}
-    >
+    <Card padding="none" stripe={isSeverest ? 'danger' : 'warn'}>
       <div
         onClick={onToggle}
-        className="p-4 cursor-pointer hover:bg-slate-50/80 transition flex flex-col lg:flex-row lg:items-center justify-between gap-3 select-none bg-white"
+        className="p-4 cursor-pointer hover:bg-sunken/70 transition-colors flex flex-col lg:flex-row lg:items-center justify-between gap-3 select-none"
       >
         <div className="flex items-start sm:items-center gap-3">
           <div
-            className={`w-10 h-10 rounded-lg flex items-center justify-center font-bold shrink-0 ${
-              item.criticalityLevel === 'SEVEREST_IMMEDIATE_STOPPAGE'
-                ? 'bg-rose-100 text-rose-700 border border-rose-200'
-                : 'bg-amber-100 text-amber-800 border border-amber-200'
+            className={`w-10 h-10 rounded-lg flex items-center justify-center shrink-0 ${
+              isSeverest ? 'bg-danger-tint text-danger-ink' : 'bg-warn-tint text-warn-ink'
             }`}
           >
             <AlertTriangle className="w-5 h-5" />
@@ -62,69 +75,55 @@ export const LossCriticalItemCard: React.FC<LossCriticalItemCardProps> = ({
 
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <span className="font-mono font-bold text-slate-900 text-base">
+              <span className="font-code font-semibold text-ink text-base">
                 {item.componentCode}
               </span>
-              <span className="text-sm font-semibold text-slate-800">
+              <span className="text-sm font-medium text-ink">
                 {item.componentDescription}
               </span>
-              <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-600 border border-slate-200 text-xs font-semibold uppercase">
-                {item.categorySubtype}
-              </span>
+              <Badge tone="neutral">{item.categorySubtype}</Badge>
             </div>
 
-            <div className="flex flex-wrap items-center gap-3 text-xs text-slate-500 mt-1 font-medium">
-              <span className="flex items-center gap-1 text-slate-700">
-                <Building className="w-3.5 h-3.5 text-blue-600" />
-                Vendor: <strong className="text-slate-900">{item.vendorName}</strong>
+            <div className="flex flex-wrap items-center gap-3 text-xs text-ink-muted mt-1">
+              <span className="flex items-center gap-1 text-ink">
+                <Building className="w-3.5 h-3.5 text-brand" />
+                Vendor: <span className="font-semibold">{item.vendorName}</span>
               </span>
-              <span>•</span>
-              <span className="flex items-center gap-1 text-slate-700">
-                <User className="w-3.5 h-3.5 text-amber-600" />
-                Buyer: <strong className="text-slate-900">{item.buyerName}</strong>
+              <span>·</span>
+              <span className="flex items-center gap-1 text-ink">
+                <User className="w-3.5 h-3.5 text-warn-ink" />
+                Buyer: <span className="font-semibold">{item.buyerName}</span>
               </span>
-              <span>•</span>
-              <span className="flex items-center gap-1 text-rose-700 font-bold">
+              <span>·</span>
+              <span className="flex items-center gap-1 text-danger-ink font-semibold">
                 <Clock className="w-3.5 h-3.5" />
-                Worst Stoppage: {item.worstStoppageDay}
+                Worst stoppage: {item.worstStoppageDay}
               </span>
             </div>
           </div>
         </div>
 
-        <div className="flex items-center gap-4 shrink-0 justify-between lg:justify-end border-t lg:border-t-0 pt-2 lg:pt-0 border-slate-200">
+        <div className="flex items-center gap-4 shrink-0 justify-between lg:justify-end border-t lg:border-t-0 pt-2 lg:pt-0 border-line">
           <div className="text-left lg:text-right">
-            <div className="text-xs uppercase font-bold text-slate-500 tracking-wider">
-              Production Loss
-            </div>
-            <div className="text-lg font-black text-rose-700 font-mono">
+            <div className="text-xs font-medium text-ink-muted">Production loss</div>
+            <div className="text-lg font-semibold text-danger-ink tabular-nums">
               -{item.totalProductionLossFGUnits.toLocaleString()} FGs
             </div>
           </div>
 
           <div className="text-left lg:text-right">
-            <div className="text-xs uppercase font-bold text-slate-500 tracking-wider">
-              Value at Risk
-            </div>
-            <div className="text-lg font-black text-amber-700 font-mono">
+            <div className="text-xs font-medium text-ink-muted">Value at risk</div>
+            <div className="text-lg font-semibold text-warn-ink tabular-nums">
               ₹ {(item.totalFinancialLossINR / 100000).toFixed(2)} L
             </div>
           </div>
 
           <div className="flex items-center gap-2">
-            <span
-              className={`px-2.5 py-1 rounded text-xs font-bold uppercase tracking-wider ${
-                item.decisionStatus === 'EXPEDITE_APPROVED'
-                  ? 'bg-emerald-100 text-emerald-800 border border-emerald-300'
-                  : item.decisionStatus === 'PENDING_EXECUTIVE_DECISION'
-                  ? 'bg-rose-100 text-rose-800 border border-rose-300'
-                  : 'bg-blue-100 text-blue-800 border border-blue-300'
-              }`}
-            >
-              {item.decisionStatus.replace(/_/g, ' ')}
-            </span>
+            <Badge tone={decisionTone(item.decisionStatus)}>
+              {decisionLabel(item.decisionStatus)}
+            </Badge>
 
-            <div className="p-1 rounded-lg text-slate-500 hover:text-slate-800">
+            <div className="p-1 rounded-lg text-ink-muted hover:text-ink">
               {isExpanded ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
             </div>
           </div>
@@ -132,145 +131,135 @@ export const LossCriticalItemCard: React.FC<LossCriticalItemCardProps> = ({
       </div>
 
       {isExpanded && (
-        <div className="border-t border-slate-200 bg-slate-50/70 p-5 space-y-5">
+        <div className="border-t border-line bg-sunken p-5 space-y-5">
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
-            {/* Column 1 */}
-            <div className="bg-white border border-slate-200 rounded-lg p-3.5 space-y-2.5 shadow-xs">
-              <div className="text-xs font-bold text-blue-700 uppercase tracking-wider flex items-center gap-1.5 border-b border-slate-200 pb-2">
+            <Card className="p-3.5 space-y-2.5">
+              <div className="text-xs font-semibold text-brand-ink flex items-center gap-1.5 border-b border-line pb-2">
                 <Package className="w-3.5 h-3.5" />
-                1. Stock & Supply Equation
+                1. Stock and supply equation
               </div>
 
               <div className="space-y-1.5 text-xs">
                 <div className="flex justify-between">
-                  <span className="text-slate-500">Physical Stock (MB52):</span>
-                  <span className="font-mono text-slate-900 font-semibold">
+                  <span className="text-ink-muted">Physical stock (MB52):</span>
+                  <span className="tabular-nums text-ink font-medium">
                     {item.currentPhysicalStock.toLocaleString()} {item.uom}
                   </span>
                 </div>
 
                 {item.reservedStock > 0 && (
-                  <div className="flex justify-between text-amber-800">
-                    <span>Reserved for Frozen:</span>
-                    <span className="font-mono font-semibold">
+                  <div className="flex justify-between text-warn-ink">
+                    <span>Reserved for frozen:</span>
+                    <span className="tabular-nums font-medium">
                       -{item.reservedStock.toLocaleString()} {item.uom}
                     </span>
                   </div>
                 )}
 
-                <div className="flex justify-between font-semibold border-t border-slate-200 pt-1">
-                  <span className="text-slate-700">Free Available Stock:</span>
-                  <span className="font-mono text-slate-900 font-bold">
+                <div className="flex justify-between font-semibold border-t border-line pt-1">
+                  <span className="text-ink">Free available stock:</span>
+                  <span className="tabular-nums text-ink">
                     {item.availableFreeStock.toLocaleString()} {item.uom}
                   </span>
                 </div>
 
-                <div className="flex justify-between text-emerald-700">
-                  <span>PO Promised Inward:</span>
-                  <span className="font-mono font-semibold">
+                <div className="flex justify-between text-ok-ink">
+                  <span>PO promised inward:</span>
+                  <span className="tabular-nums font-medium">
                     +{item.scheduledDeliveriesQty.toLocaleString()} {item.uom}
                   </span>
                 </div>
 
-                <div className="flex justify-between font-bold border-t border-slate-200 pt-1 text-slate-800">
-                  <span>Total Available Supply:</span>
-                  <span className="font-mono">
+                <div className="flex justify-between font-semibold border-t border-line pt-1 text-ink">
+                  <span>Total available supply:</span>
+                  <span className="tabular-nums">
                     {item.totalAvailableSupply.toLocaleString()} {item.uom}
                   </span>
                 </div>
 
-                <div className="flex justify-between text-slate-500">
-                  <span>Weekly Gross Demand:</span>
-                  <span className="font-mono font-semibold text-slate-900">
+                <div className="flex justify-between text-ink-muted">
+                  <span>Weekly gross demand:</span>
+                  <span className="tabular-nums font-medium text-ink">
                     {item.totalGrossRequiredQty.toLocaleString()} {item.uom}
                   </span>
                 </div>
 
-                <div className="flex justify-between font-black text-sm border-t-2 border-rose-300 pt-1.5 text-rose-700">
-                  <span>Net Shortfall / Deficit:</span>
-                  <span className="font-mono">
+                <div className="flex justify-between font-semibold text-sm border-t border-danger pt-1.5 text-danger-ink">
+                  <span>Net shortfall / deficit:</span>
+                  <span className="tabular-nums">
                     -{item.netDeficitQty.toLocaleString()} {item.uom}
                   </span>
                 </div>
 
-                <div className="text-xs text-slate-500 pt-1 flex items-center justify-between">
-                  <span>Stock Runout Buffer:</span>
-                  <span className="font-bold text-amber-800 font-mono">
-                    {item.coverageDays} Days of Production
+                <div className="text-xs text-ink-muted pt-1 flex items-center justify-between">
+                  <span>Stock runout buffer:</span>
+                  <span className="font-semibold text-warn-ink tabular-nums">
+                    {item.coverageDays} days of production
                   </span>
                 </div>
               </div>
-            </div>
+            </Card>
 
-            {/* Column 2 */}
-            <div className="bg-white border border-slate-200 rounded-lg p-3.5 space-y-2.5 shadow-xs">
-              <div className="text-xs font-bold text-amber-800 uppercase tracking-wider flex items-center gap-1.5 border-b border-slate-200 pb-2">
+            <Card className="p-3.5 space-y-2.5">
+              <div className="text-xs font-semibold text-warn-ink flex items-center gap-1.5 border-b border-line pb-2">
                 <Truck className="w-3.5 h-3.5" />
-                2. Procurement & Vendor Trace
+                2. Procurement and vendor trace
               </div>
 
               <div className="space-y-2 text-xs">
                 <div>
-                  <div className="text-slate-500 text-xs">Primary Vendor:</div>
-                  <div className="font-bold text-slate-900">
+                  <div className="text-ink-muted text-xs">Primary vendor</div>
+                  <div className="font-semibold text-ink">
                     {item.vendorName}{' '}
-                    <span className="font-mono text-slate-500 font-normal">
+                    <span className="font-code text-ink-muted font-normal">
                       ({item.vendorCode})
                     </span>
                   </div>
-                  <div className="text-xs text-slate-500 flex items-center gap-1 mt-0.5">
-                    <span>📍 {item.vendorCity}</span> • <span>Lead Time: {item.leadTimeDays}d</span>
+                  <div className="text-xs text-ink-muted flex items-center gap-1 mt-0.5">
+                    <span>{item.vendorCity}</span> ·{' '}
+                    <span className="tabular-nums">Lead time: {item.leadTimeDays}d</span>
                   </div>
                 </div>
 
-                <div className="border-t border-slate-200 pt-1.5">
-                  <div className="text-slate-500 text-xs">Category Buyer:</div>
-                  <div className="font-bold text-slate-900 flex items-center gap-1.5">
-                    <User className="w-3 h-3 text-amber-600" />
+                <div className="border-t border-line pt-1.5">
+                  <div className="text-ink-muted text-xs">Category buyer</div>
+                  <div className="font-semibold text-ink flex items-center gap-1.5">
+                    <User className="w-3 h-3 text-warn-ink" />
                     {item.buyerName}
                   </div>
-                  <div className="flex items-center gap-3 text-xs text-slate-500 mt-0.5">
-                    <span className="flex items-center gap-1 text-blue-700 font-medium">
+                  <div className="flex items-center gap-3 text-xs text-brand-ink font-medium mt-0.5">
+                    <span className="flex items-center gap-1 tabular-nums">
                       <PhoneCall className="w-3 h-3" /> {item.buyerPhone}
                     </span>
                   </div>
                 </div>
 
-                <div className="border-t border-slate-200 pt-1.5">
-                  <div className="flex items-center justify-between text-xs text-slate-600 mb-1">
-                    <span>Active PO Delivery Commitments:</span>
-                    <span
-                      className={`px-1.5 py-0.5 rounded text-xs font-bold ${
-                        item.deliveryStatusRating === 'NO_PO_ISSUED'
-                          ? 'bg-rose-100 text-rose-800 border border-rose-200'
-                          : 'bg-blue-100 text-blue-800 border border-blue-200'
-                      }`}
-                    >
-                      {item.deliveryStatusRating.replace(/_/g, ' ')}
-                    </span>
+                <div className="border-t border-line pt-1.5 space-y-1.5">
+                  <div className="flex items-center justify-between text-xs text-ink-muted">
+                    <span>Active PO commitments</span>
+                    <Badge tone={item.deliveryStatusRating === 'NO_PO_ISSUED' ? 'danger' : 'info'}>
+                      {deliveryLabel(item.deliveryStatusRating)}
+                    </Badge>
                   </div>
 
                   {item.activeDeliverySchedules.length === 0 ? (
-                    <div className="p-2 rounded bg-rose-50 border border-rose-200 text-xs text-rose-800 font-medium">
-                      ⚠️ No vendor delivery schedule has been committed in SAP for Week{' '}
-                      {selectedWeekNo}!
-                    </div>
+                    <Banner tone="danger">
+                      No vendor delivery schedule committed in SAP for Week {selectedWeekNo}.
+                    </Banner>
                   ) : (
                     <div className="space-y-1">
                       {item.activeDeliverySchedules.map((s) => (
                         <div
                           key={s.id}
-                          className="p-1.5 rounded bg-slate-50 border border-slate-200 flex items-center justify-between text-xs"
+                          className="p-1.5 rounded bg-sunken border border-line flex items-center justify-between text-xs"
                         >
                           <div>
-                            <span className="font-mono font-bold text-slate-900">
-                              {s.poNumber}
-                            </span>
-                            <span className="text-slate-500 ml-1.5">
+                            <span className="font-code font-semibold text-ink">{s.poNumber}</span>
+                            <span className="text-ink-muted ml-1.5 tabular-nums">
                               {s.expectedDeliveryDate.slice(5)}
                             </span>
                           </div>
-                          <span className="font-mono font-bold text-emerald-700">
+                          <span className="tabular-nums font-semibold text-ok-ink">
                             +{s.promisedQty.toLocaleString()} {item.uom}
                           </span>
                         </div>
@@ -279,157 +268,147 @@ export const LossCriticalItemCard: React.FC<LossCriticalItemCardProps> = ({
                   )}
 
                   {onNavigateToVendorSchedule && (
-                    <button
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      icon={ExternalLink}
+                      className="w-full justify-center mt-1"
                       onClick={() => onNavigateToVendorSchedule(item.componentCode)}
-                      className="mt-2 w-full py-1 rounded bg-slate-100 hover:bg-slate-200 text-blue-700 text-xs font-semibold flex items-center justify-center gap-1 transition border border-slate-200"
                     >
-                      Open Vendor Schedule Manager
-                      <ExternalLink className="w-3 h-3" />
-                    </button>
+                      Open vendor schedule manager
+                    </Button>
                   )}
                 </div>
               </div>
-            </div>
+            </Card>
 
-            {/* Column 3 */}
-            <div className="bg-white border border-slate-200 rounded-lg p-3.5 space-y-2.5 shadow-xs">
-              <div className="text-xs font-bold text-rose-700 uppercase tracking-wider flex items-center gap-1.5 border-b border-slate-200 pb-2">
+            <Card className="p-3.5 space-y-2.5">
+              <div className="text-xs font-semibold text-danger-ink flex items-center gap-1.5 border-b border-line pb-2">
                 <Factory className="w-3.5 h-3.5" />
-                3. Finished Goods & Line Loss
+                3. Finished goods and line loss
               </div>
 
               <div className="space-y-2 text-xs">
                 {item.impactedFGs.map((fg) => (
                   <div
                     key={fg.fgCode}
-                    className="p-2.5 rounded bg-slate-50 border border-slate-200 space-y-1.5"
+                    className="p-2.5 rounded-lg bg-sunken border border-line space-y-1.5"
                   >
-                    <div className="flex items-center justify-between">
-                      <div className="font-bold text-slate-900 truncate max-w-[150px]">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="font-semibold text-ink truncate max-w-[150px]">
                         {fg.fgDescription}
                       </div>
-                      <span className="px-1.5 py-0.5 rounded bg-blue-100 text-blue-800 border border-blue-200 text-xs font-semibold">
-                        {fg.line}
-                      </span>
+                      <Badge tone="info">{fg.line}</Badge>
                     </div>
 
-                    <div className="text-xs text-slate-500 flex items-center justify-between">
-                      <span>OEM Client:</span>
-                      <strong className="text-slate-900">{fg.customerName}</strong>
+                    <div className="text-xs text-ink-muted flex items-center justify-between">
+                      <span>OEM client:</span>
+                      <span className="font-medium text-ink">{fg.customerName}</span>
                     </div>
 
-                    <div className="text-xs text-slate-500 flex items-center justify-between">
-                      <span>Gross Week Target:</span>
-                      <span className="font-mono text-slate-900 font-semibold">
+                    <div className="text-xs text-ink-muted flex items-center justify-between">
+                      <span>Gross week target:</span>
+                      <span className="tabular-nums text-ink font-medium">
                         {fg.weekGrossTarget.toLocaleString()} units
                       </span>
                     </div>
 
-                    <div className="text-xs text-slate-500 flex items-center justify-between">
-                      <span>Max Buildable (Stock+Deliv):</span>
-                      <span className="font-mono text-emerald-700 font-semibold">
+                    <div className="text-xs text-ink-muted flex items-center justify-between">
+                      <span>Max buildable (stock+deliv):</span>
+                      <span className="tabular-nums text-ok-ink font-medium">
                         {fg.maxBuildableWithDeliveries.toLocaleString()} units
                       </span>
                     </div>
 
-                    <div className="flex items-center justify-between border-t border-slate-200 pt-1 text-rose-700 font-bold">
-                      <span>Production Loss:</span>
-                      <span className="font-mono">
+                    <div className="flex items-center justify-between border-t border-line pt-1 text-danger-ink font-semibold">
+                      <span>Production loss:</span>
+                      <span className="tabular-nums">
                         -{fg.productionLossUnits.toLocaleString()} units
                       </span>
                     </div>
 
-                    <div className="flex items-center justify-between text-amber-800 font-bold text-xs">
-                      <span>Revenue at Risk:</span>
-                      <span className="font-mono">
+                    <div className="flex items-center justify-between text-warn-ink font-semibold text-xs">
+                      <span>Revenue at risk:</span>
+                      <span className="tabular-nums">
                         ₹ {(fg.financialLossINR / 100000).toFixed(2)} L
                       </span>
                     </div>
 
-                    <div className="text-xs text-rose-800 bg-rose-50 p-1 rounded border border-rose-200 flex items-center gap-1 font-semibold">
+                    <div className="text-xs text-danger-ink bg-danger-tint p-1.5 rounded border border-line flex items-center gap-1 font-medium">
                       <AlertTriangle className="w-3 h-3 shrink-0" />
-                      <span>Line Stoppage: {fg.stoppageDayEstimate}</span>
+                      <span>Line stoppage: {fg.stoppageDayEstimate}</span>
                     </div>
                   </div>
                 ))}
               </div>
-            </div>
+            </Card>
 
-            {/* Column 4 */}
-            <div className="bg-white border border-slate-200 rounded-lg p-3.5 space-y-2.5 shadow-xs flex flex-col justify-between">
+            <Card className="p-3.5 space-y-2.5 flex flex-col justify-between">
               <div className="space-y-2">
-                <div className="text-xs font-bold text-emerald-800 uppercase tracking-wider flex items-center gap-1.5 border-b border-slate-200 pb-2">
-                  <Sparkles className="w-3.5 h-3.5" />
-                  4. Root Cause & Action Sign-off
+                <div className="text-xs font-semibold text-ok-ink flex items-center gap-1.5 border-b border-line pb-2">
+                  <ClipboardCheck className="w-3.5 h-3.5" />
+                  4. Root cause and action sign-off
                 </div>
 
-                <div className="p-2.5 rounded bg-slate-50 border border-slate-200 space-y-1">
-                  <div className="text-xs uppercase font-bold text-slate-500 flex items-center gap-1">
-                    <Info className="w-3 h-3 text-blue-600" />
-                    Technical Root Cause:
+                <div className="p-2.5 rounded-lg bg-sunken border border-line space-y-1">
+                  <div className="text-xs font-semibold text-ink-muted flex items-center gap-1">
+                    <Info className="w-3 h-3 text-brand" />
+                    Technical root cause
                   </div>
-                  <p className="text-xs text-slate-700 leading-relaxed">
-                    {item.rootCauseDescription}
-                  </p>
+                  <p className="text-xs text-ink leading-relaxed">{item.rootCauseDescription}</p>
                 </div>
 
-                <div className="p-2.5 rounded bg-emerald-50/80 border border-emerald-200 space-y-1">
-                  <div className="text-xs uppercase font-bold text-emerald-800 flex items-center gap-1">
+                <div className="p-2.5 rounded-lg bg-ok-tint border border-line space-y-1">
+                  <div className="text-xs font-semibold text-ok-ink flex items-center gap-1">
                     <Zap className="w-3 h-3" />
-                    Recommended Intervention:
+                    Recommended intervention
                   </div>
-                  <div className="text-xs font-bold text-slate-900">
+                  <div className="text-xs font-semibold text-ink">
                     {item.recommendedActions[0]?.title}
                   </div>
-                  <p className="text-xs text-slate-700">
+                  <p className="text-xs text-ink-muted">
                     {item.recommendedActions[0]?.description}
                   </p>
-                  <div className="flex items-center justify-between text-xs pt-1 border-t border-emerald-200 font-mono">
-                    <span className="text-slate-600">
-                      Expedite Cost: ₹{item.recommendedActions[0]?.costINR.toLocaleString()}
+                  <div className="flex items-center justify-between text-xs pt-1 border-t border-line tabular-nums">
+                    <span className="text-ink-muted">
+                      Expedite cost: ₹{item.recommendedActions[0]?.costINR.toLocaleString()}
                     </span>
-                    <span className="text-emerald-700 font-bold">
-                      Saves: ₹{(item.recommendedActions[0]?.financialValueSavedINR / 100000).toFixed(2)} L
+                    <span className="text-ok-ink font-semibold">
+                      Saves: ₹
+                      {(item.recommendedActions[0]?.financialValueSavedINR / 100000).toFixed(2)} L
                     </span>
                   </div>
                 </div>
               </div>
 
-              <div className="border-t border-slate-200 pt-2 space-y-2">
-                <div className="text-xs font-bold text-slate-700">
-                  Plant Management Decision:
-                </div>
+              <div className="border-t border-line pt-2 space-y-2">
+                <div className="text-xs font-semibold text-ink">Plant management decision</div>
 
-                <select
+                <Select
                   value={item.decisionStatus}
                   onChange={(e) =>
                     onUpdateDecision(item.componentCode, {
                       decisionStatus: e.target.value as any
                     })
                   }
-                  className="w-full bg-white border border-slate-300 text-xs rounded px-2 py-1.5 text-slate-900 font-semibold focus:outline-none focus:border-blue-600 shadow-xs"
                 >
-                  <option value="PENDING_EXECUTIVE_DECISION">
-                    ⏳ Pending Executive Decision
-                  </option>
+                  <option value="PENDING_EXECUTIVE_DECISION">Pending executive decision</option>
                   <option value="EXPEDITE_APPROVED">
-                    ✅ Authorize Dedicated Air Freight / Hot-Shot
+                    Authorize dedicated air freight / hot-shot
                   </option>
                   <option value="STOCK_REALLOCATED">
-                    🔄 Reallocate Buffer Stock from Other Line
+                    Reallocate buffer stock from other line
                   </option>
                   <option value="SECOND_SOURCE_ACTIVATED">
-                    ⚡ Activate Fast-Track Second Source
+                    Activate fast-track second source
                   </option>
-                  <option value="LINE_RESCHEDULED">
-                    📅 Reschedule Assembly Line to Shift 3
-                  </option>
-                </select>
+                  <option value="LINE_RESCHEDULED">Reschedule assembly line to Shift 3</option>
+                </Select>
 
                 <div className="grid grid-cols-2 gap-2 text-xs">
                   <div>
-                    <span className="text-slate-500 text-xs">Action Owner:</span>
-                    <input
+                    <span className="text-ink-muted text-xs block mb-1">Action owner</span>
+                    <Input
                       type="text"
                       value={item.actionOwner || ''}
                       onChange={(e) =>
@@ -438,12 +417,11 @@ export const LossCriticalItemCard: React.FC<LossCriticalItemCardProps> = ({
                         })
                       }
                       placeholder="e.g. Rajesh Kumar"
-                      className="w-full bg-white border border-slate-300 rounded px-2 py-1 text-slate-900 text-xs focus:outline-none focus:border-blue-600 shadow-xs"
                     />
                   </div>
                   <div>
-                    <span className="text-slate-500 text-xs">Target Date:</span>
-                    <input
+                    <span className="text-ink-muted text-xs block mb-1">Target date</span>
+                    <Input
                       type="date"
                       value={item.targetResolutionDate || ''}
                       onChange={(e) =>
@@ -451,14 +429,15 @@ export const LossCriticalItemCard: React.FC<LossCriticalItemCardProps> = ({
                           targetResolutionDate: e.target.value
                         })
                       }
-                      className="w-full bg-white border border-slate-300 rounded px-2 py-1 text-slate-900 text-xs focus:outline-none focus:border-blue-600 shadow-xs"
                     />
                   </div>
                 </div>
 
                 <div>
-                  <span className="text-slate-500 text-xs">Management Directives / Notes:</span>
-                  <textarea
+                  <span className="text-ink-muted text-xs block mb-1">
+                    Management directives / notes
+                  </span>
+                  <Textarea
                     rows={2}
                     value={item.managementNotes || ''}
                     onChange={(e) =>
@@ -466,29 +445,29 @@ export const LossCriticalItemCard: React.FC<LossCriticalItemCardProps> = ({
                         managementNotes: e.target.value
                       })
                     }
-                    placeholder="Directives for supply chain & buyer..."
-                    className="w-full bg-white border border-slate-300 rounded px-2 py-1 text-slate-900 text-xs focus:outline-none focus:border-blue-600 resize-none shadow-xs"
+                    placeholder="Directives for supply chain and buyer..."
                   />
                 </div>
 
-                <div className="flex items-center justify-between text-xs text-emerald-700 font-semibold pt-0.5">
+                <div className="flex items-center justify-between text-xs text-ok-ink font-medium pt-0.5">
                   <span className="flex items-center gap-1">
                     <Check className="w-3 h-3" /> Auto-saved in system
                   </span>
                   {onNavigateToCockpitFirstFg && (
-                    <button
+                    <Button
+                      variant="ghost"
+                      size="sm"
                       onClick={() => onNavigateToCockpitFirstFg(item.impactedFGs[0]?.fgCode)}
-                      className="text-blue-700 hover:underline flex items-center gap-1"
                     >
-                      View in Monday Cockpit →
-                    </button>
+                      View in Monday cockpit →
+                    </Button>
                   )}
                 </div>
               </div>
-            </div>
+            </Card>
           </div>
         </div>
       )}
-    </div>
+    </Card>
   );
 };

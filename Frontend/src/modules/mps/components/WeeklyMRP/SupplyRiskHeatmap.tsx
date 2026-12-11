@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react';
+import { Badge, Button, Card, Input, Select } from '../../../../ui';
 import {
   VendorDeliverySchedule,
   VendorBuyerItem,
@@ -144,167 +145,161 @@ export const SupplyRiskHeatmap: React.FC<SupplyRiskHeatmapProps> = ({
   };
 
   return (
-    <div className="bg-white border border-slate-200 rounded-lg shadow-xs overflow-hidden space-y-3">
-      <div className="p-3.5 bg-gradient-to-r from-slate-900 via-slate-850 to-slate-900 text-white border-b border-slate-800">
+    <Card padding="none" className="space-y-3">
+      <div className="p-3.5 bg-sunken text-ink border-b border-line">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
-            <div className="p-2 rounded-lg bg-rose-500/20 text-rose-400 border border-rose-500/30">
-              <Flame className="w-5 h-5 animate-pulse text-rose-400" />
+            <div className="p-2 rounded-lg bg-danger-tint text-danger-ink shrink-0">
+              <Flame className="w-5 h-5" />
             </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h3 className="font-bold text-sm text-white tracking-tight flex items-center gap-1.5">
-                  Supply Risk Heatmap
-                </h3>
-                <span className="px-2 py-0.5 rounded text-xs font-extrabold bg-rose-500 text-white uppercase tracking-wider">
-                  Overdue Tracker
-                </span>
-                {activeVendorFilter && (
-                  <span className="px-2 py-0.5 rounded text-xs font-bold bg-indigo-500 text-white flex items-center gap-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <h3 className="font-semibold text-sm text-ink">Supply risk heatmap</h3>
+              <Badge tone="danger">Overdue tracker</Badge>
+              {activeVendorFilter && (
+                <Badge tone="info">
+                  <span className="inline-flex items-center gap-1">
                     <span>Filtered: {activeVendorFilter}</span>
                     <button
+                      type="button"
                       onClick={() => onSelectVendorFilter && onSelectVendorFilter(null)}
-                      className="hover:text-rose-200 ml-1 cursor-pointer"
+                      className="hover:opacity-75 ml-1 cursor-pointer"
                       title="Clear vendor filter"
                     >
                       ×
                     </button>
                   </span>
-                )}
-              </div>
+                </Badge>
+              )}
             </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2 text-xs">
-            <div className="flex items-center gap-1.5 bg-slate-800/80 px-2.5 py-1.5 rounded-lg border border-slate-700/60">
-              <span className="text-slate-400 text-xs">Vendors with Overdue:</span>
-              <span className="font-mono font-bold text-rose-400 text-xs">
+            <div className="flex items-center gap-1.5 bg-surface px-2.5 py-1.5 rounded-lg border border-line">
+              <span className="text-ink-muted">Vendors with overdue:</span>
+              <span className="tabular-nums font-semibold text-danger-ink">
                 {metrics.vendorsWithOverdue} / {metrics.totalVendors}
               </span>
             </div>
 
-            <div className="flex items-center gap-1.5 bg-rose-950/60 px-2.5 py-1.5 rounded-lg border border-rose-800/60 text-rose-200 font-medium">
-              <AlertTriangle className="w-3.5 h-3.5 text-rose-400" />
+            <div className="flex items-center gap-1.5 bg-danger-tint px-2.5 py-1.5 rounded-lg border border-line text-danger-ink font-medium">
+              <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
               <span>Overdue POs:</span>
-              <span className="font-mono font-bold text-white text-xs">{metrics.totalOverdueSchedules} Lines</span>
+              <span className="tabular-nums font-semibold">{metrics.totalOverdueSchedules} lines</span>
             </div>
 
-            <div className="flex items-center gap-1.5 bg-slate-800/80 px-2.5 py-1.5 rounded-lg border border-slate-700/60">
-              <span className="text-slate-400 text-xs">Delayed Units:</span>
-              <span className="font-mono font-bold text-amber-300 text-xs">
+            <div className="flex items-center gap-1.5 bg-surface px-2.5 py-1.5 rounded-lg border border-line">
+              <span className="text-ink-muted">Delayed units:</span>
+              <span className="tabular-nums font-semibold text-warn-ink">
                 {metrics.totalOverdueQty.toLocaleString()}
               </span>
             </div>
           </div>
         </div>
 
-        <div className="mt-3 pt-3 border-t border-slate-800/80 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div className="mt-3 pt-3 border-t border-line flex flex-wrap items-center justify-between gap-2 text-xs">
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-xs text-slate-400 font-medium mr-1">Risk Tiers:</span>
+            <span className="text-xs text-ink-muted font-medium mr-1">Risk tiers:</span>
 
-            <button
+            <Button
+              type="button"
+              variant={tierFilter === 'ALL' ? 'primary' : 'secondary'}
+              size="sm"
               onClick={() => setTierFilter('ALL')}
-              className={`px-2.5 py-1 rounded text-xs font-semibold transition-all cursor-pointer ${tierFilter === 'ALL'
-                ? 'bg-white text-slate-900 shadow-xs'
-                : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
-                }`}
             >
-              All Vendors ({metrics.totalVendors})
-            </button>
+              All vendors ({metrics.totalVendors})
+            </Button>
 
-            <button
+            <Button
+              type="button"
+              variant={tierFilter === 'CRITICAL' ? 'danger' : 'secondary'}
+              size="sm"
               onClick={() => setTierFilter('CRITICAL')}
-              className={`px-2.5 py-1 rounded text-xs font-semibold transition-all flex items-center gap-1 cursor-pointer ${tierFilter === 'CRITICAL'
-                ? 'bg-rose-500 text-white shadow-xs'
-                : 'bg-rose-950/50 text-rose-300 border border-rose-800/60 hover:bg-rose-900/60'
-                }`}
             >
-              <span className="w-2 h-2 rounded-full bg-rose-400 animate-ping inline-block" />
-              <span>Critical Overdue ({metrics.criticalCount})</span>
-            </button>
+              Critical overdue ({metrics.criticalCount})
+            </Button>
 
-            <button
+            <Button
+              type="button"
+              variant={tierFilter === 'HIGH' ? 'primary' : 'secondary'}
+              size="sm"
               onClick={() => setTierFilter('HIGH')}
-              className={`px-2.5 py-1 rounded text-xs font-semibold transition-all flex items-center gap-1 cursor-pointer ${tierFilter === 'HIGH'
-                ? 'bg-orange-500 text-white shadow-xs'
-                : 'bg-orange-950/50 text-orange-300 border border-orange-800/60 hover:bg-orange-900/60'
-                }`}
             >
-              <span>High Risk ({metrics.highCount})</span>
-            </button>
+              High risk ({metrics.highCount})
+            </Button>
 
-            <button
+            <Button
+              type="button"
+              variant={tierFilter === 'MEDIUM' ? 'primary' : 'secondary'}
+              size="sm"
               onClick={() => setTierFilter('MEDIUM')}
-              className={`px-2.5 py-1 rounded text-xs font-semibold transition-all flex items-center gap-1 cursor-pointer ${tierFilter === 'MEDIUM'
-                ? 'bg-amber-500 text-white shadow-xs'
-                : 'bg-amber-950/50 text-amber-300 border border-amber-800/60 hover:bg-amber-900/60'
-                }`}
             >
-              <span>Moderate Watch ({metrics.mediumCount})</span>
-            </button>
+              Moderate watch ({metrics.mediumCount})
+            </Button>
 
-            <button
+            <Button
+              type="button"
+              variant={tierFilter === 'LOW' ? 'primary' : 'secondary'}
+              size="sm"
+              icon={CheckCircle2}
               onClick={() => setTierFilter('LOW')}
-              className={`px-2.5 py-1 rounded text-xs font-semibold transition-all flex items-center gap-1 cursor-pointer ${tierFilter === 'LOW'
-                ? 'bg-emerald-600 text-white shadow-xs'
-                : 'bg-emerald-950/50 text-emerald-300 border border-emerald-800/60 hover:bg-emerald-900/60'
-                }`}
             >
-              <CheckCircle2 className="w-3 h-3 text-emerald-400" />
-              <span>Safe / On-Track ({metrics.lowCount})</span>
-            </button>
+              Safe / on-track ({metrics.lowCount})
+            </Button>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <div className="relative">
-              <Search className="w-3 h-3 text-slate-400 absolute left-2 top-1/2 -translate-y-1/2" />
-              <input
+              <Search className="w-3.5 h-3.5 text-ink-faint absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <Input
                 type="text"
                 placeholder="Search vendor / part..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                className="pl-6 pr-5 py-1 text-xs bg-slate-800 border border-slate-700 text-white rounded focus:outline-none focus:border-blue-400 w-36 focus:w-48 transition-all"
+                className="pl-8 pr-6 w-44"
               />
               {searchTerm && (
                 <button
+                  type="button"
                   onClick={() => setSearchTerm('')}
-                  className="absolute right-1.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white text-xs cursor-pointer"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 text-ink-faint hover:text-ink text-xs cursor-pointer"
                 >
                   ×
                 </button>
               )}
             </div>
 
-            <select
+            <Select
               value={buyerFilter}
               onChange={(e) => setBuyerFilter(e.target.value)}
-              className="bg-slate-800 border border-slate-700 text-slate-200 text-xs rounded px-2 py-1 focus:outline-none cursor-pointer"
+              className="w-auto"
             >
-              <option value="ALL">All Buyers</option>
+              <option value="ALL">All buyers</option>
               {buyerOptions.map((b) => (
                 <option key={b} value={b}>
                   {b.split('(')[0]}
                 </option>
               ))}
-            </select>
+            </Select>
 
-            <div className="flex items-center bg-slate-800 p-0.5 rounded border border-slate-700 text-xs">
-              <button
+            <div className="flex items-center bg-surface p-0.5 rounded-lg border border-line gap-0.5">
+              <Button
+                type="button"
+                variant={viewMode === 'HEATMAP_GRID' ? 'primary' : 'ghost'}
+                size="sm"
                 onClick={() => setViewMode('HEATMAP_GRID')}
-                className={`px-2 py-0.5 rounded font-medium transition-colors cursor-pointer ${viewMode === 'HEATMAP_GRID' ? 'bg-slate-700 text-white font-bold' : 'text-slate-400 hover:text-white'
-                  }`}
-                title="Heatmap Tiles View"
+                title="Heatmap tiles view"
               >
                 Tiles
-              </button>
-              <button
+              </Button>
+              <Button
+                type="button"
+                variant={viewMode === 'TABLE' ? 'primary' : 'ghost'}
+                size="sm"
                 onClick={() => setViewMode('TABLE')}
-                className={`px-2 py-0.5 rounded font-medium transition-colors cursor-pointer ${viewMode === 'TABLE' ? 'bg-slate-700 text-white font-bold' : 'text-slate-400 hover:text-white'
-                  }`}
-                title="Detailed Table View"
+                title="Detailed table view"
               >
                 Table
-              </button>
+              </Button>
             </div>
           </div>
         </div>
@@ -331,6 +326,6 @@ export const SupplyRiskHeatmap: React.FC<SupplyRiskHeatmapProps> = ({
           onSelectVendorFilter={onSelectVendorFilter}
         />
       )}
-    </div>
+    </Card>
   );
 };

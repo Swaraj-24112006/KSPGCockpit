@@ -1,5 +1,6 @@
 import React from 'react';
-import { Download, FileSpreadsheet, FileText, Info, Loader2, Upload, X } from 'lucide-react';
+import { Download, FileSpreadsheet, Upload, X } from 'lucide-react';
+import { Banner, Button, Dialog, Field, Input, Select, Textarea } from '../../../../ui';
 import { MB51TransactionItem } from '../../types';
 import { todayISO } from '../../utils/dateContext';
 
@@ -20,151 +21,123 @@ export const MB51AddModal: React.FC<MB51AddModalProps> = ({
   onClose,
   onSubmit
 }) => {
-  if (!isOpen) return null;
-
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-      <div className="bg-white rounded-xl shadow-xl max-w-lg w-full p-6 border border-slate-200 animate-in fade-in zoom-in-95 duration-150">
-        <h2 className="text-lg font-bold text-slate-900 mb-4 flex items-center gap-2">
-          <FileText className="w-5 h-5 text-blue-600" />
-          Add SAP MB51 Material Document
-        </h2>
-
-        <form onSubmit={onSubmit} className="space-y-4">
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Material Document No *</label>
-              <input
-                type="text"
-                required
-                value={formData.materialDocument || ''}
-                onChange={(e) => setFormData({ ...formData, materialDocument: e.target.value })}
-                placeholder="e.g. 5000210080"
-                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 font-mono"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Posting Date *</label>
-              <input
-                type="date"
-                required
-                value={formData.postingDate || ''}
-                onChange={(e) => setFormData({ ...formData, postingDate: e.target.value })}
-                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 font-mono"
-              />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Movement Type *</label>
-              <select
-                value={formData.movementType || '101'}
-                onChange={(e) => setFormData({ ...formData, movementType: e.target.value })}
-                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 bg-white font-mono font-bold"
-              >
-                <option value="101">101 - Goods Receipt</option>
-                <option value="601">601 - Goods Issue / Dispatch</option>
-              </select>
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Part Number *</label>
-              <input
-                type="text"
-                required
-                value={formData.partNumber || ''}
-                onChange={(e) => setFormData({ ...formData, partNumber: e.target.value })}
-                placeholder="e.g. 7.06496.03.0 (FG) or 100201 (RM)"
-                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 font-mono"
-              />
-            </div>
-          </div>
-
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">Material Description</label>
-            <input
+    <Dialog
+      open={isOpen}
+      onClose={onClose}
+      title="Add SAP MB51 material document"
+      size="md"
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button type="submit" form="mb51-add-form" variant="primary" loading={isSubmitting}>
+            Save material doc
+          </Button>
+        </>
+      }
+    >
+      <form id="mb51-add-form" onSubmit={onSubmit} className="space-y-4">
+        <div className="grid grid-cols-2 gap-4">
+          <Field label="Material document no" required>
+            <Input
               type="text"
-              value={formData.materialDescription || ''}
-              onChange={(e) => setFormData({ ...formData, materialDescription: e.target.value })}
-              placeholder="e.g. Vacuum Pump Panther 2.0L"
-              className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+              required
+              value={formData.materialDocument || ''}
+              onChange={(e) => setFormData({ ...formData, materialDocument: e.target.value })}
+              placeholder="e.g. 5000210080"
+              className="font-code"
             />
-          </div>
+          </Field>
+          <Field label="Posting date" required>
+            <Input
+              type="date"
+              required
+              value={formData.postingDate || ''}
+              onChange={(e) => setFormData({ ...formData, postingDate: e.target.value })}
+            />
+          </Field>
+        </div>
 
-          <div className="grid grid-cols-3 gap-4">
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Quantity *</label>
-              <input
-                type="number"
-                required
-                value={formData.quantity ?? 1000}
-                onChange={(e) => setFormData({ ...formData, quantity: parseFloat(e.target.value) || 0 })}
-                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 font-mono"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">UOM *</label>
-              <input
-                type="text"
-                value={formData.uom || 'PC'}
-                onChange={(e) => setFormData({ ...formData, uom: e.target.value })}
-                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Storage Location</label>
-              <input
-                type="text"
-                value={formData.storageLocation || 'SL01'}
-                onChange={(e) => setFormData({ ...formData, storageLocation: e.target.value })}
-                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 font-mono"
-              />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Partner / Vendor / Line</label>
-              <input
-                type="text"
-                value={formData.vendorOrCustomer || ''}
-                onChange={(e) => setFormData({ ...formData, vendorOrCustomer: e.target.value })}
-                placeholder="e.g. Endurance Technologies / Tata Motors"
-                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">PO / Prod Order No</label>
-              <input
-                type="text"
-                value={formData.poOrOrderNumber || ''}
-                onChange={(e) => setFormData({ ...formData, poOrOrderNumber: e.target.value })}
-                placeholder="e.g. PO-4500091211"
-                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 font-mono"
-              />
-            </div>
-          </div>
-
-          <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-200">
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 rounded-lg transition-colors"
+        <div className="grid grid-cols-2 gap-4">
+          <Field label="Movement type" required>
+            <Select
+              value={formData.movementType || '101'}
+              onChange={(e) => setFormData({ ...formData, movementType: e.target.value })}
             >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={isSubmitting}
-              className="flex items-center gap-2 px-5 py-2 text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-50 rounded-lg shadow-sm transition-colors"
-            >
-              {isSubmitting && <Loader2 className="w-4 h-4 animate-spin" />}
-              Save Material Doc
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
+              <option value="101">101 - Goods Receipt</option>
+              <option value="601">601 - Goods Issue / Dispatch</option>
+            </Select>
+          </Field>
+          <Field label="Part number" required>
+            <Input
+              type="text"
+              required
+              value={formData.partNumber || ''}
+              onChange={(e) => setFormData({ ...formData, partNumber: e.target.value })}
+              placeholder="e.g. 7.06496.03.0 or 100201"
+              className="font-code"
+            />
+          </Field>
+        </div>
+
+        <Field label="Material description">
+          <Input
+            type="text"
+            value={formData.materialDescription || ''}
+            onChange={(e) => setFormData({ ...formData, materialDescription: e.target.value })}
+            placeholder="e.g. Vacuum Pump Panther 2.0L"
+          />
+        </Field>
+
+        <div className="grid grid-cols-3 gap-4">
+          <Field label="Quantity" required>
+            <Input
+              type="number"
+              required
+              value={formData.quantity ?? 1000}
+              onChange={(e) => setFormData({ ...formData, quantity: parseFloat(e.target.value) || 0 })}
+              className="tabular-nums"
+            />
+          </Field>
+          <Field label="UOM" required>
+            <Input
+              type="text"
+              value={formData.uom || 'PC'}
+              onChange={(e) => setFormData({ ...formData, uom: e.target.value })}
+            />
+          </Field>
+          <Field label="Storage location">
+            <Input
+              type="text"
+              value={formData.storageLocation || 'SL01'}
+              onChange={(e) => setFormData({ ...formData, storageLocation: e.target.value })}
+            />
+          </Field>
+        </div>
+
+        <div className="grid grid-cols-2 gap-4">
+          <Field label="Partner / vendor / line">
+            <Input
+              type="text"
+              value={formData.vendorOrCustomer || ''}
+              onChange={(e) => setFormData({ ...formData, vendorOrCustomer: e.target.value })}
+              placeholder="e.g. Endurance Technologies / Tata Motors"
+            />
+          </Field>
+          <Field label="PO / prod order no">
+            <Input
+              type="text"
+              value={formData.poOrOrderNumber || ''}
+              onChange={(e) => setFormData({ ...formData, poOrOrderNumber: e.target.value })}
+              placeholder="e.g. PO-4500091211"
+              className="font-code"
+            />
+          </Field>
+        </div>
+      </form>
+    </Dialog>
   );
 };
 
@@ -195,33 +168,48 @@ export const MB51UploadModal: React.FC<MB51UploadModalProps> = ({
   onClose,
   onSubmit
 }) => {
-  if (!isOpen) return null;
-
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-      <div className="bg-white rounded-xl shadow-xl max-w-xl w-full p-6 border border-slate-200 animate-in fade-in zoom-in-95 duration-150 max-h-[90vh] overflow-y-auto">
-        <div className="flex items-start justify-between gap-4 mb-3">
-          <div>
-            <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2">
-              <Upload className="w-5 h-5 text-blue-600" />
-              Upload SAP MB51 Movement Report
-            </h2>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Import SAP MB51 material documents (.csv, .xlsx, .tsv). Auto-classifies 101 receipts and 601 dispatches.
-            </p>
-          </div>
-          <button
+    <Dialog
+      open={isOpen}
+      onClose={onClose}
+      title="Upload SAP MB51 movement report"
+      size="lg"
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button
+            type="submit"
+            form="mb51-upload-form"
+            variant="primary"
+            icon={Upload}
+            loading={isSubmitting}
+            disabled={!selectedFile && !csvInput.trim()}
+          >
+            {isSubmitting ? 'Uploading & processing...' : 'Process MB51 upload'}
+          </Button>
+        </>
+      }
+    >
+      <div className="space-y-4 max-h-[70vh] overflow-y-auto pr-1">
+        <div className="flex items-center justify-between gap-3">
+          <p className="text-xs text-ink-muted">
+            Import SAP MB51 material documents (.csv, .xlsx, .tsv). Auto-classifies 101 receipts and 601 dispatches.
+          </p>
+          <Button
             type="button"
+            variant="secondary"
+            size="sm"
+            icon={Download}
             onClick={onDownloadTemplate}
-            className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-blue-700 bg-blue-50 hover:bg-blue-100 rounded-lg border border-blue-200 transition-colors"
             title="Download sample MB51 CSV template"
           >
-            <Download className="w-3.5 h-3.5" />
             Template
-          </button>
+          </Button>
         </div>
 
-        <form onSubmit={onSubmit} className="space-y-4">
+        <form id="mb51-upload-form" onSubmit={onSubmit} className="space-y-4">
           <div
             onDragOver={(e) => { e.preventDefault(); setIsDragging(true); }}
             onDragLeave={() => setIsDragging(false)}
@@ -232,12 +220,12 @@ export const MB51UploadModal: React.FC<MB51UploadModalProps> = ({
                 setSelectedFile(e.dataTransfer.files[0]);
               }
             }}
-            className={`border-2 border-dashed rounded-xl p-5 text-center transition-all ${
+            className={`border border-dashed rounded-lg p-5 text-center transition-colors ${
               isDragging
-                ? 'border-blue-500 bg-blue-50/70 scale-[1.01]'
+                ? 'border-brand bg-brand-tint'
                 : selectedFile
-                ? 'border-emerald-400 bg-emerald-50/40'
-                : 'border-slate-300 hover:border-blue-400 bg-slate-50/60'
+                ? 'border-ok bg-ok-tint'
+                : 'border-control bg-canvas hover:bg-sunken/40'
             }`}
           >
             <input
@@ -252,33 +240,34 @@ export const MB51UploadModal: React.FC<MB51UploadModalProps> = ({
               }}
             />
             <label htmlFor="mb51-file-input" className="cursor-pointer flex flex-col items-center justify-center gap-1.5">
-              <FileSpreadsheet className={`w-9 h-9 ${selectedFile ? 'text-emerald-600' : 'text-blue-600'}`} />
-              <div className="text-xs font-semibold text-slate-800">
+              <FileSpreadsheet className={`w-8 h-8 ${selectedFile ? 'text-ok' : 'text-brand'}`} />
+              <div className="text-xs font-medium text-ink">
                 {selectedFile ? (
-                  <span className="text-emerald-800 font-bold">{selectedFile.name}</span>
+                  <span className="text-ok-ink font-semibold">{selectedFile.name}</span>
                 ) : (
                   'Click to browse or drag & drop SAP MB51 file (.csv, .xlsx)'
                 )}
               </div>
-              <div className="text-xs text-slate-500">
-                {selectedFile ? `${(selectedFile.size / 1024).toFixed(1)} KB — Ready to upload` : 'Supports Excel spreadsheets and standard CSV / TSV exports'}
+              <div className="text-xs text-ink-muted">
+                {selectedFile ? `${(selectedFile.size / 1024).toFixed(1)} KB — Ready to upload` : 'Supports Excel spreadsheets and CSV / TSV exports'}
               </div>
             </label>
             {selectedFile && (
-              <button
+              <Button
                 type="button"
+                variant="ghost"
+                size="sm"
+                icon={X}
                 onClick={() => setSelectedFile(null)}
-                className="mt-2.5 inline-flex items-center gap-1 text-xs font-semibold text-rose-600 hover:text-rose-700 bg-rose-50 hover:bg-rose-100 px-2 py-0.5 rounded transition-colors"
+                className="mt-2 text-danger-ink"
               >
-                <X className="w-3 h-3" />
                 Remove file
-              </button>
+              </Button>
             )}
           </div>
 
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">Or Paste CSV / Tab-Separated Data</label>
-            <textarea
+          <Field label="Or paste CSV / tab-separated data">
+            <Textarea
               rows={4}
               value={csvInput}
               onChange={(e) => setCsvInput(e.target.value)}
@@ -288,44 +277,20 @@ export const MB51UploadModal: React.FC<MB51UploadModalProps> = ({
                   ? 'File selected above. Clear file to paste raw text manually.'
                   : `MatDoc,PostingDate,Mvt,PartNumber,Description,Qty,UOM,SLOC,Partner\n5000210031,${todayISO()},101,7.06496.03.0,Vacuum Pump Panther,1500,PC,FG01,Line A-PMP2\n5000210032,${todayISO()},101,100201,Die-Cast Aluminum Housing,3000,PC,SL01,Endurance Tech\n5000210033,${todayISO()},601,7.06496.03.0,Vacuum Pump Panther,2600,PC,FG01,Tata Motors`
               }
-              className={`w-full p-3 text-xs border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 font-mono ${
-                selectedFile ? 'bg-slate-100 text-slate-400 cursor-not-allowed' : 'bg-white'
-              }`}
+              className="text-xs font-code"
             />
-          </div>
+          </Field>
 
-          <div className="bg-slate-50 border border-slate-200 rounded-lg p-3 text-xs text-slate-700 space-y-1">
-            <div className="font-semibold text-slate-800 flex items-center gap-1.5">
-              <Info className="w-3.5 h-3.5 text-blue-600" />
-              SAP Movement Classification Rules:
-            </div>
-            <ul className="list-disc list-inside text-xs text-slate-600 space-y-0.5">
-              <li><strong>101 Movement + Prefix '7'</strong>: Finished Goods Production Receipt</li>
-              <li><strong>101 Movement + Non-'7'</strong>: RM / PM Inward Vendor Receipt</li>
-              <li><strong>601 Movement</strong>: Finished Goods Customer Dispatch / Issue</li>
-              <li>All files are stored in MinIO storage and tracked with a unique Upload Batch ID</li>
+          <Banner tone="info" title="SAP movement classification rules">
+            <ul className="list-disc list-inside text-xs space-y-0.5 mt-1">
+              <li>101 movement + prefix 7: Finished Goods production receipt</li>
+              <li>101 movement + non-7: RM / PM inward vendor receipt</li>
+              <li>601 movement: Finished Goods customer dispatch / issue</li>
+              <li>All files are stored in MinIO storage and tracked with an upload batch ID</li>
             </ul>
-          </div>
-
-          <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-200">
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 rounded-lg transition-colors"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={isSubmitting || (!selectedFile && !csvInput.trim())}
-              className="flex items-center gap-2 px-5 py-2 text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-50 rounded-lg shadow-sm transition-colors"
-            >
-              {isSubmitting && <Loader2 className="w-4 h-4 animate-spin" />}
-              {isSubmitting ? 'Uploading & Processing...' : 'Process MB51 Upload'}
-            </button>
-          </div>
+          </Banner>
         </form>
       </div>
-    </div>
+    </Dialog>
   );
 };

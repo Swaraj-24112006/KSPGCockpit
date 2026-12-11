@@ -5,38 +5,33 @@ import {
   ChevronUp,
   Clock,
   Layers,
-  Loader2,
   Sun
 } from 'lucide-react';
+import { Badge, Banner, Button, Card, Table, Td, Th, Tr } from '../../../../ui';
 import { CapacityCriticality, LineCapacitySummary } from '../../types';
 
-const CRITICALITY_STYLES: Record<
+const CRITICALITY_BADGE: Record<
   CapacityCriticality,
-  {
-    card: string;
-    badge: string;
-    bar: string;
-    label: string;
-  }
+  { tone: 'danger' | 'warn' | 'ok'; bar: string; stripe: 'danger' | 'warn' | 'ok'; label: string }
 > = {
   CRITICAL: {
-    card: 'border-rose-300 bg-rose-50/35 ring-1 ring-rose-200',
-    badge: 'bg-rose-600 text-white border-rose-700',
-    bar: 'bg-rose-600',
-    label: 'CRITICAL',
+    tone: 'danger',
+    bar: 'bg-danger',
+    stripe: 'danger',
+    label: 'Critical'
   },
   MEDIUM: {
-    card: 'border-amber-300 bg-amber-50/30 ring-1 ring-amber-200',
-    badge: 'bg-amber-500 text-white border-amber-600',
-    bar: 'bg-amber-500',
-    label: 'MEDIUM',
+    tone: 'warn',
+    bar: 'bg-warn',
+    stripe: 'warn',
+    label: 'Medium'
   },
   LOW: {
-    card: 'border-emerald-200 bg-white',
-    badge: 'bg-emerald-600 text-white border-emerald-700',
-    bar: 'bg-emerald-500',
-    label: 'LOW',
-  },
+    tone: 'ok',
+    bar: 'bg-ok',
+    stripe: 'ok',
+    label: 'Low'
+  }
 };
 
 interface LineCapacityCardProps {
@@ -60,33 +55,32 @@ export const LineCapacityCard: React.FC<LineCapacityCardProps> = ({
   onToggleExpand,
   onToggleSunday
 }) => {
-  const style = CRITICALITY_STYLES[line.criticality];
+  const style = CRITICALITY_BADGE[line.criticality];
   const isOverThree = line.requiredShiftsPerDay > shiftsLimitPerDay;
   const cappedBarWidth = Math.min(100, Math.max(0, line.utilizationPct));
 
   return (
-    <div className={`rounded-xl border p-4 shadow-sm transition-all space-y-3 ${style.card}`}>
+    <Card stripe={style.stripe} className="space-y-3">
       <div className="flex items-start justify-between gap-3">
         <div>
           <div className="flex items-center gap-2 flex-wrap">
-            <h3 className="text-base font-extrabold text-slate-900">{line.line}</h3>
-            <span className="text-xs font-medium px-2 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200">
+            <h3 className="text-base font-semibold text-ink">{line.line}</h3>
+            <Badge tone="neutral">
               {(line.miniFactory || 'Pumps_Division').replace(/_/g, ' ')}
-            </span>
-            <span
-              className={`text-xs font-extrabold uppercase px-2 py-0.5 rounded border ${style.badge}`}
-            >
+            </Badge>
+            <Badge tone={style.tone}>
               {style.label}
-              {isOverThree ? ` • >${shiftsLimitPerDay} SHIFTS/DAY` : ''}
-            </span>
+              {isOverThree ? ` · >${shiftsLimitPerDay} shifts/day` : ''}
+            </Badge>
           </div>
-          <div className="text-xs text-slate-500 mt-1 flex items-center gap-2 flex-wrap">
+          <div className="text-xs text-ink-muted mt-1 flex items-center gap-2 flex-wrap tabular-nums">
             <span>{line.fgItems.length} FG(s) assigned</span>
-            <span>•</span>
+            <span>·</span>
             <span>
               {line.materialLostDays > 0 ? (
-                <span className="font-semibold text-rose-700">
-                  {line.scheduledWorkingDaysCount}d → {line.workingDaysCount}d effective (-{line.materialLostDays}d material delay)
+                <span className="font-semibold text-danger-ink">
+                  {line.scheduledWorkingDaysCount}d → {line.workingDaysCount}d effective (-
+                  {line.materialLostDays}d material delay)
                 </span>
               ) : (
                 <>
@@ -99,83 +93,80 @@ export const LineCapacityCard: React.FC<LineCapacityCardProps> = ({
         </div>
 
         <div className="flex flex-col items-end gap-1 shrink-0">
-          <button
+          <Button
             type="button"
-            disabled={!canManage || isToggling || !hasDefinedWeeks || line.line === 'Unassigned'}
+            variant={line.sundayEnabled ? 'primary' : 'secondary'}
+            size="sm"
+            icon={Sun}
+            loading={isToggling}
+            disabled={
+              !canManage || isToggling || !hasDefinedWeeks || line.line === 'Unassigned'
+            }
             onClick={() => onToggleSunday(line.line, !line.sundayEnabled)}
             title={
               !hasDefinedWeeks
                 ? 'Define calendar weeks for this month before toggling Sunday operation'
                 : line.line === 'Unassigned'
-                ? 'Assign an FG Header & Line before toggling Sunday operation'
+                ? 'Assign an FG header and line before toggling Sunday operation'
                 : canManage
                 ? `Toggle Sunday operation for ${line.line} in W${line.weekNo}`
                 : 'Production role required to toggle Sunday operation'
             }
-            className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold border transition-colors ${
-              line.sundayEnabled
-                ? 'bg-indigo-600 text-white border-indigo-700 hover:bg-indigo-700'
-                : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'
-            } disabled:opacity-50 disabled:cursor-not-allowed`}
           >
-            {isToggling ? (
-              <Loader2 className="w-3.5 h-3.5 animate-spin" />
-            ) : (
-              <Sun className={`w-3.5 h-3.5 ${line.sundayEnabled ? 'text-amber-300' : 'text-slate-400'}`} />
-            )}
-            <span>Sunday: {line.sundayEnabled ? 'ON' : 'OFF'}</span>
-          </button>
-          <span className="text-xs text-slate-400">Saved per week (W{line.weekNo})</span>
+            Sunday: {line.sundayEnabled ? 'ON' : 'OFF'}
+          </Button>
+          <span className="text-xs text-ink-faint tabular-nums">
+            Saved per week (W{line.weekNo})
+          </span>
         </div>
       </div>
 
       <div>
         <div className="flex items-center justify-between text-xs mb-1">
-          <span className="font-semibold text-slate-700">Capacity Utilization</span>
+          <span className="font-semibold text-ink">Capacity utilization</span>
           <span
-            className={`font-mono font-extrabold ${
+            className={`tabular-nums font-semibold ${
               line.utilizationPct > 100
-                ? 'text-rose-700'
+                ? 'text-danger-ink'
                 : line.utilizationPct >= 85
-                ? 'text-amber-700'
-                : 'text-emerald-700'
+                ? 'text-warn-ink'
+                : 'text-ok-ink'
             }`}
           >
             {line.utilizationPct.toFixed(1)}%
           </span>
         </div>
-        <div className="w-full h-2.5 bg-slate-200/80 rounded-full overflow-hidden">
-          <div
-            className={`h-full transition-all duration-300 ${style.bar}`}
-            style={{ width: `${cappedBarWidth}%` }}
-          />
+        <div className="w-full h-2.5 bg-sunken rounded overflow-hidden border border-line">
+          <div className={`h-full ${style.bar}`} style={{ width: `${cappedBarWidth}%` }} />
         </div>
       </div>
 
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
-        <div className="bg-white/90 p-2.5 rounded-lg border border-slate-200/80">
-          <div className="text-xs text-slate-500">Balance to Build</div>
-          <div className="font-mono font-bold text-slate-900 mt-0.5">
+        <div className="bg-sunken p-2.5 rounded-lg border border-line">
+          <div className="text-xs text-ink-muted">Balance to build</div>
+          <div className="tabular-nums font-semibold text-ink mt-0.5">
             {line.totalBalanceQty.toLocaleString()} pcs
           </div>
-          <div className="text-xs text-slate-500 font-medium">
+          <div className="text-xs text-ink-muted tabular-nums">
             Gross {line.totalGrossTarget.toLocaleString()}
-            {line.totalActualProd > 0 ? ` • -${line.totalActualProd.toLocaleString()} 101` : ''}
-            {line.totalPriorBacklog > 0 ? ` (+${line.totalPriorBacklog.toLocaleString()} bklg)` : ''}
+            {line.totalActualProd > 0 ? ` · -${line.totalActualProd.toLocaleString()} 101` : ''}
+            {line.totalPriorBacklog > 0
+              ? ` (+${line.totalPriorBacklog.toLocaleString()} bklg)`
+              : ''}
           </div>
         </div>
 
-        <div className="bg-white/90 p-2.5 rounded-lg border border-slate-200/80">
-          <div className="text-xs text-slate-500 flex items-center gap-1">
-            <Clock className="w-3 h-3 text-slate-400" />
-            Hours (Req / Avail)
+        <div className="bg-sunken p-2.5 rounded-lg border border-line">
+          <div className="text-xs text-ink-muted flex items-center gap-1">
+            <Clock className="w-3 h-3 text-ink-faint" />
+            Hours (req / avail)
           </div>
-          <div className="font-mono font-bold text-slate-900 mt-0.5">
+          <div className="tabular-nums font-semibold text-ink mt-0.5">
             {line.totalRequiredHours.toFixed(1)} / {line.availableHours.toFixed(1)}h
           </div>
           <div
-            className={`text-xs font-mono font-semibold ${
-              line.spareHours < 0 ? 'text-rose-700' : 'text-emerald-700'
+            className={`text-xs tabular-nums font-semibold ${
+              line.spareHours < 0 ? 'text-danger-ink' : 'text-ok-ink'
             }`}
           >
             {line.spareHours < 0
@@ -184,77 +175,82 @@ export const LineCapacityCard: React.FC<LineCapacityCardProps> = ({
           </div>
         </div>
 
-        <div className="bg-white/90 p-2.5 rounded-lg border border-slate-200/80">
-          <div className="text-xs text-slate-500">Weekly Shifts</div>
-          <div className="font-mono font-bold text-slate-900 mt-0.5">
+        <div className="bg-sunken p-2.5 rounded-lg border border-line">
+          <div className="text-xs text-ink-muted">Weekly shifts</div>
+          <div className="tabular-nums font-semibold text-ink mt-0.5">
             {line.totalRequiredShifts.toFixed(2)} / {line.availableShifts}
           </div>
-          <div className="text-xs text-slate-500">
-            @ {line.hoursPerShift}h / shift
-          </div>
+          <div className="text-xs text-ink-muted tabular-nums">@ {line.hoursPerShift}h / shift</div>
         </div>
 
         <div
-          className={`p-2.5 rounded-lg border ${
-            isOverThree
-              ? 'bg-rose-100/80 border-rose-300'
-              : 'bg-white/90 border-slate-200/80'
+          className={`p-2.5 rounded-lg border border-line ${
+            isOverThree ? 'bg-danger-tint' : 'bg-sunken'
           }`}
         >
-          <div className="text-xs text-slate-600">Shifts / Day</div>
+          <div className="text-xs text-ink-muted">Shifts / day</div>
           <div
-            className={`font-mono font-extrabold mt-0.5 ${
-              isOverThree ? 'text-rose-700' : 'text-slate-900'
+            className={`tabular-nums font-semibold mt-0.5 ${
+              isOverThree ? 'text-danger-ink' : 'text-ink'
             }`}
           >
             {line.requiredShiftsPerDay.toFixed(2)} / {line.shiftsPerDay}
           </div>
-          <div className="text-xs text-slate-500">
+          <div className="text-xs text-ink-muted">
             {isOverThree ? 'Exceeds daily max' : 'Within daily shifts'}
           </div>
         </div>
       </div>
 
       {line.materialLostDays > 0 && (
-        <div className="flex items-start gap-2 text-xs text-rose-900 bg-rose-100/80 border border-rose-300 px-3 py-2 rounded-lg">
-          <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+        <Banner tone="danger">
           <div className="space-y-0.5">
             <div>
-              <strong>{line.materialLostDays} working day{line.materialLostDays !== 1 ? 's' : ''} lost</strong>{' '}
+              <span className="font-semibold">
+                {line.materialLostDays} working day{line.materialLostDays !== 1 ? 's' : ''} lost
+              </span>{' '}
               due to material shortage ({line.scheduledWorkingDaysCount}d → {line.workingDaysCount}d)
             </div>
             {line.materialBottleneckCode && (
-              <div className="text-xs text-rose-800">
+              <div className="text-xs">
                 Bottleneck:{' '}
-                <strong className="font-mono">{line.materialBottleneckCode}</strong>
+                <span className="font-code font-semibold">{line.materialBottleneckCode}</span>
                 {line.materialBottleneckDesc ? ` (${line.materialBottleneckDesc})` : ''}
-                {line.materialReadyDate ? ` • Material ready: ${line.materialReadyDate}` : ' • No delivery ETA in week'}
+                {line.materialReadyDate
+                  ? ` · Material ready: ${line.materialReadyDate}`
+                  : ' · No delivery ETA in week'}
               </div>
             )}
           </div>
-        </div>
+        </Banner>
       )}
 
       {(line.missingHeaderFGs || []).length > 0 && (
-        <div className="flex items-center justify-between gap-2 text-xs text-amber-900 bg-amber-100/80 border border-amber-300 px-3 py-1.5 rounded-lg">
-          <div className="flex items-center gap-2">
-            <AlertTriangle className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+        <Banner tone="warn">
+          <span className="inline-flex items-center gap-1.5">
+            <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
             <span>
-              No FG Header / Line mapping for:{' '}
-              <strong className="font-mono">{(line.missingHeaderFGs || []).join(', ')}</strong>
+              No FG header / line mapping for:{' '}
+              <span className="font-code font-semibold">
+                {(line.missingHeaderFGs || []).join(', ')}
+              </span>
             </span>
-          </div>
-        </div>
+          </span>
+        </Banner>
       )}
 
       {line.missingCapacityFGs.length > 0 && (
-        <div className="flex items-center gap-2 text-xs text-rose-800 bg-rose-100/70 border border-rose-200 px-3 py-1.5 rounded-lg">
-          <AlertTriangle className="w-3.5 h-3.5 text-rose-600 shrink-0" />
-          <span>
-            Missing Output/Hr master rate for:{' '}
-            <strong className="font-mono">{line.missingCapacityFGs.join(', ')}</strong>
+        <Banner tone="danger">
+          <span className="inline-flex items-center gap-1.5">
+            <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+            <span>
+              Missing output/hr master rate for:{' '}
+              <span className="font-code font-semibold">
+                {line.missingCapacityFGs.join(', ')}
+              </span>
+            </span>
           </span>
-        </div>
+        </Banner>
       )}
 
       {line.dailySchedule.length > 0 && (
@@ -269,15 +265,13 @@ export const LineCapacityCard: React.FC<LineCapacityCardProps> = ({
               <div
                 key={slot.date}
                 className={`p-1.5 rounded text-center border text-xs ${
-                  isMaterialStarved
-                    ? 'bg-rose-50 border-rose-300 text-rose-700 font-bold'
+                  isMaterialStarved || slotOver
+                    ? 'bg-danger-tint border-line text-danger-ink font-semibold'
                     : !slot.isWorkingDay
-                    ? 'bg-slate-100 border-slate-200 text-slate-400'
-                    : slotOver
-                    ? 'bg-rose-100 border-rose-300 text-rose-800 font-bold'
+                    ? 'bg-sunken border-line text-ink-faint'
                     : slot.utilizationPct >= 85
-                    ? 'bg-amber-50 border-amber-200 text-amber-800 font-semibold'
-                    : 'bg-emerald-50/70 border-emerald-200 text-emerald-800'
+                    ? 'bg-brand-tint border-line text-brand-ink font-semibold'
+                    : 'bg-brand-tint/40 border-line text-ink'
                 }`}
                 title={
                   isMaterialStarved
@@ -285,14 +279,14 @@ export const LineCapacityCard: React.FC<LineCapacityCardProps> = ({
                     : `${slot.date} (${slot.dayOfWeek}): ${slot.allocatedHours}h / ${slot.availableHours}h`
                 }
               >
-                <div className="font-bold">{slot.dayOfWeek}</div>
-                <div className="font-mono text-xs opacity-80">{slot.date.slice(8)}</div>
-                <div className="font-mono mt-0.5">
+                <div className="font-semibold">{slot.dayOfWeek}</div>
+                <div className="tabular-nums text-xs opacity-80">{slot.date.slice(8)}</div>
+                <div className="tabular-nums mt-0.5">
                   {isMaterialStarved
-                    ? 'NO RM'
+                    ? 'No RM'
                     : slot.isWorkingDay
                     ? `${slot.allocatedShifts.toFixed(1)}s`
-                    : 'OFF'}
+                    : 'Off'}
                 </div>
               </div>
             );
@@ -300,85 +294,87 @@ export const LineCapacityCard: React.FC<LineCapacityCardProps> = ({
         </div>
       )}
 
-      <div className="pt-2 border-t border-slate-200/80">
-        <button
+      <div className="pt-2 border-t border-line">
+        <Button
           type="button"
+          variant="ghost"
+          size="sm"
           onClick={onToggleExpand}
-          className="w-full flex items-center justify-between text-xs font-semibold text-slate-700 hover:text-indigo-700"
+          className="w-full justify-between"
         >
           <span className="flex items-center gap-1.5">
-            <Layers className="w-3.5 h-3.5 text-slate-400" />
-            FG Load Breakdown ({line.fgItems.length} part{line.fgItems.length !== 1 ? 's' : ''})
+            <Layers className="w-3.5 h-3.5 text-ink-faint" />
+            FG load breakdown ({line.fgItems.length} part{line.fgItems.length !== 1 ? 's' : ''})
           </span>
           {isExpanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
-        </button>
+        </Button>
 
         {isExpanded && (
-          <div className="mt-2 overflow-x-auto rounded-lg border border-slate-200 bg-white">
-            <table className="w-full text-xs text-left border-collapse">
-              <thead className="bg-slate-50 text-slate-500 font-semibold border-b border-slate-200">
+          <div className="mt-2">
+            <Table>
+              <thead>
                 <tr>
-                  <th className="py-2 px-2.5">FG Code</th>
-                  <th className="py-2 px-2.5">Description</th>
-                  <th className="py-2 px-2.5 text-right">Gross</th>
-                  <th className="py-2 px-2.5 text-right">101 Actual</th>
-                  <th className="py-2 px-2.5 text-right">Balance Qty</th>
-                  <th className="py-2 px-2.5 text-right">Eff Output/Hr</th>
-                  <th className="py-2 px-2.5 text-right">Req Hrs</th>
-                  <th className="py-2 px-2.5 text-right">Req Shifts</th>
-                  <th className="py-2 px-2.5">RM Delay</th>
+                  <Th>FG code</Th>
+                  <Th>Description</Th>
+                  <Th numeric>Gross</Th>
+                  <Th numeric>101 actual</Th>
+                  <Th numeric>Balance qty</Th>
+                  <Th numeric>Eff output/hr</Th>
+                  <Th numeric>Req hrs</Th>
+                  <Th numeric>Req shifts</Th>
+                  <Th>RM delay</Th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody>
                 {line.fgItems.map((fg) => (
-                  <tr key={fg.fgCode} className="hover:bg-slate-50">
-                    <td className="py-2 px-2.5 font-mono font-bold text-slate-900">
-                      {fg.fgCode}
-                    </td>
-                    <td className="py-2 px-2.5 text-slate-700">{fg.fgDescription}</td>
-                    <td className="py-2 px-2.5 text-right font-mono text-slate-500">
+                  <Tr key={fg.fgCode} status={fg.materialLostDays > 0 ? 'danger' : undefined}>
+                    <Td className="font-code font-semibold text-ink">{fg.fgCode}</Td>
+                    <Td className="text-ink">{fg.fgDescription}</Td>
+                    <Td numeric className="text-ink-muted">
                       {fg.grossTarget.toLocaleString()}
-                    </td>
-                    <td className="py-2 px-2.5 text-right font-mono text-emerald-700">
+                    </Td>
+                    <Td numeric className="text-ok-ink">
                       {fg.actualProd.toLocaleString()}
-                    </td>
-                    <td className="py-2 px-2.5 text-right font-mono font-bold text-slate-900">
+                    </Td>
+                    <Td numeric className="font-semibold text-ink">
                       {fg.balanceQty.toLocaleString()}
-                    </td>
-                    <td className="py-2 px-2.5 text-right font-mono">
+                    </Td>
+                    <Td numeric>
                       {fg.hasMissingRate ? (
-                        <span className="text-rose-600 font-bold">Missing Rate</span>
+                        <span className="text-danger-ink font-semibold">Missing rate</span>
                       ) : (
                         <span title={`Max ${fg.maxOutputPerHr}/hr @ ${fg.efficiencyPct}%`}>
                           {fg.effectiveOutputPerHr}/hr ({fg.efficiencyPct}%)
                         </span>
                       )}
-                    </td>
-                    <td className="py-2 px-2.5 text-right font-mono font-semibold text-slate-900">
+                    </Td>
+                    <Td numeric className="font-semibold text-ink">
                       {fg.requiredHours.toFixed(2)}h
-                    </td>
-                    <td className="py-2 px-2.5 text-right font-mono text-slate-700">
+                    </Td>
+                    <Td numeric className="text-ink">
                       {fg.requiredShifts.toFixed(2)}
-                    </td>
-                    <td className="py-2 px-2.5 text-xs">
+                    </Td>
+                    <Td>
                       {fg.materialLostDays > 0 ? (
-                        <span
-                          className="px-1.5 py-0.5 rounded bg-rose-100 text-rose-800 font-semibold font-mono"
-                          title={fg.bottleneckComponentDesc || fg.bottleneckComponentCode}
-                        >
-                          -{fg.materialLostDays}d ({fg.bottleneckComponentCode || 'RM'})
-                        </span>
+                        <Badge tone="danger">
+                          <span
+                            title={fg.bottleneckComponentDesc || fg.bottleneckComponentCode}
+                            className="tabular-nums"
+                          >
+                            -{fg.materialLostDays}d ({fg.bottleneckComponentCode || 'RM'})
+                          </span>
+                        </Badge>
                       ) : (
-                        <span className="text-emerald-700 font-medium">OK</span>
+                        <Badge tone="ok">OK</Badge>
                       )}
-                    </td>
-                  </tr>
+                    </Td>
+                  </Tr>
                 ))}
               </tbody>
-            </table>
+            </Table>
           </div>
         )}
       </div>
-    </div>
+    </Card>
   );
 };

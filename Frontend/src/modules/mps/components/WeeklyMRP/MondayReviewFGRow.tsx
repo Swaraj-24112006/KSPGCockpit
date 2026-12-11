@@ -10,6 +10,7 @@ import {
   Unlock,
   Zap
 } from 'lucide-react';
+import { Badge, Button, Td, Tr } from '../../../../ui';
 import {
   FGWeekProductionCockpitItem,
   LineCapacityFGLoadItem,
@@ -48,64 +49,65 @@ export const MondayReviewFGRow: React.FC<MondayReviewFGRowProps> = ({
   const isFrozen = fg.freezeStatus === 'FROZEN';
   const netGap = Math.max(0, fg.totalWeekGrossTarget - fg.maxBuildableFGWithDeliveries);
 
-  // Prior Weeks Plan, Actual 101, and Backlog calculations
   const priorPlanSum = fg.priorWeeksBreakdown.reduce((sum, pw) => sum + pw.planTarget, 0);
   const priorActualSum = fg.priorWeeksBreakdown.reduce((sum, pw) => sum + pw.actualProd, 0);
   const priorBacklogSum = fg.priorBacklog;
 
-  // Total Month Plan & Cumulative Completed 101 Production
-  const totalMonthlyPlan = fg.monthlyTarget || fg.allWeeksDetail.reduce((sum, w) => sum + w.planTarget, 0) || 1;
+  const totalMonthlyPlan =
+    fg.monthlyTarget || fg.allWeeksDetail.reduce((sum, w) => sum + w.planTarget, 0) || 1;
   const totalCompletedActual = priorActualSum + (fg.currentWeekActualProd || 0);
-  const monthlyProgressPercent = Math.min(100, Math.round((totalCompletedActual / totalMonthlyPlan) * 100));
+  const monthlyProgressPercent = Math.min(
+    100,
+    Math.round((totalCompletedActual / totalMonthlyPlan) * 100)
+  );
   const progressExact = ((totalCompletedActual / totalMonthlyPlan) * 100).toFixed(1);
   const remainingMonthlyTarget = Math.max(0, totalMonthlyPlan - totalCompletedActual);
 
-  // Future weeks and working days
   const w3 = fg.allWeeksDetail.find((w) => w.weekNo === 3);
   const w4 = fg.allWeeksDetail.find((w) => w.weekNo === 4);
   const priorWeeksList = monthWeeks.filter((w) => w.weekNo < selectedWeek.weekNo);
-  const priorWorkingDays = priorWeeksList.reduce((sum, w) => sum + (w.workingDays || w.daysCount || 6), 0) || 6;
+  const priorWorkingDays =
+    priorWeeksList.reduce((sum, w) => sum + (w.workingDays || w.daysCount || 6), 0) || 6;
 
   return (
-    <tr
-      className={`hover:bg-slate-50 transition-colors ${
-        isExpanded ? 'bg-slate-50/70 border-b border-slate-200' : ''
-      } ${isFrozen ? 'bg-emerald-50/20' : ''}`}
+    <Tr
+      status={netGap > 0 ? 'danger' : undefined}
+      className={`${isExpanded ? 'bg-sunken/70' : ''} ${isFrozen && netGap === 0 ? 'bg-ok-tint/20' : ''}`}
     >
-      {/* Expand Button */}
-      <td className="py-3.5 px-3 text-center">
-        <button
+      <Td className="text-center">
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
           onClick={() => onToggleFGExpand(fg.fgCode)}
-          title={isExpanded ? 'Collapse BOM' : 'Explode BOM & Schedules'}
-          className="p-1.5 text-slate-500 hover:text-slate-900 hover:bg-slate-200 rounded-md transition-colors cursor-pointer"
+          title={isExpanded ? 'Collapse BOM' : 'Explode BOM and schedules'}
+          aria-label={isExpanded ? 'Collapse BOM' : 'Explode BOM and schedules'}
         >
-          {isExpanded ? (
-            <ChevronDown className="w-4 h-4 text-slate-800" />
-          ) : (
-            <ChevronRight className="w-4 h-4" />
-          )}
-        </button>
-      </td>
+          {isExpanded ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
+        </Button>
+      </Td>
 
-      {/* FG Part Number (Separate Column) */}
-      <td className="py-3.5 px-3.5 font-mono font-bold text-slate-900 text-sm">
+      <Td>
         {(() => {
           const fgCap = capacityFgByCode.get(fg.fgCode);
-          const lineCap = fgCap?.line || lineCapacityByName.get(normalizeCapacityLineName(fg.line));
+          const lineCap =
+            fgCap?.line || lineCapacityByName.get(normalizeCapacityLineName(fg.line));
           const lostDays = fgCap?.fg.materialLostDays || 0;
           const bottleneck = fgCap?.fg.bottleneckComponentCode;
           return (
-            <div className="flex items-center gap-2 flex-wrap">
-              <span className="font-bold">{fg.fgCode}</span>
-              <span className="text-xs px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-mono font-semibold">
-                {fg.line}
-              </span>
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <span className="font-code font-semibold text-ink text-sm">{fg.fgCode}</span>
+              <Badge tone="neutral">
+                <span className="font-code">{fg.line}</span>
+              </Badge>
               {lostDays > 0 && (
                 <button
                   type="button"
                   onClick={onOpenCapacityModal}
-                  title={`Material shortage cuts ${lostDays} working day(s) on ${fg.line}${bottleneck ? ` (Bottleneck: ${bottleneck})` : ''}. Click for capacity pop-up.`}
-                  className="text-xs px-1.5 py-0.5 rounded bg-rose-100 text-rose-800 border border-rose-200 font-semibold cursor-pointer hover:bg-rose-200"
+                  title={`Material shortage cuts ${lostDays} working day(s) on ${fg.line}${
+                    bottleneck ? ` (Bottleneck: ${bottleneck})` : ''
+                  }. Click for capacity pop-up.`}
+                  className="text-xs px-1.5 py-0.5 rounded bg-danger-tint text-danger-ink border border-line font-semibold cursor-pointer tabular-nums"
                 >
                   -{lostDays}d RM{bottleneck ? `: ${bottleneck}` : ''}
                 </button>
@@ -114,117 +116,119 @@ export const MondayReviewFGRow: React.FC<MondayReviewFGRowProps> = ({
                 <button
                   type="button"
                   onClick={onOpenCapacityModal}
-                  title={`${lineCap.line} is CRITICAL (${lineCap.requiredShiftsPerDay.toFixed(1)}/${lineCap.shiftsPerDay} shifts/day, ${lineCap.utilizationPct.toFixed(0)}%)`}
-                  className="text-xs px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 border border-amber-300 font-semibold cursor-pointer hover:bg-amber-200"
+                  title={`${lineCap.line} is CRITICAL (${lineCap.requiredShiftsPerDay.toFixed(
+                    1
+                  )}/${lineCap.shiftsPerDay} shifts/day, ${lineCap.utilizationPct.toFixed(0)}%)`}
+                  className="text-xs px-1.5 py-0.5 rounded bg-warn-tint text-warn-ink border border-line font-semibold cursor-pointer tabular-nums"
                 >
                   {lineCap.requiredShiftsPerDay.toFixed(1)}s/d
                 </button>
               )}
               {fg.customerName && (
-                <span
-                  className="text-xs px-2 py-0.5 rounded bg-blue-50 text-blue-700 font-semibold truncate max-w-[100px]"
-                  title={`Customer: ${fg.customerName}`}
-                >
-                  {fg.customerName}
-                </span>
+                <Badge tone="info">
+                  <span className="truncate max-w-[100px]" title={`Customer: ${fg.customerName}`}>
+                    {fg.customerName}
+                  </span>
+                </Badge>
               )}
             </div>
           );
         })()}
-      </td>
+      </Td>
 
-      {/* FG Description (Separate Column) */}
-      <td className="py-3.5 px-3.5 text-slate-800 font-medium text-sm truncate max-w-[220px]" title={fg.fgDescription}>
-        {fg.fgDescription}
-      </td>
+      <Td className="text-ink font-medium text-sm truncate max-w-[220px]">
+        <span title={fg.fgDescription}>{fg.fgDescription}</span>
+      </Td>
 
-      {/* Monthly Production Plan Completion Progress Bar */}
-      <td className="py-3.5 px-3.5 min-w-[160px] max-w-[190px]">
+      <Td className="min-w-[160px] max-w-[190px]">
         <div
-          className="flex flex-col gap-1.5 cursor-help"
-          title={`Monthly Plan Completion Summary for ${fg.fgCode}:\n• Total Monthly Target: ${totalMonthlyPlan.toLocaleString()} units\n• Mvt 101 Completed to Date: ${totalCompletedActual.toLocaleString()} units (${progressExact}%)\n• Remaining to Build: ${remainingMonthlyTarget.toLocaleString()} units\n• Prior Weeks Actual (101): ${priorActualSum.toLocaleString()} units\n• Current Week Actual (101): ${(fg.currentWeekActualProd || 0).toLocaleString()} units\n• Breakdown: ${fg.allWeeksDetail.map((w) => `W${w.weekNo}: ${w.actualProd.toLocaleString()} / ${w.planTarget.toLocaleString()}`).join(' | ')}`}
+          className="flex flex-col gap-1.5"
+          title={`Monthly Plan Completion Summary for ${fg.fgCode}:\n• Total Monthly Target: ${totalMonthlyPlan.toLocaleString()} units\n• Mvt 101 Completed to Date: ${totalCompletedActual.toLocaleString()} units (${progressExact}%)\n• Remaining to Build: ${remainingMonthlyTarget.toLocaleString()} units\n• Prior Weeks Actual (101): ${priorActualSum.toLocaleString()} units\n• Current Week Actual (101): ${(fg.currentWeekActualProd || 0).toLocaleString()} units\n• Breakdown: ${fg.allWeeksDetail
+            .map((w) => `W${w.weekNo}: ${w.actualProd.toLocaleString()} / ${w.planTarget.toLocaleString()}`)
+            .join(' | ')}`}
         >
-          <div className="flex items-center justify-between text-xs font-mono leading-tight">
-            <span className="text-slate-700 font-bold truncate">
+          <div className="flex items-center justify-between text-xs tabular-nums leading-tight">
+            <span className="text-ink font-semibold truncate">
               {totalCompletedActual.toLocaleString()} / {totalMonthlyPlan.toLocaleString()}
             </span>
-            <span
-              className={`px-1.5 py-0.5 rounded font-bold text-xs ${
+            <Badge
+              tone={
                 monthlyProgressPercent >= 75
-                  ? 'bg-emerald-100 text-emerald-800'
+                  ? 'ok'
                   : monthlyProgressPercent >= 30
-                  ? 'bg-blue-100 text-blue-800'
-                  : 'bg-amber-100 text-amber-800'
-              }`}
+                  ? 'info'
+                  : 'warn'
+              }
             >
-              {monthlyProgressPercent}%
-            </span>
+              <span className="tabular-nums">{monthlyProgressPercent}%</span>
+            </Badge>
           </div>
 
-          {/* Progress Track & Fill */}
-          <div className="w-full bg-slate-200/90 h-2.5 rounded-full overflow-hidden flex shadow-inner relative">
+          <div className="w-full bg-sunken h-2 rounded overflow-hidden flex border border-line">
             <div
-              className={`h-full transition-all duration-300 rounded-full ${
+              className={`h-full rounded ${
                 monthlyProgressPercent >= 75
-                  ? 'bg-emerald-500'
+                  ? 'bg-ok'
                   : monthlyProgressPercent >= 30
-                  ? 'bg-indigo-600'
-                  : 'bg-amber-500'
+                  ? 'bg-brand'
+                  : 'bg-warn'
               }`}
               style={{ width: `${Math.min(100, Math.max(0, monthlyProgressPercent))}%` }}
             />
           </div>
 
-          {/* Velocity Takt Summary */}
-          <div className="flex items-center justify-between text-xs font-mono text-slate-500 leading-none pt-0.5">
-            <span title={`Current Run Rate: ${fg.currentDailyRate} units/day`}>
-              Cur: <strong className="text-slate-800">{fg.currentDailyRate > 0 ? `${fg.currentDailyRate}/d` : '-'}</strong>
+          <div className="flex items-center justify-between text-xs tabular-nums text-ink-muted leading-none pt-0.5">
+            <span title={`Current run rate: ${fg.currentDailyRate} units/day`}>
+              Cur:{' '}
+              <span className="font-semibold text-ink">
+                {fg.currentDailyRate > 0 ? `${fg.currentDailyRate}/d` : '-'}
+              </span>
             </span>
             <span
-              title={`Asking Run Rate: ${fg.askingDailyRate} units/day`}
-              className={fg.ratePaceGap > 0 ? 'text-amber-800 font-semibold' : 'text-emerald-700 font-semibold'}
+              title={`Asking run rate: ${fg.askingDailyRate} units/day`}
+              className={fg.ratePaceGap > 0 ? 'text-warn-ink font-semibold' : 'text-ok-ink font-semibold'}
             >
               Ask: {fg.askingDailyRate}/d
             </span>
           </div>
         </div>
-      </td>
+      </Td>
 
-      {/* Prior Plan */}
-      <td className="py-3.5 px-2.5 text-right font-mono text-slate-700 text-sm">
+      <Td numeric className="text-ink-muted text-sm">
         <span
-          className="cursor-help"
           title={
             fg.priorWeeksBreakdown.length > 0
-              ? fg.priorWeeksBreakdown.map((pw) => `W${pw.weekNo} Plan: ${pw.planTarget.toLocaleString()} units`).join('\n')
+              ? fg.priorWeeksBreakdown
+                  .map((pw) => `W${pw.weekNo} Plan: ${pw.planTarget.toLocaleString()} units`)
+                  .join('\n')
               : 'No prior weeks in current month'
           }
         >
           {priorPlanSum > 0 ? priorPlanSum.toLocaleString() : '-'}
         </span>
-      </td>
+      </Td>
 
-      {/* Prior Actual (101 Production Movement) */}
-      <td className="py-3.5 px-2.5 text-right font-mono text-slate-800 font-medium text-sm">
+      <Td numeric className="text-ink font-medium text-sm">
         <span
-          className="cursor-help font-medium"
           title={
             fg.priorWeeksBreakdown.length > 0
               ? fg.priorWeeksBreakdown
-                  .map((pw) => `W${pw.weekNo} Actual 101 Receipts: ${pw.actualProd.toLocaleString()} units`)
+                  .map(
+                    (pw) =>
+                      `W${pw.weekNo} Actual 101 Receipts: ${pw.actualProd.toLocaleString()} units`
+                  )
                   .join('\n')
               : 'No prior week 101 receipts'
           }
         >
           {priorActualSum > 0 ? priorActualSum.toLocaleString() : '-'}
         </span>
-      </td>
+      </Td>
 
-      {/* Prior Backlog (Carry Forward) */}
-      <td className="py-3.5 px-2.5 text-right text-sm">
+      <Td numeric className="text-sm">
         <span
-          className={`font-mono font-bold cursor-help px-2 py-0.5 rounded ${
-            priorBacklogSum > 0 ? 'text-amber-800 bg-amber-100' : 'text-slate-500'
+          className={`tabular-nums font-semibold px-2 py-0.5 rounded ${
+            priorBacklogSum > 0 ? 'text-warn-ink bg-warn-tint' : 'text-ink-muted'
           }`}
           title={
             fg.priorWeeksBreakdown.length > 0
@@ -239,190 +243,190 @@ export const MondayReviewFGRow: React.FC<MondayReviewFGRowProps> = ({
         >
           {priorBacklogSum > 0 ? priorBacklogSum.toLocaleString() : '0'}
         </span>
-      </td>
+      </Td>
 
-      {/* Selected Week Plan Target */}
-      <td className="py-3.5 px-2.5 text-right font-mono text-slate-800 font-medium text-sm">
+      <Td numeric className="text-ink font-medium text-sm">
         {fg.currentWeekPlanTarget.toLocaleString()}
-      </td>
+      </Td>
 
-      {/* Total Gross Target (Week Plan + Prior Backlog) */}
-      <td className="py-3.5 px-2.5 text-right font-mono font-bold text-slate-900 bg-slate-100/70 text-sm">
+      <Td numeric className="font-semibold text-ink bg-sunken text-sm">
         {fg.totalWeekGrossTarget.toLocaleString()}
-      </td>
+      </Td>
 
-      {/* Current Rate (Actual Run Rate based on 101 receipts) */}
-      <td className="py-3.5 px-2.5 text-right bg-blue-50/30 border-x border-slate-200/50">
+      <Td numeric className="bg-brand-tint/30 border-x border-line">
         <div
-          className="flex flex-col items-end cursor-help"
-          title={`Current Run Rate for ${fg.fgCode}:\n• Produced to Date (101): ${totalCompletedActual.toLocaleString()} units\n• Operating Days Elapsed: ${priorWorkingDays} days\n• Daily Run Rate: ${fg.currentDailyRate.toLocaleString()} units/day\n• Weekly Pace: ${priorActualSum.toLocaleString()} units/wk`}
+          className="flex flex-col items-end"
+          title={`Current run rate for ${fg.fgCode}:\n• Produced to date (101): ${totalCompletedActual.toLocaleString()} units\n• Operating days elapsed: ${priorWorkingDays} days\n• Daily run rate: ${fg.currentDailyRate.toLocaleString()} units/day\n• Weekly pace: ${priorActualSum.toLocaleString()} units/wk`}
         >
           <div className="flex items-baseline gap-1">
-            <span className="font-mono font-bold text-slate-900 text-sm">
+            <span className="tabular-nums font-semibold text-ink text-sm">
               {fg.currentDailyRate > 0 ? fg.currentDailyRate.toLocaleString() : '-'}
             </span>
-            <span className="text-xs text-slate-500 font-normal">/day</span>
+            <span className="text-xs text-ink-muted">/day</span>
           </div>
-          <span className="text-xs text-slate-500 font-mono">
+          <span className="text-xs text-ink-muted tabular-nums">
             {priorActualSum > 0 ? `${priorActualSum.toLocaleString()}/wk` : 'No output'}
           </span>
         </div>
-      </td>
+      </Td>
 
-      {/* Asking Rate (Target Run Rate needed to achieve Gross Target) */}
-      <td className="py-3.5 px-2.5 text-right bg-amber-50/30 border-r border-slate-200/50">
+      <Td numeric className="bg-warn-tint/30 border-r border-line">
         <div
-          className="flex flex-col items-end cursor-help"
-          title={`Asking Rate for ${fg.fgCode}:\n• Week ${selectedWeek.weekNo} Gross Target: ${fg.totalWeekGrossTarget.toLocaleString()} units\n• Week Operating Days: ${selectedWeek.workingDays || selectedWeek.daysCount || 6} days\n• Weekly Asking Rate: ${fg.askingDailyRate.toLocaleString()} units/day\n• Monthly Balance Target: ${remainingMonthlyTarget.toLocaleString()} units\n• Month Asking Rate: ${fg.monthlyAskingDailyRate.toLocaleString()} units/day\n• Pace Gap: ${fg.ratePaceGap > 0 ? `Shortfall of +${fg.ratePaceGap.toLocaleString()}/day vs current pace` : 'Current pace is on track'}`}
+          className="flex flex-col items-end"
+          title={`Asking rate for ${fg.fgCode}:\n• Week ${selectedWeek.weekNo} gross target: ${fg.totalWeekGrossTarget.toLocaleString()} units\n• Week operating days: ${selectedWeek.workingDays || selectedWeek.daysCount || 6} days\n• Weekly asking rate: ${fg.askingDailyRate.toLocaleString()} units/day\n• Monthly balance target: ${remainingMonthlyTarget.toLocaleString()} units\n• Month asking rate: ${fg.monthlyAskingDailyRate.toLocaleString()} units/day\n• Pace gap: ${fg.ratePaceGap > 0 ? `Shortfall of +${fg.ratePaceGap.toLocaleString()}/day vs current pace` : 'Current pace is on track'}`}
         >
           <div className="flex items-baseline gap-1">
-            <span className="font-mono font-bold text-slate-900 text-sm">
+            <span className="tabular-nums font-semibold text-ink text-sm">
               {fg.askingDailyRate.toLocaleString()}
             </span>
-            <span className="text-xs text-slate-500 font-normal">/day</span>
+            <span className="text-xs text-ink-muted">/day</span>
           </div>
           {fg.currentDailyRate === 0 ? (
-            <span className="text-xs px-1.5 py-0.5 rounded font-semibold bg-rose-100 text-rose-800">
-              Line Idle
-            </span>
+            <Badge tone="danger">Line idle</Badge>
           ) : fg.ratePaceGap > 0 ? (
-            <span className="text-xs px-1.5 py-0.5 rounded font-semibold bg-amber-100 text-amber-800">
-              ▲ +{fg.ratePaceGap.toLocaleString()}/d
-            </span>
+            <Badge tone="warn">
+              <span className="tabular-nums">+{fg.ratePaceGap.toLocaleString()}/d</span>
+            </Badge>
           ) : (
-            <span className="text-xs px-1.5 py-0.5 rounded font-semibold bg-emerald-100 text-emerald-800">
-              ✓ On Track
-            </span>
+            <Badge tone="ok">On track</Badge>
           )}
         </div>
-      </td>
+      </Td>
 
-      {/* Net Shortage Gap */}
-      <td className="py-3.5 px-2.5 text-right">
+      <Td numeric>
         <span
-          className={`font-mono font-bold text-sm ${
-            netGap > 0 ? 'text-rose-700 bg-rose-50 px-2 py-0.5 rounded' : 'text-emerald-700'
+          className={`tabular-nums font-semibold text-sm ${
+            netGap > 0 ? 'text-danger-ink bg-danger-tint px-2 py-0.5 rounded' : 'text-ok-ink'
           }`}
           title={
             netGap > 0
-              ? `Shortage Gap: Vendor delivery commitments leave an unfulfilled gap of ${netGap.toLocaleString()} units.`
-              : 'No deficit gap: On-hand stock + scheduled inward fully fulfills weekly gross target.'
+              ? `Shortage gap: vendor delivery commitments leave an unfulfilled gap of ${netGap.toLocaleString()} units.`
+              : 'No deficit gap: on-hand stock + scheduled inward fulfills weekly gross target.'
           }
         >
           {netGap > 0 ? `-${netGap.toLocaleString()}` : '0'}
         </span>
-      </td>
+      </Td>
 
-      {/* W3 Forward Plan */}
-      <td className="py-3.5 px-2.5 text-center font-mono text-slate-700 text-sm" title={`Week 3 Plan: ${w3?.planTarget.toLocaleString()} units`}>
-        <div className="flex flex-col items-center">
+      <Td numeric className="text-center text-ink text-sm">
+        <div
+          className="flex flex-col items-center"
+          title={`Week 3 Plan: ${w3?.planTarget.toLocaleString()} units`}
+        >
           <span>{w3 ? w3.planTarget.toLocaleString() : '-'}</span>
           {fg.hasNextWeekRisk && (
-            <span
-              className="text-xs px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 border border-amber-300 font-sans font-semibold cursor-help mt-1"
-              title={`Next Week (W3) Shortage Alert: ${fg.nextWeekCriticalCount} component(s) face deficits next week! Bottleneck: ${fg.nextWeekBottleneckDesc}`}
-            >
-              ⚠️ Deficit
-            </span>
+            <div className="mt-1">
+              <Badge tone="warn">
+                <span
+                  title={`Next week (W3) shortage alert: ${fg.nextWeekCriticalCount} component(s) face deficits next week. Bottleneck: ${fg.nextWeekBottleneckDesc}`}
+                >
+                  Deficit
+                </span>
+              </Badge>
+            </div>
           )}
         </div>
-      </td>
+      </Td>
 
-      {/* W4 Forward Plan */}
-      <td className="py-3.5 px-2.5 text-center font-mono text-slate-700 text-sm" title={`Week 4 Plan: ${w4?.planTarget.toLocaleString()} units`}>
-        <span>{w4 ? w4.planTarget.toLocaleString() : '-'}</span>
-      </td>
+      <Td numeric className="text-center text-ink text-sm">
+        <span title={`Week 4 Plan: ${w4?.planTarget.toLocaleString()} units`}>
+          {w4 ? w4.planTarget.toLocaleString() : '-'}
+        </span>
+      </Td>
 
-      {/* Health Badge */}
-      <td className="py-3.5 px-2.5 text-center">
+      <Td className="text-center">
         {fg.fgHealthStatus === 'CLEAR_SEAMLESS' && (
-          <span
-            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 cursor-help"
-            title="Stock on-hand + confirmed vendor delivery is 100% adequate. Line ready for seamless production."
-          >
-            <CheckCircle2 className="w-3.5 h-3.5" />
-            Seamless
-          </span>
+          <Badge tone="ok">
+            <span
+              className="inline-flex items-center gap-1"
+              title="Stock on-hand + confirmed vendor delivery is 100% adequate. Line ready for production."
+            >
+              <CheckCircle2 className="w-3.5 h-3.5" />
+              Seamless
+            </span>
+          </Badge>
         )}
         {fg.fgHealthStatus === 'SCHEDULE_ON_TRACK' && (
-          <span
-            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200 cursor-help"
-            title="Stock is short, but confirmed vendor inward arrives in time to fulfill 100% of weekly target."
-          >
-            <Truck className="w-3.5 h-3.5" />
-            On-Track
-          </span>
+          <Badge tone="info">
+            <span
+              className="inline-flex items-center gap-1"
+              title="Stock is short, but confirmed vendor inward arrives in time to fulfill 100% of weekly target."
+            >
+              <Truck className="w-3.5 h-3.5" />
+              On-track
+            </span>
+          </Badge>
         )}
         {fg.fgHealthStatus === 'INADEQUATE_SCHEDULE' && (
-          <span
-            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200 cursor-help"
-            title={`Inadequate Delivery: Shortfall of ${netGap.toLocaleString()} units. Requires immediate Monday review escalation!`}
-          >
-            <AlertTriangle className="w-3.5 h-3.5" />
-            Inadequate
-          </span>
+          <Badge tone="danger">
+            <span
+              className="inline-flex items-center gap-1"
+              title={`Inadequate delivery: shortfall of ${netGap.toLocaleString()} units. Requires Monday review escalation.`}
+            >
+              <AlertTriangle className="w-3.5 h-3.5" />
+              Inadequate
+            </span>
+          </Badge>
         )}
-      </td>
+      </Td>
 
-      {/* Freeze Status */}
-      <td className="py-3.5 px-2.5 text-center">
+      <Td className="text-center">
         {isFrozen ? (
-          <span
-            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-bold text-white cursor-help ${
-              fg.frozenBy?.includes('System Auto') ? 'bg-emerald-700' : 'bg-slate-900'
-            }`}
-            title={`Plan Frozen by ${fg.frozenBy || 'Planner'} at ${fg.frozenAt || '08:30'}. Shared BOM components reserved.`}
-          >
-            <Lock className="w-3 h-3 text-emerald-300" />
-            {fg.frozenBy?.includes('System Auto') ? 'Auto-Frozen' : 'FROZEN'}
-          </span>
-        ) : fg.criticalComponentsCount === 0 && fg.maxBuildableFGWithDeliveries >= fg.totalWeekGrossTarget ? (
-          <button
+          <Badge tone={fg.frozenBy?.includes('System Auto') ? 'ok' : 'info'}>
+            <span
+              className="inline-flex items-center gap-1"
+              title={`Plan frozen by ${fg.frozenBy || 'Planner'} at ${
+                fg.frozenAt || '08:30'
+              }. Shared BOM components reserved.`}
+            >
+              <Lock className="w-3 h-3" />
+              {fg.frozenBy?.includes('System Auto') ? 'Auto-frozen' : 'Frozen'}
+            </span>
+          </Badge>
+        ) : fg.criticalComponentsCount === 0 &&
+          fg.maxBuildableFGWithDeliveries >= fg.totalWeekGrossTarget ? (
+          <Button
+            type="button"
+            variant="primary"
+            size="sm"
+            icon={Zap}
             onClick={() => onAutoFreezeSingleFG(fg)}
-            title="System Rule: 100% components available. 1-click auto freeze without review discussion."
-            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-2xs cursor-pointer"
+            title="System rule: 100% components available. 1-click auto-freeze without review discussion."
           >
-            <Zap className="w-3 h-3" />
-            Auto-Freeze
-          </button>
+            Auto-freeze
+          </Button>
         ) : (
-          <span
-            className="inline-flex items-center gap-1 px-2.5 py-1 rounded text-xs font-medium bg-slate-100 text-slate-600 border border-slate-200"
-            title="Plan is in DRAFT review state. Click 'Freeze' to lock."
-          >
-            Draft
-          </span>
+          <Badge tone="neutral">
+            <span title="Plan is in draft review state. Click 'Freeze' to lock.">Draft</span>
+          </Badge>
         )}
-      </td>
+      </Td>
 
-      {/* Actions */}
-      <td className="py-3.5 px-3.5 text-right">
+      <Td className="text-right">
         <div className="flex items-center justify-end gap-2">
-          {/* Discuss / Escalate Button */}
-          <button
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            icon={MessageSquare}
             onClick={() => onOpenDiscussModal(fg)}
             title="Record discussion minutes, category buyer actions, or plant escalation"
-            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors cursor-pointer"
           >
-            <MessageSquare className="w-3.5 h-3.5 text-slate-600" />
-            <span>Discuss</span>
-          </button>
+            Discuss
+          </Button>
 
-          {/* Freeze / Unfreeze Button */}
-          <button
+          <Button
+            type="button"
+            variant={isFrozen ? 'secondary' : 'primary'}
+            size="sm"
+            icon={isFrozen ? Unlock : Lock}
             onClick={() => onOpenFreezeModal(fg)}
             title={isFrozen ? 'Unfreeze this plan' : 'Freeze plan and reserve common parts'}
-            className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
-              isFrozen
-                ? 'bg-slate-100 hover:bg-slate-200 text-slate-700'
-                : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200'
-            }`}
           >
-            {isFrozen ? <Unlock className="w-3.5 h-3.5" /> : <Lock className="w-3.5 h-3.5" />}
-            <span>{isFrozen ? 'Unfreeze' : 'Freeze'}</span>
-          </button>
+            {isFrozen ? 'Unfreeze' : 'Freeze'}
+          </Button>
         </div>
-      </td>
-    </tr>
+      </Td>
+    </Tr>
   );
 };

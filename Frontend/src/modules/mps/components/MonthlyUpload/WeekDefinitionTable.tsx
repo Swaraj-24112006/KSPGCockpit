@@ -1,5 +1,6 @@
 import React from 'react';
 import { Edit2, Trash2 } from 'lucide-react';
+import { Badge, Button, Card, EmptyState, Table, TableEmpty, Td, Th, Tr } from '../../../../ui';
 import { WeekDefinition } from '../../types';
 
 interface WeekDefinitionTableProps {
@@ -17,117 +18,117 @@ export const WeekDefinitionTable: React.FC<WeekDefinitionTableProps> = ({
   onEdit,
   onDelete
 }) => (
-  <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
-    <div className="p-4 border-b border-slate-200 flex items-center justify-between">
-      <h2 className="font-bold text-slate-900 text-sm">
-        Defined Week Buckets for {selectedMonth}
-      </h2>
-      <span className="text-xs font-semibold text-slate-500">
+  <Card padding="none">
+    <div className="p-4 border-b border-line flex items-center justify-between">
+      <h3 className="font-semibold text-ink text-sm">
+        Defined week buckets for {selectedMonth}
+      </h3>
+      <span className="text-xs font-medium text-ink-muted">
         {currentMonthWeeks.length} active buckets
       </span>
     </div>
 
-    <div className="overflow-x-auto">
-      <table className="w-full text-left border-collapse text-sm">
-        <thead>
-          <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 text-xs uppercase tracking-wider font-semibold">
-            <th className="py-3.5 px-4">Week No</th>
-            <th className="py-3.5 px-4">Week Label & Range</th>
-            <th className="py-3.5 px-4">Start Date</th>
-            <th className="py-3.5 px-4">End Date</th>
-            <th className="py-3.5 px-4 text-center">Days Count</th>
-            <th className="py-3.5 px-4 text-center">% Month Weight</th>
-            <th className="py-3.5 px-4 text-center">Working Days</th>
-            <th className="py-3.5 px-4 text-right">Actions</th>
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-slate-200">
-          {currentMonthWeeks.length === 0 ? (
-            <tr>
-              <td colSpan={8} className="py-8 text-center text-slate-400">
-                No week definitions configured for {selectedMonth}. Click "Auto-Apply Month Pattern" or "Add Custom Week".
-              </td>
-            </tr>
-          ) : (
-            currentMonthWeeks.map((week) => {
-              const totalWorkingDaysInMonth = currentMonthWeeks.reduce(
-                (sum, w) => sum + (w.workingDays ?? w.daysCount),
-                0
-              );
-              const weightPct =
-                week.monthWeight !== undefined && week.monthWeight !== null
-                  ? week.monthWeight
-                  : totalWorkingDaysInMonth > 0
-                    ? Math.round(((week.workingDays ?? week.daysCount) / totalWorkingDaysInMonth) * 1000) / 10
-                    : 0;
+    <Table className="border-0 rounded-none">
+      <thead>
+        <tr>
+          <Th>Week no</Th>
+          <Th>Week label &amp; range</Th>
+          <Th>Start date</Th>
+          <Th>End date</Th>
+          <Th numeric>Days count</Th>
+          <Th className="text-center">% month weight</Th>
+          <Th numeric>Working days</Th>
+          <Th numeric>Actions</Th>
+        </tr>
+      </thead>
+      <tbody>
+        {currentMonthWeeks.length === 0 ? (
+          <TableEmpty colSpan={8}>
+            <EmptyState
+              title={`No week definitions configured for ${selectedMonth}`}
+              body="Click Auto-apply month pattern or Add custom week to configure weekly buckets."
+            />
+          </TableEmpty>
+        ) : (
+          currentMonthWeeks.map((week) => {
+            const totalWorkingDaysInMonth = currentMonthWeeks.reduce(
+              (sum, w) => sum + (w.workingDays ?? w.daysCount),
+              0
+            );
+            const weightPct =
+              week.monthWeight !== undefined && week.monthWeight !== null
+                ? week.monthWeight
+                : totalWorkingDaysInMonth > 0
+                  ? Math.round(((week.workingDays ?? week.daysCount) / totalWorkingDaysInMonth) * 1000) / 10
+                  : 0;
 
-              return (
-                <tr key={week.id} className="hover:bg-slate-50 transition-colors">
-                  <td className="py-3 px-4 font-bold text-slate-900">
-                    <span className="w-7 h-7 rounded-full bg-indigo-100 text-indigo-800 font-mono text-xs flex items-center justify-center font-bold">
-                      W{week.weekNo}
+            return (
+              <Tr key={week.id}>
+                <Td>
+                  <Badge tone="info" className="tabular-nums">W{week.weekNo}</Badge>
+                </Td>
+                <Td className="font-medium text-ink">
+                  {week.weekLabel}
+                </Td>
+                <Td className="text-xs text-ink-muted tabular-nums">
+                  {week.startDate}
+                </Td>
+                <Td className="text-xs text-ink-muted tabular-nums">
+                  {week.endDate}
+                </Td>
+                <Td numeric>
+                  <Badge tone="neutral" className="tabular-nums">
+                    {week.daysCount} days
+                  </Badge>
+                </Td>
+                <Td className="text-center">
+                  <div className="flex items-center justify-center gap-2">
+                    <div className="w-16 bg-sunken rounded-sm h-2 overflow-hidden">
+                      <div
+                        className="bg-brand h-2 rounded-sm"
+                        style={{ width: `${weightPct}%` }}
+                      />
+                    </div>
+                    <span className="text-xs tabular-nums font-medium text-ink-muted">
+                      {weightPct}%
                     </span>
-                  </td>
-                  <td className="py-3 px-4 font-semibold text-slate-900">
-                    {week.weekLabel}
-                  </td>
-                  <td className="py-3 px-4 font-mono text-slate-700 text-xs">
-                    {week.startDate}
-                  </td>
-                  <td className="py-3 px-4 font-mono text-slate-700 text-xs">
-                    {week.endDate}
-                  </td>
-                  <td className="py-3 px-4 text-center">
-                    <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-900 font-mono">
-                      {week.daysCount} Days
-                    </span>
-                  </td>
-                  <td className="py-3 px-4 text-center">
-                    <div className="flex items-center justify-center gap-2">
-                      <div className="w-16 bg-slate-100 rounded-full h-2 overflow-hidden">
-                        <div
-                          className="bg-indigo-600 h-2 rounded-full"
-                          style={{ width: `${weightPct}%` }}
+                  </div>
+                </Td>
+                <Td numeric className="font-medium text-ink">
+                  {week.workingDays || week.daysCount}
+                </Td>
+                <Td numeric>
+                  <div className="inline-flex items-center justify-end gap-1">
+                    {!canManage ? (
+                      <span className="text-xs text-ink-muted">Read-only</span>
+                    ) : (
+                      <>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          icon={Edit2}
+                          onClick={() => onEdit(week)}
+                          title="Edit week"
+                          aria-label={`Edit week ${week.weekNo}`}
                         />
-                      </div>
-                      <span className="text-xs font-mono font-semibold text-slate-600">
-                        {weightPct}%
-                      </span>
-                    </div>
-                  </td>
-                  <td className="py-3 px-4 text-center font-mono font-medium text-slate-600">
-                    {week.workingDays || week.daysCount}
-                  </td>
-                  <td className="py-3 px-4 text-right">
-                    <div className="flex items-center justify-end gap-1.5">
-                      {!canManage ? (
-                        <span className="text-xs text-slate-400 font-mono italic">Read-only</span>
-                      ) : (
-                        <>
-                          <button
-                            onClick={() => onEdit(week)}
-                            className="p-1.5 text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 rounded transition-colors"
-                            title="Edit Week"
-                          >
-                            <Edit2 className="w-4 h-4" />
-                          </button>
-                          <button
-                            onClick={() => onDelete(week.id)}
-                            className="p-1.5 text-slate-500 hover:text-red-600 hover:bg-red-50 rounded transition-colors"
-                            title="Delete Week"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
-                        </>
-                      )}
-                    </div>
-                  </td>
-                </tr>
-              );
-            })
-          )}
-        </tbody>
-      </table>
-    </div>
-  </div>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          icon={Trash2}
+                          onClick={() => onDelete(week.id)}
+                          className="text-danger-ink hover:bg-danger-tint"
+                          title="Delete week"
+                          aria-label={`Delete week ${week.weekNo}`}
+                        />
+                      </>
+                    )}
+                  </div>
+                </Td>
+              </Tr>
+            );
+          })
+        )}
+      </tbody>
+    </Table>
+  </Card>
 );

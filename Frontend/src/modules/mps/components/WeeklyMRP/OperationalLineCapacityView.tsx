@@ -6,6 +6,7 @@ import {
   Gauge,
   XCircle
 } from 'lucide-react';
+import { Badge, Button, Card, EmptyState, Stat } from '../../../../ui';
 import {
   CapacityCriticality,
   CapacityForecastResult,
@@ -132,160 +133,108 @@ export const OperationalLineCapacityView: React.FC<OperationalLineCapacityViewPr
         activeMiniFactory={activeMiniFactory}
       />
 
-      {/* KPI Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <div className="bg-white p-3.5 rounded-xl border border-slate-200 shadow-sm">
-          <div className="text-xs font-medium text-slate-500">Active Production Lines</div>
-          <div className="text-2xl font-extrabold text-slate-900 font-mono mt-1">
-            {capacityResult.totals.totalLines}
-          </div>
-          <div className="flex items-center gap-2 mt-1.5 text-xs font-semibold">
-            <span className="text-emerald-700">{capacityResult.totals.lowLinesCount} Low</span>
-            <span className="text-slate-300">•</span>
-            <span className="text-amber-700">{capacityResult.totals.mediumLinesCount} Med</span>
-            <span className="text-slate-300">•</span>
-            <span className="text-rose-700">{capacityResult.totals.criticalLinesCount} Crit</span>
-          </div>
-        </div>
+        <Stat
+          label="Active production lines"
+          value={capacityResult.totals.totalLines}
+          hint={`${capacityResult.totals.lowLinesCount} low · ${capacityResult.totals.mediumLinesCount} med · ${capacityResult.totals.criticalLinesCount} crit`}
+        />
 
-        <div className="bg-white p-3.5 rounded-xl border border-slate-200 shadow-sm">
-          <div className="text-xs font-medium text-slate-500">Weekly Gross Demand</div>
-          <div className="text-2xl font-extrabold text-slate-900 font-mono mt-1">
-            {capacityResult.totals.totalGrossTarget.toLocaleString()}
-          </div>
-          <div className="text-xs text-slate-500 mt-1.5">
-            FGs across {capacityResult.week.weekLabel}
-          </div>
-        </div>
+        <Stat
+          label="Weekly gross demand"
+          value={capacityResult.totals.totalGrossTarget.toLocaleString()}
+          hint={`FGs across ${capacityResult.week.weekLabel}`}
+        />
 
-        <div className="bg-white p-3.5 rounded-xl border border-slate-200 shadow-sm">
-          <div className="text-xs font-medium text-slate-500">Required / Available Hours</div>
-          <div className="text-2xl font-extrabold text-slate-900 font-mono mt-1">
-            {capacityResult.totals.totalRequiredHours.toLocaleString()}{' '}
-            <span className="text-sm font-semibold text-slate-400">
-              / {capacityResult.totals.totalAvailableHours.toLocaleString()} h
-            </span>
-          </div>
-          <div className="text-xs text-slate-500 mt-1.5 font-mono">
-            Overall Load: {capacityResult.totals.overallUtilizationPct}% ({capacityResult.totals.totalRequiredShifts} /{' '}
-            {capacityResult.totals.totalAvailableShifts} shifts)
-          </div>
-        </div>
+        <Stat
+          label="Required / available hours"
+          value={`${capacityResult.totals.totalRequiredHours.toLocaleString()} / ${capacityResult.totals.totalAvailableHours.toLocaleString()} h`}
+          hint={`Overall load: ${capacityResult.totals.overallUtilizationPct}% (${capacityResult.totals.totalRequiredShifts} / ${capacityResult.totals.totalAvailableShifts} shifts)`}
+        />
 
-        <div
-          className={`p-3.5 rounded-xl border shadow-sm ${
+        <Stat
+          label={`Lines over ${shiftsLimitPerDay} shifts / day`}
+          value={overThreeShiftsLines.length}
+          tone={overThreeShiftsLines.length > 0 ? 'danger' : 'ok'}
+          hint={
             overThreeShiftsLines.length > 0
-              ? 'bg-rose-50 border-rose-300'
-              : 'bg-emerald-50/60 border-emerald-200'
-          }`}
-        >
-          <div className="text-xs font-medium text-slate-600">
-            Lines Over {shiftsLimitPerDay} Shifts / Day
-          </div>
-          <div
-            className={`text-2xl font-extrabold font-mono mt-1 ${
-              overThreeShiftsLines.length > 0 ? 'text-rose-700' : 'text-emerald-700'
-            }`}
-          >
-            {overThreeShiftsLines.length}
-          </div>
-          <div className="text-xs text-slate-600 mt-1.5">
-            {overThreeShiftsLines.length > 0
               ? 'Requires Sunday shift or load leveling'
-              : 'All lines within 3-shift capacity'}
-          </div>
-        </div>
+              : 'All lines within 3-shift capacity'
+          }
+        />
       </div>
 
-      {/* Mini-Factory Tabs & Criticality Filter */}
-      <div className="bg-white px-4 py-3 rounded-xl border border-slate-200 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-1.5" role="tablist" aria-label="Mini-Factory Tabs">
-          <button
+      <Card className="px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-1.5" role="tablist" aria-label="Mini-factory tabs">
+          <Button
             type="button"
             role="tab"
             aria-selected={activeMiniFactory === 'ALL'}
+            variant={activeMiniFactory === 'ALL' ? 'primary' : 'secondary'}
+            size="sm"
+            icon={Factory}
             onClick={() => setSelectedMiniFactory('ALL')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors ${
-              activeMiniFactory === 'ALL'
-                ? 'bg-slate-900 text-white shadow-xs'
-                : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-            }`}
           >
-            <Factory className="w-3.5 h-3.5" />
-            <span>All Mini-Factories ({capacityResult.lines.length})</span>
-          </button>
+            All mini-factories ({capacityResult.lines.length})
+          </Button>
 
           {miniFactories.map((mf) => {
             const active = activeMiniFactory === mf.name;
             return (
-              <button
+              <Button
                 key={mf.name}
                 type="button"
                 role="tab"
                 aria-selected={active}
+                variant={active ? 'primary' : 'secondary'}
+                size="sm"
                 onClick={() => setSelectedMiniFactory(mf.name)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors ${
-                  active
-                    ? 'bg-indigo-600 text-white shadow-xs'
-                    : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-                }`}
               >
                 <span>{mf.name.replace(/_/g, ' ')}</span>
-                <span className="font-mono text-xs opacity-80">({mf.count})</span>
-                {mf.overLimit > 0 && (
-                  <span className="px-1.5 py-0.2 rounded-full text-xs font-bold bg-rose-600 text-white">
-                    {mf.overLimit}
-                  </span>
-                )}
-              </button>
+                <span className="tabular-nums opacity-80">({mf.count})</span>
+                {mf.overLimit > 0 && <Badge tone="danger">{mf.overLimit}</Badge>}
+              </Button>
             );
           })}
         </div>
 
-        <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-lg self-start sm:self-auto">
+        <div className="flex items-center gap-1 bg-sunken p-1 rounded-lg border border-line self-start sm:self-auto">
           {(['ALL', 'CRITICAL', 'MEDIUM', 'LOW'] as const).map((st) => (
-            <button
+            <Button
               key={st}
               type="button"
+              variant={statusFilter === st ? 'primary' : 'ghost'}
+              size="sm"
               onClick={() => setStatusFilter(st)}
-              className={`px-2.5 py-1 rounded text-xs font-semibold transition-colors ${
-                statusFilter === st
-                  ? 'bg-white text-slate-900 shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
             >
-              {st === 'ALL' ? 'All' : st}
-            </button>
+              {st === 'ALL' ? 'All' : st.charAt(0) + st.slice(1).toLowerCase()}
+            </Button>
           ))}
         </div>
-      </div>
+      </Card>
 
-      {/* Line Cards Grid */}
       {visibleLines.length === 0 ? (
-        <div className="bg-white p-12 rounded-xl border border-slate-200 text-center text-slate-500 space-y-2">
-          <Gauge className="w-10 h-10 text-slate-300 mx-auto mb-2" />
-          <p className="font-semibold text-slate-700">
-            {hasNoCapacityMaster
-              ? 'No Line Capacity Master uploaded yet'
-              : 'No production lines match this filter'}
-          </p>
-          <p className="text-xs text-slate-400 max-w-md mx-auto">
-            {hasNoCapacityMaster
-              ? 'Upload a Capacity CSV or add FG output/hr rates in Line Capacity Master along with a Monthly Plan to view shift utilization.'
-              : 'Upload a Monthly Plan for this month or clear your Mini-Factory / Status filters to see active lines.'}
-          </p>
-          {hasNoCapacityMaster && onNavigateToMaster && (
-            <div className="pt-2">
-              <button
-                type="button"
-                onClick={onNavigateToMaster}
-                className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer"
-              >
-                Upload Capacity CSV
-              </button>
-            </div>
-          )}
-        </div>
+        <Card>
+          <EmptyState
+            title={
+              hasNoCapacityMaster
+                ? 'No line capacity master uploaded yet'
+                : 'No production lines match this filter'
+            }
+            body={
+              hasNoCapacityMaster
+                ? 'Upload a capacity CSV or add FG output/hr rates in Line Capacity Master along with a monthly plan to view shift utilization.'
+                : 'Upload a monthly plan for this month or clear your mini-factory or status filters to see active lines.'
+            }
+            action={
+              hasNoCapacityMaster && onNavigateToMaster ? (
+                <Button type="button" variant="primary" size="md" onClick={onNavigateToMaster}>
+                  Upload capacity CSV
+                </Button>
+              ) : undefined
+            }
+          />
+        </Card>
       ) : (
         <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
           {visibleLines.map((line: LineCapacitySummary) => (
@@ -304,21 +253,22 @@ export const OperationalLineCapacityView: React.FC<OperationalLineCapacityViewPr
         </div>
       )}
 
-      {/* Footer legend */}
-      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 px-1">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-ink-muted px-1">
         <div className="flex items-center gap-3">
           <span className="inline-flex items-center gap-1">
-            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" /> Low (&lt;85%)
+            <CheckCircle2 className="w-3.5 h-3.5 text-ok-ink" /> Low (&lt;85%)
           </span>
           <span className="inline-flex items-center gap-1">
-            <AlertTriangle className="w-3.5 h-3.5 text-amber-600" /> Medium (85%–100%)
+            <AlertTriangle className="w-3.5 h-3.5 text-warn-ink" /> Medium (85%–100%)
           </span>
           <span className="inline-flex items-center gap-1">
-            <XCircle className="w-3.5 h-3.5 text-rose-600" /> Critical (&gt;100% / &gt;{shiftsLimitPerDay} shifts/day)
+            <XCircle className="w-3.5 h-3.5 text-danger-ink" /> Critical (&gt;100% / &gt;
+            {shiftsLimitPerDay} shifts/day)
           </span>
         </div>
-        <div>
-          Formula: Required Hours = Gross Target ÷ (Output/Hr × Efficiency); Shifts = Hours ÷ {capacityResult.config.hoursPerShift}h
+        <div className="tabular-nums">
+          Formula: Required hours = Gross target ÷ (Output/hr × Efficiency); Shifts = Hours ÷{' '}
+          {capacityResult.config.hoursPerShift}h
         </div>
       </div>
     </div>

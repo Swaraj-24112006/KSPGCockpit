@@ -2,15 +2,12 @@ import React, { useState, useEffect, useCallback } from 'react';
 import {
   Calendar,
   Plus,
-  Sparkles,
   CalendarRange,
-  CheckCircle2,
   Download,
   Layers,
-  RefreshCw,
-  XCircle,
-  Info
+  RefreshCw
 } from 'lucide-react';
+import { Badge, Banner, Button, Card, Stat } from '../../../../ui';
 import { WeekDefinition } from '../../types';
 import weekService, { dtoToFrontend } from '../../services/weekService';
 import { ApiError } from '../../services/api';
@@ -268,139 +265,137 @@ export const WeekDefinitionManager: React.FC<WeekDefinitionManagerProps> = ({
   void saving;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       {successMsg && (
-        <div className="flex items-center gap-2 px-4 py-3 bg-emerald-50 border border-emerald-200 rounded-lg text-sm text-emerald-800 animate-in fade-in slide-in-from-top-2">
-          <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-          <span>{successMsg}</span>
-        </div>
+        <Banner tone="ok">{successMsg}</Banner>
       )}
       {error && (
-        <div className="flex items-center gap-2 px-4 py-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-800 animate-in fade-in">
-          <XCircle className="w-4 h-4 text-red-500 shrink-0" />
-          <span>{error}</span>
-          <button onClick={() => setError(null)} className="ml-auto text-red-400 hover:text-red-600"><XCircle className="w-3.5 h-3.5" /></button>
-        </div>
+        <Banner
+          tone="danger"
+          action={
+            <Button variant="ghost" size="sm" onClick={() => setError(null)}>
+              Dismiss
+            </Button>
+          }
+        >
+          {error}
+        </Banner>
       )}
 
       {!canManage && (
-        <div className="flex items-center gap-2.5 px-4 py-3 bg-blue-50 border border-blue-200 text-blue-900 rounded-xl text-xs font-medium shadow-xs">
-          <Info className="w-4 h-4 text-blue-600 shrink-0" />
-          <span><strong>Read-Only View:</strong> Configuring week calendars and auto-generating week buckets are restricted to Demand Planners and Administrators. Defined weeks remain fully visible for planning.</span>
-        </div>
+        <Banner tone="info" title="Read-only view">
+          Configuring week calendars and auto-generating week buckets are restricted to demand planners and administrators.
+        </Banner>
       )}
 
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-lg bg-indigo-50 border border-indigo-200 flex items-center justify-center text-indigo-600">
-            <CalendarRange className="w-5 h-5" />
-          </div>
-          <div>
-            <h1 className="text-xl font-bold text-slate-900">Define Week Calendar (Week No.)</h1>
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-3">
-          <button
-            onClick={() => fetchWeeks(selectedMonth)}
-            disabled={loading}
-            className="flex items-center gap-2 px-3 py-2 text-sm font-medium text-slate-600 bg-slate-50 border border-slate-300 rounded-lg hover:bg-slate-100 transition-colors disabled:opacity-50"
-            title="Refresh from server"
-          >
-            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin text-indigo-600' : ''}`} />
-            Refresh
-          </button>
-          {canManage && (
-            <button
-              onClick={handleGenerateFullYear}
-              disabled={loading}
-              className="flex items-center gap-2 px-3.5 py-2 text-sm font-medium text-indigo-700 bg-indigo-50 border border-indigo-200 rounded-lg hover:bg-indigo-100 transition-colors disabled:opacity-50"
-              title="Generate standard week buckets for all 12 months"
-            >
-              <Sparkles className="w-4 h-4 text-indigo-600" />
-              Define Full Year
-            </button>
-          )}
-          <button
-            onClick={handleExportCSV}
-            className="flex items-center gap-2 px-3.5 py-2 text-sm font-medium text-slate-700 bg-slate-50 border border-slate-300 rounded-lg hover:bg-slate-100 transition-colors"
-          >
-            <Download className="w-4 h-4 text-slate-500" />
-            Export CSV
-          </button>
-          {canManage && (
-            <button
-              onClick={() => handleOpenAddModal()}
-              className="flex items-center gap-2 px-4 py-2 text-sm font-semibold text-white bg-indigo-600 rounded-lg hover:bg-indigo-700 shadow-sm transition-colors"
-            >
-              <Plus className="w-4 h-4" />
-              Add Custom Week
-            </button>
-          )}
-        </div>
-      </div>
-
-      <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm flex flex-col md:flex-row items-center justify-between gap-4">
-        <div className="flex items-center gap-3 w-full md:w-auto">
-          <label className="text-sm font-bold text-slate-700 flex items-center gap-1.5 whitespace-nowrap">
-            <Calendar className="w-4 h-4 text-indigo-600" />
-            Active Planning Month:
-          </label>
-          <MonthSelect
-            value={selectedMonth}
-            onChange={onSelectMonth}
-            className="px-3.5 py-2 text-sm font-bold border border-slate-300 rounded-lg bg-slate-50 text-slate-900 focus:ring-2 focus:ring-indigo-500 font-mono"
-          />
-          {onToday && <TodayButton onClick={onToday} />}
-        </div>
-
-        {canManage && (
-          <div className="flex items-center gap-3 w-full md:w-auto justify-end">
-            <button
-              onClick={handleGeneratePromptStandard}
-              className="flex items-center gap-2 px-3.5 py-2 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg border border-slate-200 transition-colors"
-            >
-              <Layers className="w-3.5 h-3.5 text-indigo-600" />
-              Auto-Apply Month Pattern (01-09 W1, 10-16 W2, 17-23 W3, 24-31 W4)
-            </button>
-          </div>
-        )}
-      </div>
-
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-        <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
-          <div className="text-xs text-slate-500 font-medium">Defined Weeks</div>
-          <div className="text-2xl font-bold text-slate-900 mt-1">
-            {currentMonthWeeks.length} Weeks
-          </div>
-          <div className="text-xs text-indigo-600 font-semibold mt-1">
-            For {new Date(`${selectedMonth}-01`).toLocaleString('default', { month: 'long', year: 'numeric' })}
-          </div>
-        </div>
-
-        <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
-          <div className="text-xs text-slate-500 font-medium">Total Days Covered</div>
-          <div className="text-2xl font-bold text-slate-900 mt-1 font-mono">
-            {totalDaysInMonthWeeks} Days
-          </div>
-        </div>
-
-        <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
-          <div className="text-xs text-slate-500 font-medium">Total Working Days</div>
-          <div className="text-2xl font-bold text-slate-900 mt-1 font-mono">
-            {currentMonthWeeks.reduce((sum, w) => sum + (w.workingDays || w.daysCount), 0)} Days
-          </div>
-        </div>
-
-        <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between">
-          <div>
-            <div className="text-xs text-slate-500 font-medium">Calendar Status</div>
-            <div className="text-sm font-bold text-emerald-700 mt-1 flex items-center gap-1">
-              <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-              Calendar Configured
+      <Card>
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <CalendarRange className="w-5 h-5 text-brand shrink-0" />
+            <div>
+              <h2 className="text-base font-semibold text-ink">Define Week Calendar (Week No.)</h2>
+              <p className="text-xs text-ink-muted">Calendar buckets and working days used for monthly target proration</p>
             </div>
           </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant="secondary"
+              size="sm"
+              icon={RefreshCw}
+              loading={loading}
+              onClick={() => fetchWeeks(selectedMonth)}
+              title="Refresh from server"
+            >
+              Refresh
+            </Button>
+            {canManage && (
+              <Button
+                variant="secondary"
+                size="sm"
+                icon={CalendarRange}
+                disabled={loading}
+                onClick={handleGenerateFullYear}
+                title="Generate standard week buckets for all 12 months"
+              >
+                Define full year
+              </Button>
+            )}
+            <Button
+              variant="secondary"
+              size="sm"
+              icon={Download}
+              onClick={handleExportCSV}
+            >
+              Export CSV
+            </Button>
+            {canManage && (
+              <Button
+                variant="primary"
+                size="sm"
+                icon={Plus}
+                onClick={() => handleOpenAddModal()}
+              >
+                Add custom week
+              </Button>
+            )}
+          </div>
         </div>
+      </Card>
+
+      <Card>
+        <div className="flex flex-col md:flex-row items-center justify-between gap-4">
+          <div className="flex items-center gap-2.5 w-full md:w-auto">
+            <span className="text-sm font-medium text-ink flex items-center gap-1.5 whitespace-nowrap">
+              <Calendar className="w-4 h-4 text-brand" />
+              Active planning month:
+            </span>
+            <MonthSelect
+              value={selectedMonth}
+              onChange={onSelectMonth}
+              className="w-auto font-medium"
+            />
+            {onToday && <TodayButton onClick={onToday} />}
+          </div>
+
+          {canManage && (
+            <div className="flex items-center gap-2 w-full md:w-auto justify-end">
+              <Button
+                variant="secondary"
+                size="sm"
+                icon={Layers}
+                onClick={handleGeneratePromptStandard}
+              >
+                Auto-apply month pattern (01-09 W1, 10-16 W2, 17-23 W3, 24-31 W4)
+              </Button>
+            </div>
+          )}
+        </div>
+      </Card>
+
+      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+        <Stat
+          label="Defined weeks"
+          value={`${currentMonthWeeks.length} weeks`}
+          hint={`For ${new Date(`${selectedMonth}-01`).toLocaleString('default', { month: 'long', year: 'numeric' })}`}
+        />
+
+        <Stat
+          label="Total days covered"
+          value={`${totalDaysInMonthWeeks} days`}
+        />
+
+        <Stat
+          label="Total working days"
+          value={`${currentMonthWeeks.reduce((sum, w) => sum + (w.workingDays || w.daysCount), 0)} days`}
+        />
+
+        <Card>
+          <div className="text-xs text-ink-muted font-medium">Calendar status</div>
+          <div className="mt-2">
+            <Badge tone="ok" dot>Calendar configured</Badge>
+          </div>
+        </Card>
       </div>
 
       <WeekDefinitionTable

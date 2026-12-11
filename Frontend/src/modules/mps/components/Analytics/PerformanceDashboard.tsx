@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react';
+import { Badge, Button, Card, Tabs } from '../../../../ui';
 import {
   MonthlyPlanItem,
   WeekDefinition,
@@ -110,134 +111,95 @@ export const PerformanceDashboard: React.FC<PerformanceDashboardProps> = ({
   );
 
   return (
-    <div id="performance-dashboard-root" className="space-y-4 w-full text-slate-800">
-      <div className="bg-white rounded-xl shadow-xs border border-slate-200/80 p-4">
+    <div id="performance-dashboard-root" className="space-y-4 w-full text-ink">
+      <Card>
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-lg bg-indigo-600 text-white flex items-center justify-center shadow-md shadow-indigo-500/20">
+            <div className="w-10 h-10 rounded-lg bg-brand-tint text-brand-ink flex items-center justify-center shrink-0">
               <BarChart3 className="w-5 h-5" />
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h2 className="text-lg font-bold text-slate-900 tracking-tight">
-                  Performance & KPI Dashboard
+                <h2 className="text-lg font-semibold text-ink">
+                  Performance and KPI dashboard
                 </h2>
-                <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">
-                  Executive Intelligence
-                </span>
+                <Badge tone="info">Executive summary</Badge>
               </div>
-              <p className="text-xs text-slate-500 mt-0.5">
-                Real-time visibility into Monthly FG Fulfillment, 4-Week Raw Material Availability Trends & Physical Stock Record Accuracy.
+              <p className="text-xs text-ink-muted mt-0.5">
+                Visibility into monthly FG fulfillment, 4-week raw material availability trends, and physical stock accuracy.
               </p>
             </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
-            <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs">
-              <Calendar className="w-3.5 h-3.5 text-slate-500" />
-              <span className="text-slate-500 font-medium">Review Month:</span>
+            <div className="flex items-center gap-1.5 bg-sunken border border-line rounded-lg px-2.5 h-9 text-xs">
+              <Calendar className="w-3.5 h-3.5 text-ink-muted shrink-0" />
+              <span className="text-ink-muted font-medium">Review month:</span>
               <MonthSelect
                 value={selectedMonth}
                 onChange={onSelectMonth}
-                className="bg-transparent font-bold text-slate-800 focus:outline-none cursor-pointer"
+                className="bg-transparent font-semibold text-ink focus:outline-none cursor-pointer"
               />
               {onToday && <TodayButton onClick={onToday} />}
             </div>
 
-            <button
+            <Button
               id="btn-export-performance-report"
+              variant="primary"
+              size="md"
+              icon={Download}
               onClick={() =>
                 exportPerformanceReportCsv(selectedMonth, fulfillmentMetrics, rmTrendMetrics, stockAccuracyData)
               }
-              className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-semibold shadow-xs transition-colors cursor-pointer"
-              title="Export complete performance & audit analytics to CSV"
+              title="Export complete performance and audit analytics to CSV"
             >
-              <Download className="w-3.5 h-3.5" />
-              <span>Export Executive Report</span>
-            </button>
+              Export executive report
+            </Button>
           </div>
         </div>
 
-        <div className="flex items-center gap-1 mt-4 pt-3 border-t border-slate-100 overflow-x-auto text-xs font-semibold">
-          <button
-            onClick={() => setActiveTab('all')}
-            className={`px-3 py-1.5 rounded-md transition-all cursor-pointer flex items-center gap-1.5 ${
-              activeTab === 'all'
-                ? 'bg-indigo-600 text-white shadow-xs font-bold'
-                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-            }`}
-          >
-            <Activity className="w-3.5 h-3.5" />
-            <span>Comprehensive Overview</span>
-          </button>
-
-          <button
-            onClick={() => setActiveTab('fulfillment')}
-            className={`px-3 py-1.5 rounded-md transition-all cursor-pointer flex items-center gap-1.5 ${
-              activeTab === 'fulfillment'
-                ? 'bg-blue-600 text-white shadow-xs font-bold'
-                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-            }`}
-          >
-            <Factory className="w-3.5 h-3.5" />
-            <span>1. Monthly Fulfillment Rates</span>
-            <span className="ml-1 px-1.5 py-0.2 rounded-full text-xs bg-blue-100 text-blue-800 font-mono">
-              {fulfillmentMetrics.overallFulfillmentRate}%
-            </span>
-          </button>
-
-          <button
-            onClick={() => setActiveTab('rm_trends')}
-            className={`px-3 py-1.5 rounded-md transition-all cursor-pointer flex items-center gap-1.5 ${
-              activeTab === 'rm_trends'
-                ? 'bg-amber-600 text-white shadow-xs font-bold'
-                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-            }`}
-          >
-            <Truck className="w-3.5 h-3.5" />
-            <span>2. RM Availability Trends (4 Weeks)</span>
-            <span className="ml-1 px-1.5 py-0.2 rounded-full text-xs bg-amber-100 text-amber-900 font-mono">
-              {rmTrendMetrics.avgAvailability}%
-            </span>
-          </button>
-
-          <button
-            onClick={() => setActiveTab('stock_accuracy')}
-            className={`px-3 py-1.5 rounded-md transition-all cursor-pointer flex items-center gap-1.5 ${
-              activeTab === 'stock_accuracy'
-                ? 'bg-emerald-600 text-white shadow-xs font-bold'
-                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-            }`}
-          >
-            <Boxes className="w-3.5 h-3.5" />
-            <span>3. Stock Accuracy Percentages</span>
-            <span className="ml-1 px-1.5 py-0.2 rounded-full text-xs bg-emerald-100 text-emerald-900 font-mono">
-              {stockAccuracyData.overallIRAPct}%
-            </span>
-          </button>
+        <div className="mt-4">
+          <Tabs
+            tabs={[
+              { id: 'all', label: 'Comprehensive overview' },
+              {
+                id: 'fulfillment',
+                label: `1. Monthly fulfillment (${fulfillmentMetrics.overallFulfillmentRate}%)`
+              },
+              {
+                id: 'rm_trends',
+                label: `2. RM availability trends (${rmTrendMetrics.avgAvailability}%)`
+              },
+              {
+                id: 'stock_accuracy',
+                label: `3. Stock accuracy (${stockAccuracyData.overallIRAPct}%)`
+              }
+            ]}
+            value={activeTab}
+            onChange={(id) => setActiveTab(id as typeof activeTab)}
+          />
         </div>
-      </div>
+      </Card>
 
-      {/* Top-Level Executive KPI Cards */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-        <div
+        <Card
           id="kpi-card-fulfillment"
           onClick={() => setActiveTab('fulfillment')}
-          className="bg-white rounded-xl p-4 border border-slate-200/80 shadow-xs hover:border-blue-300 transition-all cursor-pointer group"
+          className="hover:border-brand transition-colors cursor-pointer"
         >
-          <div className="flex items-center justify-between text-slate-500 text-xs mb-2">
-            <span className="font-semibold uppercase tracking-wider text-slate-400">Monthly FG Fulfillment</span>
-            <span className="p-1.5 rounded-lg bg-blue-50 text-blue-600 group-hover:bg-blue-600 group-hover:text-white transition-colors">
+          <div className="flex items-center justify-between text-ink-muted text-xs mb-2">
+            <span className="font-medium">Monthly FG fulfillment</span>
+            <span className="p-1.5 rounded-lg bg-brand-tint text-brand-ink">
               <Factory className="w-4 h-4" />
             </span>
           </div>
           <div className="flex items-baseline gap-2">
-            <span className="text-2xl font-black tracking-tight text-slate-900 font-mono">
+            <span className="text-2xl font-semibold text-ink tabular-nums">
               {fulfillmentMetrics.overallFulfillmentRate}%
             </span>
             <span
-              className={`text-xs font-bold flex items-center ${
-                fulfillmentMetrics.overallFulfillmentRate >= 80 ? 'text-emerald-600' : 'text-amber-600'
+              className={`text-xs font-semibold flex items-center tabular-nums ${
+                fulfillmentMetrics.overallFulfillmentRate >= 80 ? 'text-ok-ink' : 'text-warn-ink'
               }`}
             >
               {fulfillmentMetrics.overallFulfillmentRate >= 80 ? (
@@ -245,90 +207,92 @@ export const PerformanceDashboard: React.FC<PerformanceDashboardProps> = ({
               ) : (
                 <ArrowDownRight className="w-3.5 h-3.5" />
               )}
-              {fulfillmentMetrics.totalActual.toLocaleString()} / {fulfillmentMetrics.totalTarget.toLocaleString()} Units
+              {fulfillmentMetrics.totalActual.toLocaleString()} / {fulfillmentMetrics.totalTarget.toLocaleString()} units
             </span>
           </div>
-          <div className="w-full bg-slate-100 rounded-full h-1.5 mt-3 overflow-hidden">
+          <div className="w-full bg-sunken rounded h-1.5 mt-3 overflow-hidden">
             <div
-              className={`h-full rounded-full transition-all duration-500 ${
+              className={`h-full rounded ${
                 fulfillmentMetrics.overallFulfillmentRate >= 85
-                  ? 'bg-emerald-500'
+                  ? 'bg-ok'
                   : fulfillmentMetrics.overallFulfillmentRate >= 50
-                  ? 'bg-amber-500'
-                  : 'bg-blue-500'
+                  ? 'bg-warn'
+                  : 'bg-brand'
               }`}
               style={{ width: `${Math.min(100, fulfillmentMetrics.overallFulfillmentRate)}%` }}
             />
           </div>
-          <div className="flex items-center justify-between text-xs text-slate-500 mt-2 font-medium">
-            <span>MTD Dispatches: {fulfillmentMetrics.totalDispatch.toLocaleString()} units</span>
-            <span className="text-blue-600 font-semibold group-hover:underline">View Breakdown &rarr;</span>
+          <div className="flex items-center justify-between text-xs text-ink-muted mt-2 font-medium">
+            <span className="tabular-nums">MTD dispatches: {fulfillmentMetrics.totalDispatch.toLocaleString()} units</span>
+            <span className="text-brand-ink font-semibold">View breakdown →</span>
           </div>
-        </div>
+        </Card>
 
-        <div
+        <Card
           id="kpi-card-rm-availability"
           onClick={() => setActiveTab('rm_trends')}
-          className="bg-white rounded-xl p-4 border border-slate-200/80 shadow-xs hover:border-amber-300 transition-all cursor-pointer group"
+          stripe={rmTrendMetrics.currentShortagesCount > 0 ? 'warn' : undefined}
+          className="hover:border-brand transition-colors cursor-pointer"
         >
-          <div className="flex items-center justify-between text-slate-500 text-xs mb-2">
-            <span className="font-semibold uppercase tracking-wider text-slate-400">4-Week RM Availability</span>
-            <span className="p-1.5 rounded-lg bg-amber-50 text-amber-600 group-hover:bg-amber-600 group-hover:text-white transition-colors">
+          <div className="flex items-center justify-between text-ink-muted text-xs mb-2">
+            <span className="font-medium">4-week RM availability</span>
+            <span className="p-1.5 rounded-lg bg-warn-tint text-warn-ink">
               <Truck className="w-4 h-4" />
             </span>
           </div>
           <div className="flex items-baseline gap-2">
-            <span className="text-2xl font-black tracking-tight text-slate-900 font-mono">
+            <span className="text-2xl font-semibold text-ink tabular-nums">
               {rmTrendMetrics.avgAvailability}%
             </span>
-            <span className="text-xs font-bold text-amber-600 flex items-center">
+            <span className="text-xs font-semibold text-warn-ink flex items-center tabular-nums">
               <AlertTriangle className="w-3.5 h-3.5 mr-0.5" />
-              {rmTrendMetrics.currentShortagesCount} Critical Shortages in W2
+              {rmTrendMetrics.currentShortagesCount} critical shortages in W2
             </span>
           </div>
-          <div className="w-full bg-slate-100 rounded-full h-1.5 mt-3 overflow-hidden">
+          <div className="w-full bg-sunken rounded h-1.5 mt-3 overflow-hidden">
             <div
-              className="bg-amber-500 h-full rounded-full transition-all duration-500"
+              className="bg-warn h-full rounded"
               style={{ width: `${Math.min(100, rmTrendMetrics.avgAvailability)}%` }}
             />
           </div>
-          <div className="flex items-center justify-between text-xs text-slate-500 mt-2 font-medium">
+          <div className="flex items-center justify-between text-xs text-ink-muted mt-2 font-medium">
             <span>Benchmark: 95% target</span>
-            <span className="text-amber-600 font-semibold group-hover:underline">Inspect 4-Wk Curve &rarr;</span>
+            <span className="text-brand-ink font-semibold">Inspect 4-week curve →</span>
           </div>
-        </div>
+        </Card>
 
-        <div
+        <Card
           id="kpi-card-stock-accuracy"
           onClick={() => setActiveTab('stock_accuracy')}
-          className="bg-white rounded-xl p-4 border border-slate-200/80 shadow-xs hover:border-emerald-300 transition-all cursor-pointer group"
+          stripe="ok"
+          className="hover:border-brand transition-colors cursor-pointer"
         >
-          <div className="flex items-center justify-between text-slate-500 text-xs mb-2">
-            <span className="font-semibold uppercase tracking-wider text-slate-400">Stock Accuracy (IRA)</span>
-            <span className="p-1.5 rounded-lg bg-emerald-50 text-emerald-600 group-hover:bg-emerald-600 group-hover:text-white transition-colors">
+          <div className="flex items-center justify-between text-ink-muted text-xs mb-2">
+            <span className="font-medium">Stock accuracy (IRA)</span>
+            <span className="p-1.5 rounded-lg bg-ok-tint text-ok-ink">
               <Boxes className="w-4 h-4" />
             </span>
           </div>
           <div className="flex items-baseline gap-2">
-            <span className="text-2xl font-black tracking-tight text-emerald-700 font-mono">
+            <span className="text-2xl font-semibold text-ok-ink tabular-nums">
               {stockAccuracyData.overallIRAPct}%
             </span>
-            <span className="text-xs font-bold text-emerald-600 flex items-center">
+            <span className="text-xs font-semibold text-ok-ink flex items-center tabular-nums">
               <CheckCircle2 className="w-3.5 h-3.5 mr-0.5" />
-              {stockAccuracyData.exactMatches} / {stockAccuracyData.totalItems} Exact Matches
+              {stockAccuracyData.exactMatches} / {stockAccuracyData.totalItems} exact matches
             </span>
           </div>
-          <div className="w-full bg-slate-100 rounded-full h-1.5 mt-3 overflow-hidden">
+          <div className="w-full bg-sunken rounded h-1.5 mt-3 overflow-hidden">
             <div
-              className="bg-emerald-500 h-full rounded-full transition-all duration-500"
+              className="bg-ok h-full rounded"
               style={{ width: `${Math.min(100, stockAccuracyData.overallIRAPct)}%` }}
             />
           </div>
-          <div className="flex items-center justify-between text-xs text-slate-500 mt-2 font-medium">
-            <span>Tolerance ±2%: {stockAccuracyData.acceptableMatches} items</span>
-            <span className="text-emerald-600 font-semibold group-hover:underline">Reconcile Audits &rarr;</span>
+          <div className="flex items-center justify-between text-xs text-ink-muted mt-2 font-medium">
+            <span className="tabular-nums">Tolerance ±2%: {stockAccuracyData.acceptableMatches} items</span>
+            <span className="text-brand-ink font-semibold">Reconcile audits →</span>
           </div>
-        </div>
+        </Card>
       </div>
 
       {(activeTab === 'all' || activeTab === 'fulfillment') && (

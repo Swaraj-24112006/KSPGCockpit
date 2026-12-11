@@ -1,14 +1,12 @@
 import React from 'react';
 import { TodayButton } from './PeriodControls';
 import { UserRole, USER_ROLES } from '../types';
+import { Badge, Button, Input } from '../../../ui';
 import {
   Menu,
   ShieldCheck,
   Layers,
-  AlertTriangle,
-  RotateCcw,
   Calendar,
-  Factory,
   X
 } from 'lucide-react';
 
@@ -29,12 +27,9 @@ interface HeaderProps {
 
 export const Header: React.FC<HeaderProps> = ({
   currentRole,
-  setCurrentRole,
   selectedMonth,
   setSelectedMonth,
-  isSidebarCollapsed,
   onToggleSidebar,
-  onResetData,
   criticalShortageCount,
   activeViewTitle = 'Weekly MRP & Supply Operations',
   onToday,
@@ -44,79 +39,81 @@ export const Header: React.FC<HeaderProps> = ({
   const currentRoleDef = USER_ROLES.find((r) => r.id === currentRole) || USER_ROLES[0];
 
   return (
-    <header className="bg-slate-950 text-slate-100 border-b border-slate-800 sticky top-0 z-20 shadow-sm">
-      <div className="px-4 py-2.5 flex items-center justify-between gap-3">
+    <header className="bg-surface text-ink border-b border-line sticky top-0 z-20 shadow-sm">
+      <div className="px-4 py-2 flex items-center justify-between gap-3">
         {/* Left: Sidebar Toggle + Active View Title */}
-        <div className="flex items-center gap-3 min-w-0">
-          <button
+        <div className="flex items-center gap-2.5 min-w-0">
+          <Button
+            variant="ghost"
+            size="sm"
+            icon={Menu}
             onClick={onToggleSidebar}
-            className="p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-slate-800 transition cursor-pointer shrink-0"
             title="Toggle Sidebar"
-          >
-            <Menu className="w-4 h-4" />
-          </button>
+            aria-label="Toggle Sidebar"
+          />
 
-          <div className="flex items-center gap-2 px-3 py-1 rounded-lg border border-blue-500/30 bg-blue-950/40 text-blue-200 text-xs font-bold truncate">
-            <Layers className="w-3.5 h-3.5 text-blue-400 shrink-0" />
+          <div className="flex items-center gap-2 px-2.5 py-1 rounded-md border border-line bg-sunken text-ink text-xs font-semibold truncate">
+            <Layers className="w-3.5 h-3.5 text-brand shrink-0" />
             <span className="truncate">{activeViewTitle}</span>
           </div>
         </div>
 
         {/* Middle: Global Search */}
         <div className="flex-1 max-w-lg mx-4">
-          <div className="relative">
-            <input
+          <div className="relative flex items-center">
+            <Input
               type="text"
               placeholder="Search parts, descriptions or vendors (Stock, FG, RM, Vendor Schedule)..."
               value={globalSearchTerm}
               onChange={(e) => setGlobalSearchTerm(e.target.value)}
-              className="w-full bg-slate-900 border border-slate-700 text-slate-100 text-sm px-4 py-2 pr-9 rounded-lg focus:outline-none focus:border-blue-500 placeholder-slate-400"
+              className="pr-8"
             />
             {globalSearchTerm && (
-              <button
+              <Button
                 type="button"
+                variant="ghost"
+                size="sm"
+                icon={X}
                 onClick={() => setGlobalSearchTerm('')}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-200 cursor-pointer p-0.5"
+                className="absolute right-1"
                 title="Clear search"
-              >
-                <X className="w-4 h-4" />
-              </button>
+                aria-label="Clear search"
+              />
             )}
           </div>
         </div>
 
         {/* Right: Quick Indicators & Controls */}
-        <div className="flex items-center gap-3 shrink-0">
+        <div className="flex items-center gap-2.5 shrink-0">
           {/* Critical Shortages Badges */}
           {criticalShortageCount > 0 && (
-            <div className="flex items-center gap-1.5 px-2.5 py-1 bg-red-950/70 border border-red-800 text-red-300 rounded-lg text-xs font-mono font-bold">
-              <span className="w-2 h-2 rounded-full bg-red-500 animate-pulse"></span>
-              {criticalShortageCount} RM/PM Deficits
-            </div>
+            <Badge tone="danger" dot>
+              {criticalShortageCount} RM/PM deficits
+            </Badge>
           )}
 
           {/* Month Selector */}
-          <div className="flex items-center gap-1.5 bg-slate-900 border border-slate-700 px-2.5 py-1 rounded-lg text-xs">
-            <Calendar className="w-3.5 h-3.5 text-slate-400" />
-            <span className="text-slate-400 hidden sm:inline text-xs">Month:</span>
+          <div className="flex items-center gap-1.5 bg-surface border border-control px-2.5 h-[var(--control-h)] rounded-md text-xs">
+            <Calendar className="w-3.5 h-3.5 text-ink-muted shrink-0" />
+            <span className="text-ink-muted hidden sm:inline text-xs">Month:</span>
             <input
               type="month"
               value={selectedMonth}
               onChange={(e) => {
                 if (e.target.value) setSelectedMonth(e.target.value);
               }}
-              className="bg-transparent border-none text-white text-xs font-mono font-bold focus:outline-none cursor-pointer"
+              className="bg-transparent border-0 text-ink text-xs font-medium focus:outline-none cursor-pointer"
             />
           </div>
           {onToday && <TodayButton onClick={onToday} />}
 
           {/* Active Role Indicator (Read-only) */}
           <div
-            className="hidden sm:flex items-center gap-1.5 bg-slate-900 border border-slate-700 px-2.5 py-1 rounded-lg text-xs"
+            className="hidden sm:flex items-center gap-1.5 bg-sunken border border-line px-2.5 h-[var(--control-h)] rounded-md text-xs"
             title={`Assigned Operating Role: ${currentRoleDef.label}`}
           >
-            <ShieldCheck className="w-3.5 h-3.5 text-blue-400" />
-            <span className="text-white text-xs font-semibold">{currentRoleDef.label}</span>
+            <ShieldCheck className="w-3.5 h-3.5 text-brand shrink-0" />
+            <span className="text-ink text-xs font-medium">{currentRoleDef.label}</span>
           </div>
         </div>
       </div>

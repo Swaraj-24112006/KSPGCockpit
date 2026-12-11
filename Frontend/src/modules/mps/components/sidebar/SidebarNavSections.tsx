@@ -12,15 +12,17 @@ import {
   Factory,
   Building2,
   TrendingUp,
-  Zap,
+  SlidersHorizontal,
   Truck,
   History,
   BarChart3,
-  Flame,
+  AlertCircle,
   Gauge,
   Activity,
   ShieldAlert
 } from 'lucide-react';
+import { Badge } from '../../../../ui';
+import { cx } from '../../../../lib/cx';
 
 export type SubViewTab =
   | 'supply_chain_one_pager'
@@ -53,6 +55,12 @@ interface SidebarNavSectionsProps {
   overThreeShiftsCount: number;
 }
 
+const navItemClass = (active: boolean) =>
+  cx(
+    'w-full flex items-center justify-between px-2.5 py-2 rounded-md text-xs font-medium transition-colors cursor-pointer',
+    active ? 'bg-brand-tint text-brand-ink font-semibold' : 'text-ink-muted hover:text-ink hover:bg-sunken'
+  );
+
 export const SidebarNavSections: React.FC<SidebarNavSectionsProps> = ({
   isCollapsed,
   expandedSections,
@@ -67,12 +75,13 @@ export const SidebarNavSections: React.FC<SidebarNavSectionsProps> = ({
     <div>
       {!isCollapsed && (
         <button
+          type="button"
           onClick={() => toggleSection('reports')}
-          className="w-full flex items-center justify-between text-xs font-bold uppercase tracking-wider text-slate-400 px-2 py-1 hover:text-white"
+          className="w-full flex items-center justify-between text-xs font-medium text-ink-muted px-2 py-1 hover:text-ink cursor-pointer"
         >
-          <span className="flex items-center gap-1.5 text-rose-400">
+          <span className="flex items-center gap-1.5">
             <BarChart3 className="w-3.5 h-3.5" />
-            Reports & Dashboards
+            <span>Reports &amp; dashboards</span>
           </span>
           {expandedSections.reports ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
         </button>
@@ -81,63 +90,45 @@ export const SidebarNavSections: React.FC<SidebarNavSectionsProps> = ({
       {(isCollapsed || expandedSections.reports) && (
         <div className="mt-1 space-y-1">
           <button
+            type="button"
             id="sidebar-btn-supply-chain-one-pager"
             onClick={() => onSelectSubView('supply_chain_one_pager')}
-            className={`w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-sm font-medium transition-colors ${activeSubView === 'supply_chain_one_pager'
-                ? 'bg-rose-700 text-white font-bold shadow-md ring-1 ring-rose-400'
-                : 'text-slate-300 hover:text-white hover:bg-slate-800/60'
-              }`}
+            className={navItemClass(activeSubView === 'supply_chain_one_pager')}
             title="Critical Material Shortages Report (Current Week)"
           >
-            <div className="flex items-center gap-2.5 truncate">
-              <Flame className="w-4.5 h-4.5 shrink-0 text-amber-400" />
-              {!isCollapsed && <span className="font-bold text-amber-200">Critical Material Shortages</span>}
+            <div className="flex items-center gap-2 truncate">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              {!isCollapsed && <span className="truncate">Critical material shortages</span>}
             </div>
-            {!isCollapsed && (
-              <span className="px-2 py-0.5 rounded text-xs font-black bg-rose-500/30 text-rose-200 border border-rose-500/50 uppercase tracking-wider">
-                Current Wk
-              </span>
-            )}
+            {!isCollapsed && <Badge tone="neutral">Current wk</Badge>}
           </button>
 
           <button
+            type="button"
             id="sidebar-btn-management-loss-report"
             onClick={() => onSelectSubView('management_loss_report')}
-            className={`w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-xs font-medium transition-colors ${activeSubView === 'management_loss_report'
-                ? 'bg-rose-600 text-white font-semibold shadow-sm'
-                : 'text-slate-300 hover:text-white hover:bg-slate-800/60'
-              }`}
+            className={navItemClass(activeSubView === 'management_loss_report')}
             title="Management Report: Critical Items & Weekly Production Loss End-to-End Trace"
           >
-            <div className="flex items-center gap-2.5 truncate">
-              <ShieldAlert className="w-4 h-4 shrink-0 text-rose-400" />
-              {!isCollapsed && <span className="font-bold text-rose-200">Critical Items Loss Report</span>}
+            <div className="flex items-center gap-2 truncate">
+              <ShieldAlert className="w-4 h-4 shrink-0" />
+              {!isCollapsed && <span className="truncate">Critical items loss report</span>}
             </div>
-            {!isCollapsed && (
-              <span className="px-1.5 py-0.2 rounded text-xs font-extrabold bg-rose-500/20 text-rose-300 border border-rose-500/40 uppercase">
-                Loss Matrix
-              </span>
-            )}
+            {!isCollapsed && <Badge tone="neutral">Loss matrix</Badge>}
           </button>
 
           <button
+            type="button"
             id="sidebar-btn-performance-dashboard"
             onClick={() => onSelectSubView('performance_dashboard')}
-            className={`w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-xs font-medium transition-colors ${activeSubView === 'performance_dashboard'
-                ? 'bg-indigo-600 text-white font-semibold shadow-sm'
-                : 'text-slate-300 hover:text-white hover:bg-slate-800/60'
-              }`}
+            className={navItemClass(activeSubView === 'performance_dashboard')}
             title="Performance Dashboard (Fulfillment Rates, RM Availability Trends & Stock Accuracy)"
           >
-            <div className="flex items-center gap-2.5 truncate">
-              <TrendingUp className="w-4 h-4 shrink-0 text-indigo-400" />
-              {!isCollapsed && <span className="font-semibold">Performance Dashboard</span>}
+            <div className="flex items-center gap-2 truncate">
+              <TrendingUp className="w-4 h-4 shrink-0" />
+              {!isCollapsed && <span className="truncate">Performance dashboard</span>}
             </div>
-            {!isCollapsed && (
-              <span className="px-1.5 py-0.2 rounded text-xs font-bold bg-indigo-500/20 text-indigo-300 border border-indigo-500/40 uppercase">
-                KPIs
-              </span>
-            )}
+            {!isCollapsed && <Badge tone="neutral">KPIs</Badge>}
           </button>
         </div>
       )}
@@ -147,12 +138,13 @@ export const SidebarNavSections: React.FC<SidebarNavSectionsProps> = ({
     <div>
       {!isCollapsed && (
         <button
+          type="button"
           onClick={() => toggleSection('mrp')}
-          className="w-full flex items-center justify-between text-xs font-bold uppercase tracking-wider text-slate-400 px-2 py-1 hover:text-white"
+          className="w-full flex items-center justify-between text-xs font-medium text-ink-muted px-2 py-1 hover:text-ink cursor-pointer"
         >
-          <span className="flex items-center gap-1.5 text-blue-400">
+          <span className="flex items-center gap-1.5">
             <Layers className="w-3.5 h-3.5" />
-            Day-to-Day Operations
+            <span>Day-to-day operations</span>
           </span>
           {expandedSections.mrp ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
         </button>
@@ -161,95 +153,77 @@ export const SidebarNavSections: React.FC<SidebarNavSectionsProps> = ({
       {(isCollapsed || expandedSections.mrp) && (
         <div className="mt-1 space-y-1">
           <button
+            type="button"
             onClick={() => onSelectSubView('monday_review_cockpit')}
-            className={`w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-xs font-medium transition-colors ${activeSubView === 'monday_review_cockpit'
-                ? 'bg-blue-600 text-white font-semibold shadow-sm'
-                : 'text-slate-200 hover:text-white hover:bg-slate-800/80 bg-slate-800/40'
-              }`}
+            className={navItemClass(activeSubView === 'monday_review_cockpit')}
             title="Monday Review Cockpit (Backlog, Exploded BOM & Delivery Schedules)"
           >
-            <div className="flex items-center gap-2.5 truncate">
-              <Zap className="w-4 h-4 shrink-0 text-amber-300" />
-              {!isCollapsed && <span className="font-bold">Monday Review Cockpit</span>}
+            <div className="flex items-center gap-2 truncate">
+              <SlidersHorizontal className="w-4 h-4 shrink-0" />
+              {!isCollapsed && <span className="truncate">Monday review cockpit</span>}
             </div>
-            {!isCollapsed && (
-              <span className="px-1.5 py-0.2 rounded text-xs font-extrabold bg-amber-400 text-slate-950 uppercase">
-                Primary
-              </span>
-            )}
+            {!isCollapsed && <Badge tone="info">Primary</Badge>}
           </button>
 
           <button
+            type="button"
             onClick={() => onSelectSubView('update_delivery_schedule')}
-            className={`w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-xs font-medium transition-colors ${activeSubView === 'update_delivery_schedule'
-                ? 'bg-amber-600 text-white font-semibold shadow-sm'
-                : 'text-slate-300 hover:text-white hover:bg-slate-800/60'
-              }`}
+            className={navItemClass(activeSubView === 'update_delivery_schedule')}
             title="Update Delivery Schedule (Excel Upload & Consolidated RM Matrix)"
           >
-            <div className="flex items-center gap-2.5 truncate">
-              <Truck className="w-4 h-4 shrink-0 text-amber-400" />
-              {!isCollapsed && <span className="font-semibold">Update Delivery Schedule</span>}
+            <div className="flex items-center gap-2 truncate">
+              <Truck className="w-4 h-4 shrink-0" />
+              {!isCollapsed && <span className="truncate">Update delivery schedule</span>}
             </div>
-            {!isCollapsed && (
-              <span className="px-1.5 py-0.2 rounded text-xs font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40 uppercase">
-                Buyer
-              </span>
-            )}
+            {!isCollapsed && <Badge tone="neutral">Buyer</Badge>}
           </button>
 
           <button
+            type="button"
             onClick={() => onSelectSubView('weekly_fg_matrix')}
-            className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-medium transition-colors ${activeSubView === 'weekly_fg_matrix'
-                ? 'bg-blue-600 text-white font-semibold shadow-sm'
-                : 'text-slate-300 hover:text-white hover:bg-slate-800/60'
-              }`}
+            className={navItemClass(activeSubView === 'weekly_fg_matrix')}
             title="Weekly Finished Goods (FG) Supply Matrix"
           >
-            <Factory className="w-4 h-4 shrink-0 text-blue-400" />
-            {!isCollapsed && <span>FG Weekly Supply Matrix</span>}
+            <div className="flex items-center gap-2 truncate">
+              <Factory className="w-4 h-4 shrink-0" />
+              {!isCollapsed && <span className="truncate">FG weekly supply matrix</span>}
+            </div>
           </button>
 
           <button
+            type="button"
             onClick={() => onSelectSubView('weekly_rm_matrix')}
-            className={`w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-xs font-medium transition-colors ${activeSubView === 'weekly_rm_matrix'
-                ? 'bg-blue-600 text-white font-semibold shadow-sm'
-                : 'text-slate-300 hover:text-white hover:bg-slate-800/60'
-              }`}
+            className={navItemClass(activeSubView === 'weekly_rm_matrix')}
             title="Consolidated RM/PM MRP & Shortages"
           >
-            <div className="flex items-center gap-2.5 truncate">
-              <Layers className="w-4 h-4 shrink-0 text-amber-400" />
-              {!isCollapsed && <span className="truncate">RM/PM MRP & Shortages</span>}
+            <div className="flex items-center gap-2 truncate">
+              <Layers className="w-4 h-4 shrink-0" />
+              {!isCollapsed && <span className="truncate">RM/PM MRP &amp; shortages</span>}
             </div>
             {!isCollapsed && criticalShortagesCount > 0 && (
-              <span className="px-1.5 py-0.2 rounded-full text-xs font-bold bg-red-600 text-white">
-                {criticalShortagesCount}
-              </span>
+              <Badge tone="danger">{criticalShortagesCount}</Badge>
             )}
           </button>
 
           <button
+            type="button"
             id="sidebar-btn-operational-line-capacity"
             onClick={() => onSelectSubView('operational_line_capacity')}
-            className={`w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-xs font-medium transition-colors ${activeSubView === 'operational_line_capacity'
-                ? 'bg-indigo-600 text-white font-semibold shadow-sm'
-                : 'text-slate-300 hover:text-white hover:bg-slate-800/60'
-              }`}
+            className={navItemClass(activeSubView === 'operational_line_capacity')}
             title="Operational Line Capacity Heatmap (Shifts/Day & Sunday Toggles)"
           >
-            <div className="flex items-center gap-2.5 truncate">
-              <Activity className="w-4 h-4 shrink-0 text-indigo-400" />
-              {!isCollapsed && <span className="truncate">Line Capacity Heatmap</span>}
+            <div className="flex items-center gap-2 truncate">
+              <Activity className="w-4 h-4 shrink-0" />
+              {!isCollapsed && <span className="truncate">Line capacity heatmap</span>}
             </div>
             {!isCollapsed && overThreeShiftsCount > 0 && (
-              <span
+              <Badge
                 id="sidebar-badge-over-three-shifts"
-                className="px-1.5 py-0.2 rounded-full text-xs font-bold bg-red-600 text-white"
+                tone="danger"
                 title={`${overThreeShiftsCount} line(s) over 3 shifts/day`}
               >
                 {overThreeShiftsCount}
-              </span>
+              </Badge>
             )}
           </button>
         </div>
@@ -260,12 +234,13 @@ export const SidebarNavSections: React.FC<SidebarNavSectionsProps> = ({
     <div>
       {!isCollapsed && (
         <button
+          type="button"
           onClick={() => toggleSection('monthly')}
-          className="w-full flex items-center justify-between text-xs font-bold uppercase tracking-wider text-slate-400 px-2 py-1 hover:text-white"
+          className="w-full flex items-center justify-between text-xs font-medium text-ink-muted px-2 py-1 hover:text-ink cursor-pointer"
         >
-          <span className="flex items-center gap-1.5 text-indigo-400">
+          <span className="flex items-center gap-1.5">
             <CalendarRange className="w-3.5 h-3.5" />
-            Monthly Upload
+            <span>Monthly upload</span>
           </span>
           {expandedSections.monthly ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
         </button>
@@ -274,27 +249,27 @@ export const SidebarNavSections: React.FC<SidebarNavSectionsProps> = ({
       {(isCollapsed || expandedSections.monthly) && (
         <div className="mt-1 space-y-1">
           <button
+            type="button"
             onClick={() => onSelectSubView('monthly_define_weeks')}
-            className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-medium transition-colors ${activeSubView === 'monthly_define_weeks'
-                ? 'bg-indigo-600 text-white font-semibold shadow-sm'
-                : 'text-slate-300 hover:text-white hover:bg-slate-800/60'
-              }`}
+            className={navItemClass(activeSubView === 'monthly_define_weeks')}
             title="Define Week No. (Calendar Buckets & Days Count)"
           >
-            <Calendar className="w-4 h-4 shrink-0 text-indigo-400" />
-            {!isCollapsed && <span>Define Week No.</span>}
+            <div className="flex items-center gap-2 truncate">
+              <Calendar className="w-4 h-4 shrink-0" />
+              {!isCollapsed && <span>Define week no.</span>}
+            </div>
           </button>
 
           <button
+            type="button"
             onClick={() => onSelectSubView('monthly_plan_upload')}
-            className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-medium transition-colors ${activeSubView === 'monthly_plan_upload'
-                ? 'bg-indigo-600 text-white font-semibold shadow-sm'
-                : 'text-slate-300 hover:text-white hover:bg-slate-800/60'
-              }`}
+            className={navItemClass(activeSubView === 'monthly_plan_upload')}
             title="Upload Monthly Plan & Auto-Divide by Days"
           >
-            <FileSpreadsheet className="w-4 h-4 shrink-0 text-emerald-400" />
-            {!isCollapsed && <span>Monthly Plan & Prorating</span>}
+            <div className="flex items-center gap-2 truncate">
+              <FileSpreadsheet className="w-4 h-4 shrink-0" />
+              {!isCollapsed && <span>Monthly plan &amp; prorating</span>}
+            </div>
           </button>
         </div>
       )}
@@ -304,12 +279,13 @@ export const SidebarNavSections: React.FC<SidebarNavSectionsProps> = ({
     <div>
       {!isCollapsed && (
         <button
+          type="button"
           onClick={() => toggleSection('monday')}
-          className="w-full flex items-center justify-between text-xs font-bold uppercase tracking-wider text-slate-400 px-2 py-1 hover:text-white"
+          className="w-full flex items-center justify-between text-xs font-medium text-ink-muted px-2 py-1 hover:text-ink cursor-pointer"
         >
-          <span className="flex items-center gap-1.5 text-teal-400">
+          <span className="flex items-center gap-1.5">
             <FileText className="w-3.5 h-3.5" />
-            Monday Upload
+            <span>Monday upload</span>
           </span>
           {expandedSections.monday ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
         </button>
@@ -318,27 +294,27 @@ export const SidebarNavSections: React.FC<SidebarNavSectionsProps> = ({
       {(isCollapsed || expandedSections.monday) && (
         <div className="mt-1 space-y-1">
           <button
+            type="button"
             onClick={() => onSelectSubView('monday_mb51_report')}
-            className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-medium transition-colors ${activeSubView === 'monday_mb51_report'
-                ? 'bg-blue-600 text-white font-semibold shadow-sm'
-                : 'text-slate-300 hover:text-white hover:bg-slate-800/60'
-              }`}
+            className={navItemClass(activeSubView === 'monday_mb51_report')}
             title="SAP MB51 Movement Report (101 FG/RM & 601 Dispatches)"
           >
-            <FileText className="w-4 h-4 shrink-0 text-blue-400" />
-            {!isCollapsed && <span>SAP MB51 Report</span>}
+            <div className="flex items-center gap-2 truncate">
+              <FileText className="w-4 h-4 shrink-0" />
+              {!isCollapsed && <span>SAP MB51 report</span>}
+            </div>
           </button>
 
           <button
+            type="button"
             onClick={() => onSelectSubView('monday_stock_report')}
-            className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-medium transition-colors ${activeSubView === 'monday_stock_report'
-                ? 'bg-teal-600 text-white font-semibold shadow-sm'
-                : 'text-slate-300 hover:text-white hover:bg-slate-800/60'
-              }`}
+            className={navItemClass(activeSubView === 'monday_stock_report')}
             title="Stock Report (SAP MB52 Unrestricted Balances)"
           >
-            <Boxes className="w-4 h-4 shrink-0 text-teal-400" />
-            {!isCollapsed && <span>Stock Report (MB52)</span>}
+            <div className="flex items-center gap-2 truncate">
+              <Boxes className="w-4 h-4 shrink-0" />
+              {!isCollapsed && <span>Stock report (MB52)</span>}
+            </div>
           </button>
         </div>
       )}
@@ -348,12 +324,13 @@ export const SidebarNavSections: React.FC<SidebarNavSectionsProps> = ({
     <div>
       {!isCollapsed && (
         <button
+          type="button"
           onClick={() => toggleSection('masters')}
-          className="w-full flex items-center justify-between text-xs font-bold uppercase tracking-wider text-slate-400 px-2 py-1 hover:text-white"
+          className="w-full flex items-center justify-between text-xs font-medium text-ink-muted px-2 py-1 hover:text-ink cursor-pointer"
         >
-          <span className="flex items-center gap-1.5 text-amber-400">
+          <span className="flex items-center gap-1.5">
             <Building2 className="w-3.5 h-3.5" />
-            Master Data
+            <span>Master data</span>
           </span>
           {expandedSections.masters ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
         </button>
@@ -362,60 +339,60 @@ export const SidebarNavSections: React.FC<SidebarNavSectionsProps> = ({
       {(isCollapsed || expandedSections.masters) && (
         <div className="mt-1 space-y-1">
           <button
+            type="button"
             onClick={() => onSelectSubView('master_bom')}
-            className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-medium transition-colors ${activeSubView === 'master_bom'
-                ? 'bg-amber-600 text-white font-semibold shadow-sm'
-                : 'text-slate-300 hover:text-white hover:bg-slate-800/60'
-              }`}
+            className={navItemClass(activeSubView === 'master_bom')}
             title="BOM Master (Finished Goods & Components)"
           >
-            <Layers className="w-4 h-4 shrink-0 text-amber-400" />
-            {!isCollapsed && <span>1. BOM Master Lines</span>}
+            <div className="flex items-center gap-2 truncate">
+              <Layers className="w-4 h-4 shrink-0" />
+              {!isCollapsed && <span>BOM master lines</span>}
+            </div>
           </button>
 
           <button
+            type="button"
             onClick={() => onSelectSubView('master_vendor_buyer')}
-            className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-medium transition-colors ${activeSubView === 'master_vendor_buyer'
-                ? 'bg-amber-600 text-white font-semibold shadow-sm'
-                : 'text-slate-300 hover:text-white hover:bg-slate-800/60'
-              }`}
+            className={navItemClass(activeSubView === 'master_vendor_buyer')}
             title="Vendor and Buyer Relationship Master"
           >
-            <Users className="w-4 h-4 shrink-0 text-amber-400" />
-            {!isCollapsed && <span>2. Vendor & Buyer Master</span>}
+            <div className="flex items-center gap-2 truncate">
+              <Users className="w-4 h-4 shrink-0" />
+              {!isCollapsed && <span>Vendor &amp; buyer master</span>}
+            </div>
           </button>
 
           <button
+            type="button"
             id="sidebar-btn-master-line-capacity"
             onClick={() => onSelectSubView('master_line_capacity')}
-            className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-medium transition-colors ${activeSubView === 'master_line_capacity'
-                ? 'bg-emerald-600 text-white font-semibold shadow-sm'
-                : 'text-slate-300 hover:text-white hover:bg-slate-800/60'
-              }`}
+            className={navItemClass(activeSubView === 'master_line_capacity')}
             title="Line Capacity Master (FG Output/Hr, Efficiency % & Shift Defaults)"
           >
-            <Gauge className="w-4 h-4 shrink-0 text-emerald-400" />
-            {!isCollapsed && <span>3. Line Capacity Master</span>}
+            <div className="flex items-center gap-2 truncate">
+              <Gauge className="w-4 h-4 shrink-0" />
+              {!isCollapsed && <span>Line capacity master</span>}
+            </div>
           </button>
         </div>
       )}
     </div>
 
     {/* Section 6: System */}
-    <div className="pt-2">
+    <div className="pt-2 border-t border-line">
       {!isCollapsed && (
-        <div className="text-xs font-bold uppercase tracking-wider text-slate-400 px-2 py-1">System</div>
+        <div className="text-xs font-medium text-ink-muted px-2 py-1">System</div>
       )}
       <button
+        type="button"
         onClick={() => onSelectSubView('audit_log')}
-        className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-medium transition-colors ${activeSubView === 'audit_log'
-            ? 'bg-slate-600 text-white font-semibold shadow-sm'
-            : 'text-slate-300 hover:text-white hover:bg-slate-800/60'
-          }`}
+        className={navItemClass(activeSubView === 'audit_log')}
         title="System Audit Log"
       >
-        <History className="w-4 h-4 shrink-0 text-slate-400" />
-        {!isCollapsed && <span>Audit Log</span>}
+        <div className="flex items-center gap-2 truncate">
+          <History className="w-4 h-4 shrink-0" />
+          {!isCollapsed && <span>Audit log</span>}
+        </div>
       </button>
     </div>
   </div>

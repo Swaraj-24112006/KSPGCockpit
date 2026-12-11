@@ -12,6 +12,7 @@ import {
   Legend
 } from 'recharts';
 import { ArrowUpRight, Factory } from 'lucide-react';
+import { Badge, Button, Card } from '../../../../ui';
 import { computeFulfillmentMetrics } from './performanceMetrics';
 
 interface PerformanceFulfillmentSectionProps {
@@ -24,35 +25,32 @@ export const PerformanceFulfillmentSection: React.FC<PerformanceFulfillmentSecti
   onNavigateToCockpit
 }) => {
   return (
-    <div id="section-monthly-fulfillment" className="bg-white rounded-xl shadow-xs border border-slate-200/80 p-4 space-y-4">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-100">
+    <Card id="section-monthly-fulfillment" className="space-y-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-line">
         <div>
-          <h3 className="font-bold text-sm text-slate-900 flex items-center gap-2">
-            <Factory className="w-4 h-4 text-blue-600" />
-            <span>Monthly Finished Goods Fulfillment Rates</span>
+          <h3 className="font-semibold text-sm text-ink flex items-center gap-2">
+            <Factory className="w-4 h-4 text-brand shrink-0" />
+            <span>Monthly finished goods fulfillment rates</span>
           </h3>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Planned volume targets vs. SAP MB51 Movement 101 actual receipts across Finished Goods lines.
+          <p className="text-xs text-ink-muted mt-0.5">
+            Planned volume targets vs. SAP MB51 Movement 101 actual receipts across finished goods lines.
           </p>
         </div>
         {onNavigateToCockpit && (
-          <button
-            onClick={onNavigateToCockpit}
-            className="text-xs font-semibold text-blue-600 hover:text-blue-800 flex items-center gap-1 cursor-pointer"
-          >
-            <span>Jump to Monday Cockpit</span>
+          <Button variant="ghost" size="sm" onClick={onNavigateToCockpit}>
+            <span>Jump to Monday cockpit</span>
             <ArrowUpRight className="w-3.5 h-3.5" />
-          </button>
+          </Button>
         )}
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        <div className="lg:col-span-7 bg-slate-50/70 rounded-lg p-3 border border-slate-200/70">
+        <div className="lg:col-span-7 bg-sunken rounded-lg p-3 border border-line">
           <div className="flex items-center justify-between mb-2">
-            <h4 className="text-xs font-bold text-slate-700 uppercase tracking-wide">
-              FG Plan Target vs Actual Produced (Units)
+            <h4 className="text-xs font-semibold text-ink">
+              FG plan target vs actual produced (units)
             </h4>
-            <span className="text-xs text-slate-500">Mvt 101 Receipts</span>
+            <span className="text-xs text-ink-muted">Mvt 101 receipts</span>
           </div>
           <div className="h-64 w-full">
             <ResponsiveContainer width="100%" height="100%">
@@ -60,15 +58,15 @@ export const PerformanceFulfillmentSection: React.FC<PerformanceFulfillmentSecti
                 data={fulfillmentMetrics.fgChartData}
                 margin={{ top: 10, right: 20, left: 0, bottom: 20 }}
               >
-                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
+                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--color-line)" />
                 <XAxis
                   dataKey="name"
-                  tick={{ fontSize: 11, fill: '#475569' }}
-                  axisLine={{ stroke: '#cbd5e1' }}
+                  tick={{ fontSize: 12, fill: 'var(--color-ink-muted)' }}
+                  axisLine={{ stroke: 'var(--color-line)' }}
                 />
                 <YAxis
-                  tick={{ fontSize: 11, fill: '#475569' }}
-                  axisLine={{ stroke: '#cbd5e1' }}
+                  tick={{ fontSize: 12, fill: 'var(--color-ink-muted)' }}
+                  axisLine={{ stroke: 'var(--color-line)' }}
                   tickFormatter={(val) => (val >= 1000 ? `${(val / 1000).toFixed(0)}k` : val)}
                 />
                 <Tooltip
@@ -76,28 +74,28 @@ export const PerformanceFulfillmentSection: React.FC<PerformanceFulfillmentSecti
                     if (active && payload && payload.length) {
                       const data = payload[0].payload;
                       return (
-                        <div className="bg-slate-900 text-white p-2.5 rounded-lg shadow-xl text-xs border border-slate-700">
-                          <div className="font-bold text-slate-100 border-b border-slate-700 pb-1 mb-1.5">
+                        <div className="bg-surface text-ink p-2.5 rounded-lg border border-line text-xs space-y-1">
+                          <div className="font-semibold text-ink border-b border-line pb-1">
                             {data.fullName}
                           </div>
-                          <div className="text-slate-300 text-xs mb-1">
-                            Customer: <span className="font-semibold text-white">{data.customer}</span>
+                          <div className="text-ink-muted">
+                            Customer: <span className="font-medium text-ink">{data.customer}</span>
                           </div>
-                          <div className="flex justify-between gap-4 text-xs">
-                            <span className="text-slate-400">Plan Target:</span>
-                            <span className="font-mono font-bold">{data.target.toLocaleString()} units</span>
+                          <div className="flex justify-between gap-4">
+                            <span className="text-ink-muted">Plan target:</span>
+                            <span className="tabular-nums font-semibold">{data.target.toLocaleString()} units</span>
                           </div>
-                          <div className="flex justify-between gap-4 text-xs">
-                            <span className="text-blue-400">Actual 101 Prod:</span>
-                            <span className="font-mono font-bold text-blue-300">{data.actual.toLocaleString()} units</span>
+                          <div className="flex justify-between gap-4">
+                            <span className="text-brand-ink">Actual 101 prod:</span>
+                            <span className="tabular-nums font-semibold text-brand-ink">{data.actual.toLocaleString()} units</span>
                           </div>
-                          <div className="flex justify-between gap-4 text-xs">
-                            <span className="text-emerald-400">Fulfillment:</span>
-                            <span className="font-mono font-bold text-emerald-300">{data.fulfillmentRate}%</span>
+                          <div className="flex justify-between gap-4">
+                            <span className="text-ok-ink">Fulfillment:</span>
+                            <span className="tabular-nums font-semibold text-ok-ink">{data.fulfillmentRate}%</span>
                           </div>
-                          <div className="flex justify-between gap-4 text-xs pt-1 border-t border-slate-800">
-                            <span className="text-amber-400">Net Gap:</span>
-                            <span className={`font-mono font-bold ${data.gap < 0 ? 'text-rose-400' : 'text-emerald-400'}`}>
+                          <div className="flex justify-between gap-4 pt-1 border-t border-line">
+                            <span className="text-warn-ink">Net gap:</span>
+                            <span className={`tabular-nums font-semibold ${data.gap < 0 ? 'text-danger-ink' : 'text-ok-ink'}`}>
                               {data.gap.toLocaleString()} units
                             </span>
                           </div>
@@ -107,24 +105,20 @@ export const PerformanceFulfillmentSection: React.FC<PerformanceFulfillmentSecti
                     return null;
                   }}
                 />
-                <Legend
-                  verticalAlign="top"
-                  height={32}
-                  wrapperStyle={{ fontSize: 11 }}
-                />
-                <Bar dataKey="target" name="Monthly Plan Target" fill="#94a3b8" radius={[4, 4, 0, 0]} barSize={26} />
-                <Bar dataKey="actual" name="Actual Production (101)" fill="#2563eb" radius={[4, 4, 0, 0]} barSize={26} />
+                <Legend verticalAlign="top" height={32} wrapperStyle={{ fontSize: 12 }} />
+                <Bar dataKey="target" name="Monthly plan target" fill="var(--color-ink-faint)" radius={[4, 4, 0, 0]} barSize={26} />
+                <Bar dataKey="actual" name="Actual production (101)" fill="var(--color-brand)" radius={[4, 4, 0, 0]} barSize={26} />
               </BarChart>
             </ResponsiveContainer>
           </div>
         </div>
 
-        <div className="lg:col-span-5 bg-slate-50/70 rounded-lg p-3 border border-slate-200/70">
+        <div className="lg:col-span-5 bg-sunken rounded-lg p-3 border border-line">
           <div className="flex items-center justify-between mb-2">
-            <h4 className="text-xs font-bold text-slate-700 uppercase tracking-wide">
-              Weekly Run-Rate Progression
+            <h4 className="text-xs font-semibold text-ink">
+              Weekly run-rate progression
             </h4>
-            <span className="text-xs text-slate-500">W1 - W4 Actual vs Plan</span>
+            <span className="text-xs text-ink-muted">W1 - W4 actual vs plan</span>
           </div>
           <div className="h-64 w-full">
             <ResponsiveContainer width="100%" height="100%">
@@ -132,15 +126,15 @@ export const PerformanceFulfillmentSection: React.FC<PerformanceFulfillmentSecti
                 data={fulfillmentMetrics.weeklyProgressionData}
                 margin={{ top: 10, right: 15, left: 0, bottom: 20 }}
               >
-                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
+                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--color-line)" />
                 <XAxis
                   dataKey="week"
-                  tick={{ fontSize: 11, fill: '#475569' }}
-                  axisLine={{ stroke: '#cbd5e1' }}
+                  tick={{ fontSize: 12, fill: 'var(--color-ink-muted)' }}
+                  axisLine={{ stroke: 'var(--color-line)' }}
                 />
                 <YAxis
-                  tick={{ fontSize: 11, fill: '#475569' }}
-                  axisLine={{ stroke: '#cbd5e1' }}
+                  tick={{ fontSize: 12, fill: 'var(--color-ink-muted)' }}
+                  axisLine={{ stroke: 'var(--color-line)' }}
                   tickFormatter={(val) => (val >= 1000 ? `${(val / 1000).toFixed(0)}k` : val)}
                 />
                 <Tooltip
@@ -148,25 +142,25 @@ export const PerformanceFulfillmentSection: React.FC<PerformanceFulfillmentSecti
                     if (active && payload && payload.length) {
                       const data = payload[0].payload;
                       return (
-                        <div className="bg-slate-900 text-white p-2.5 rounded-lg shadow-xl text-xs border border-slate-700">
-                          <div className="font-bold text-white mb-1 border-b border-slate-700 pb-1">
+                        <div className="bg-surface text-ink p-2.5 rounded-lg border border-line text-xs space-y-1">
+                          <div className="font-semibold text-ink border-b border-line pb-1">
                             {data.weekLabel}
                           </div>
-                          <div className="flex justify-between gap-4 text-xs">
-                            <span className="text-slate-400">Planned:</span>
-                            <span className="font-mono font-bold">{data.planned.toLocaleString()} units</span>
+                          <div className="flex justify-between gap-4">
+                            <span className="text-ink-muted">Planned:</span>
+                            <span className="tabular-nums font-semibold">{data.planned.toLocaleString()} units</span>
                           </div>
-                          <div className="flex justify-between gap-4 text-xs">
-                            <span className="text-blue-400">Actual (101):</span>
-                            <span className="font-mono font-bold text-blue-300">{data.actual.toLocaleString()} units</span>
+                          <div className="flex justify-between gap-4">
+                            <span className="text-brand-ink">Actual (101):</span>
+                            <span className="tabular-nums font-semibold text-brand-ink">{data.actual.toLocaleString()} units</span>
                           </div>
-                          <div className="flex justify-between gap-4 text-xs">
-                            <span className="text-emerald-400">Dispatches (601):</span>
-                            <span className="font-mono font-bold text-emerald-300">{data.dispatch.toLocaleString()} units</span>
+                          <div className="flex justify-between gap-4">
+                            <span className="text-ok-ink">Dispatches (601):</span>
+                            <span className="tabular-nums font-semibold text-ok-ink">{data.dispatch.toLocaleString()} units</span>
                           </div>
-                          <div className="flex justify-between gap-4 text-xs pt-1 border-t border-slate-800">
-                            <span className="text-amber-400">Weekly Achievement:</span>
-                            <span className="font-mono font-bold text-amber-300">{data.rate}%</span>
+                          <div className="flex justify-between gap-4 pt-1 border-t border-line">
+                            <span className="text-warn-ink">Weekly achievement:</span>
+                            <span className="tabular-nums font-semibold text-warn-ink">{data.rate}%</span>
                           </div>
                         </div>
                       );
@@ -174,12 +168,12 @@ export const PerformanceFulfillmentSection: React.FC<PerformanceFulfillmentSecti
                     return null;
                   }}
                 />
-                <Legend verticalAlign="top" height={32} wrapperStyle={{ fontSize: 11 }} />
+                <Legend verticalAlign="top" height={32} wrapperStyle={{ fontSize: 12 }} />
                 <Line
                   type="monotone"
                   dataKey="planned"
-                  name="Weekly Plan"
-                  stroke="#64748b"
+                  name="Weekly plan"
+                  stroke="var(--color-ink-muted)"
                   strokeWidth={2}
                   strokeDasharray="4 4"
                   dot={{ r: 4 }}
@@ -187,10 +181,10 @@ export const PerformanceFulfillmentSection: React.FC<PerformanceFulfillmentSecti
                 <Line
                   type="monotone"
                   dataKey="actual"
-                  name="Weekly Actual (101)"
-                  stroke="#2563eb"
+                  name="Weekly actual (101)"
+                  stroke="var(--color-brand)"
                   strokeWidth={3}
-                  dot={{ r: 5, fill: '#2563eb' }}
+                  dot={{ r: 5, fill: 'var(--color-brand)' }}
                 />
               </LineChart>
             </ResponsiveContainer>
@@ -198,56 +192,43 @@ export const PerformanceFulfillmentSection: React.FC<PerformanceFulfillmentSecti
         </div>
       </div>
 
-      {/* Detailed Line Breakdown Cards */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-2">
         {fulfillmentMetrics.fgChartData.map((fg) => {
           const isAhead = fg.gap >= 0;
+          const badgeTone = fg.fulfillmentRate >= 80 ? 'ok' : fg.fulfillmentRate >= 20 ? 'warn' : 'danger';
           return (
-            <div
-              key={fg.fgCode}
-              className="bg-white rounded-lg p-3 border border-slate-200 shadow-2xs hover:border-slate-300 transition-all"
-            >
+            <Card key={fg.fgCode} stripe={badgeTone} className="p-3">
               <div className="flex items-start justify-between gap-2">
-                <div>
-                  <span className="font-mono text-xs text-slate-400">{fg.fgCode}</span>
-                  <h5 className="font-bold text-xs text-slate-900 leading-tight line-clamp-1">
+                <div className="min-w-0">
+                  <span className="font-code text-xs text-ink-muted">{fg.fgCode}</span>
+                  <h5 className="font-semibold text-xs text-ink leading-tight line-clamp-1">
                     {fg.fullName}
                   </h5>
-                  <span className="text-xs text-slate-500">{fg.customer}</span>
+                  <span className="text-xs text-ink-muted">{fg.customer}</span>
                 </div>
-                <span
-                  className={`px-2 py-0.5 rounded text-xs font-bold font-mono shrink-0 ${
-                    fg.fulfillmentRate >= 80
-                      ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                      : fg.fulfillmentRate >= 20
-                      ? 'bg-amber-50 text-amber-800 border border-amber-200'
-                      : 'bg-rose-50 text-rose-700 border border-rose-200'
-                  }`}
-                >
-                  {fg.fulfillmentRate}%
-                </span>
+                <Badge tone={badgeTone}>{fg.fulfillmentRate}%</Badge>
               </div>
 
-              <div className="grid grid-cols-3 gap-2 text-center text-xs mt-3 pt-2.5 border-t border-slate-100">
+              <div className="grid grid-cols-3 gap-2 text-center text-xs mt-3 pt-2.5 border-t border-line">
                 <div>
-                  <div className="text-xs text-slate-400">Target</div>
-                  <div className="font-bold font-mono text-slate-700 mt-0.5">{fg.target.toLocaleString()}</div>
+                  <div className="text-xs text-ink-muted">Target</div>
+                  <div className="font-semibold tabular-nums text-ink mt-0.5">{fg.target.toLocaleString()}</div>
                 </div>
                 <div>
-                  <div className="text-xs text-slate-400">Actual (101)</div>
-                  <div className="font-bold font-mono text-blue-600 mt-0.5">{fg.actual.toLocaleString()}</div>
+                  <div className="text-xs text-ink-muted">Actual (101)</div>
+                  <div className="font-semibold tabular-nums text-brand-ink mt-0.5">{fg.actual.toLocaleString()}</div>
                 </div>
                 <div>
-                  <div className="text-xs text-slate-400">Gap / Shortfall</div>
-                  <div className={`font-bold font-mono mt-0.5 ${isAhead ? 'text-emerald-600' : 'text-rose-600'}`}>
+                  <div className="text-xs text-ink-muted">Gap / Shortfall</div>
+                  <div className={`font-semibold tabular-nums mt-0.5 ${isAhead ? 'text-ok-ink' : 'text-danger-ink'}`}>
                     {fg.gap > 0 ? `+${fg.gap}` : fg.gap}
                   </div>
                 </div>
               </div>
-            </div>
+            </Card>
           );
         })}
       </div>
-    </div>
+    </Card>
   );
 };

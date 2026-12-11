@@ -9,6 +9,7 @@ import {
   Search,
   Zap
 } from 'lucide-react';
+import { Badge, Button, Card, EmptyState, Input, Select } from '../../../../ui';
 import {
   MonthlyPlanItem,
   WeekDefinition,
@@ -252,48 +253,46 @@ export const ManagementProductionLossReport: React.FC<ManagementProductionLossRe
 
   return (
     <div className="space-y-6 pb-16">
-      <div className="bg-gradient-to-r from-rose-50/90 via-white to-amber-50/50 border border-rose-200 rounded-xl p-5 shadow-sm relative overflow-hidden">
-        <div className="absolute right-0 top-0 bottom-0 w-96 bg-gradient-to-l from-rose-100/40 to-transparent pointer-events-none" />
-
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 relative z-10">
+      <Card stripe="danger">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div>
-            <div className="flex items-center gap-2.5">
-              <span className="px-2.5 py-1 rounded bg-rose-100 text-rose-800 border border-rose-300 text-xs font-bold tracking-wider uppercase flex items-center gap-1.5">
-                <ShieldAlert className="w-3.5 h-3.5 text-rose-600" />
-                Executive Management Briefing
-              </span>
-              <span className="text-xs text-slate-500 font-mono font-medium">
-                Plant Operations • S/4HANA Supply Engine
+            <div className="flex flex-wrap items-center gap-2.5">
+              <Badge tone="danger">
+                <ShieldAlert className="w-3.5 h-3.5 mr-1 inline" />
+                Executive management briefing
+              </Badge>
+              <span className="text-xs text-ink-muted font-medium">
+                Plant operations · S/4HANA supply engine
               </span>
             </div>
 
-            <h1 className="text-2xl font-black text-slate-900 tracking-tight mt-1.5 flex items-center gap-2">
-              Critical Items & Production Loss Matrix
+            <h1 className="text-2xl font-semibold text-ink mt-1.5">
+              Critical items and production loss matrix
             </h1>
-            <p className="text-sm text-slate-600 mt-1 max-w-3xl">
-              End-to-end component trace linking Raw Material deficits to Assembly Line starvation, Finished Goods loss, and OEM customer delivery exposure for the selected week.
+            <p className="text-sm text-ink-muted mt-1 max-w-3xl">
+              End-to-end component trace linking raw material deficits to assembly line starvation, finished goods loss, and OEM customer delivery exposure for the selected week.
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3">
-            <div className="bg-white border border-slate-300 rounded-lg px-3 py-1.5 flex items-center gap-2 text-xs shadow-xs">
-              <Calendar className="w-3.5 h-3.5 text-blue-600" />
-              <span className="text-slate-500 font-medium">Month:</span>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <div className="flex items-center gap-2 bg-sunken border border-line rounded-lg px-2.5 h-9 text-xs">
+              <Calendar className="w-3.5 h-3.5 text-brand shrink-0" />
+              <span className="text-ink-muted font-medium">Month:</span>
               <MonthSelect
                 value={selectedMonth}
                 onChange={setSelectedMonth}
-                className="bg-transparent text-slate-900 font-bold focus:outline-none cursor-pointer"
+                className="bg-transparent text-ink font-semibold focus:outline-none cursor-pointer"
               />
               {onToday && <TodayButton onClick={onToday} />}
             </div>
 
-            <div className="bg-white border border-slate-300 rounded-lg px-3 py-1.5 flex items-center gap-2 text-xs shadow-xs">
-              <Clock className="w-3.5 h-3.5 text-amber-600" />
-              <span className="text-slate-500 font-medium">Week:</span>
+            <div className="flex items-center gap-2 bg-sunken border border-line rounded-lg px-2.5 h-9 text-xs">
+              <Clock className="w-3.5 h-3.5 text-warn-ink shrink-0" />
+              <span className="text-ink-muted font-medium">Week:</span>
               <select
                 value={activeWeekId}
                 onChange={(e) => setActiveWeekId(e.target.value)}
-                className="bg-transparent text-slate-900 font-bold focus:outline-none cursor-pointer"
+                className="bg-transparent text-ink font-semibold focus:outline-none cursor-pointer"
               >
                 {monthWeeks.map((w) => (
                   <option key={w.id} value={w.id}>
@@ -303,37 +302,37 @@ export const ManagementProductionLossReport: React.FC<ManagementProductionLossRe
               </select>
             </div>
 
-            <button
+            <Button
+              variant={isSimulatorOpen ? 'primary' : 'secondary'}
+              size="md"
+              icon={Zap}
               onClick={() => setIsSimulatorOpen(!isSimulatorOpen)}
-              className={`px-3 py-2 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition border shadow-xs ${
-                isSimulatorOpen
-                  ? 'bg-amber-500 text-slate-950 border-amber-400 font-bold shadow-sm'
-                  : 'bg-white text-amber-900 border-amber-300 hover:bg-amber-50'
-              }`}
             >
-              <Zap className="w-3.5 h-3.5 text-amber-600" />
-              {isSimulatorOpen ? 'Close What-If Simulator' : 'What-If Simulator'}
-            </button>
+              {isSimulatorOpen ? 'Close simulator' : 'What-if simulator'}
+            </Button>
 
-            <button
+            <Button
+              variant="primary"
+              size="md"
+              icon={Download}
               onClick={() => exportManagementLossCsv(reportData.criticalItems, selectedMonth, reportData.selectedWeek.weekLabel)}
-              className="px-3 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold flex items-center gap-1.5 transition shadow-sm"
               title="Download detailed Excel/CSV export for executive review"
             >
-              <Download className="w-3.5 h-3.5" />
               Export CSV
-            </button>
+            </Button>
 
-            <button
+            <Button
+              variant="secondary"
+              size="md"
+              icon={Printer}
               onClick={() => window.print()}
-              className="p-2 rounded-lg bg-white hover:bg-slate-100 text-slate-700 hover:text-slate-900 border border-slate-300 transition shadow-xs"
-              title="Print Executive Presentation Brief"
+              title="Print executive presentation brief"
             >
-              <Printer className="w-4 h-4" />
-            </button>
+              Print
+            </Button>
           </div>
         </div>
-      </div>
+      </Card>
 
       <LossKpiStrip reportData={reportData} />
 
@@ -352,96 +351,87 @@ export const ManagementProductionLossReport: React.FC<ManagementProductionLossRe
         compLossChartData={compLossChartData}
       />
 
-      <div className="bg-white border border-slate-200 rounded-xl p-3.5 flex flex-wrap items-center justify-between gap-3 text-xs shadow-sm">
+      <Card className="p-3.5 flex flex-wrap items-center justify-between gap-3 text-xs">
         <div className="flex flex-wrap items-center gap-3 flex-1 min-w-[280px]">
           <div className="relative flex-1 min-w-[200px] max-w-sm">
-            <Search className="w-3.5 h-3.5 absolute left-3 top-2.5 text-slate-400" />
-            <input
+            <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-ink-faint pointer-events-none" />
+            <Input
               type="text"
               placeholder="Search component, vendor, buyer, or customer..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full bg-slate-50 border border-slate-300 rounded-lg pl-9 pr-3 py-1.5 text-slate-900 placeholder-slate-400 focus:outline-none focus:border-blue-600 focus:bg-white"
+              className="pl-9"
             />
           </div>
 
           <div className="flex items-center gap-1.5">
-            <span className="text-slate-600 font-semibold">Severity:</span>
-            <select
+            <span className="text-ink-muted font-medium">Severity:</span>
+            <Select
               value={severityFilter}
               onChange={(e) => setSeverityFilter(e.target.value as any)}
-              className="bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5 text-slate-800 font-medium focus:outline-none focus:bg-white"
+              className="w-auto"
             >
-              <option value="ALL">All Severities</option>
-              <option value="SEVEREST">Severest Line Stoppage</option>
-              <option value="HIGH">With Production Loss &gt; 0</option>
-              <option value="NO_PO">No PO Issued</option>
-            </select>
+              <option value="ALL">All severities</option>
+              <option value="SEVEREST">Severest line stoppage</option>
+              <option value="HIGH">With production loss &gt; 0</option>
+              <option value="NO_PO">No PO issued</option>
+            </Select>
           </div>
 
           <div className="flex items-center gap-1.5">
-            <span className="text-slate-600 font-semibold">OEM Customer:</span>
-            <select
+            <span className="text-ink-muted font-medium">OEM customer:</span>
+            <Select
               value={customerFilter}
               onChange={(e) => setCustomerFilter(e.target.value)}
-              className="bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5 text-slate-800 font-medium focus:outline-none focus:bg-white"
+              className="w-auto"
             >
-              <option value="ALL">All OEM Clients</option>
+              <option value="ALL">All OEM clients</option>
               {reportData.impactedOEMCustomers.map((c) => (
                 <option key={c} value={c}>
                   {c}
                 </option>
               ))}
-            </select>
+            </Select>
           </div>
 
           <div className="flex items-center gap-1.5">
-            <span className="text-slate-600 font-semibold">Assembly Line:</span>
-            <select
+            <span className="text-ink-muted font-medium">Assembly line:</span>
+            <Select
               value={lineFilter}
               onChange={(e) => setLineFilter(e.target.value)}
-              className="bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5 text-slate-800 font-medium focus:outline-none focus:bg-white"
+              className="w-auto"
             >
-              <option value="ALL">All Lines</option>
+              <option value="ALL">All lines</option>
               {reportData.impactedAssemblyLines.map((l) => (
                 <option key={l} value={l}>
                   {l}
                 </option>
               ))}
-            </select>
+            </Select>
           </div>
         </div>
 
         <div className="flex items-center gap-2">
-          <span className="text-slate-600 font-mono">
+          <span className="text-ink-muted tabular-nums">
             Showing {filteredItems.length} of {reportData.criticalItems.length} critical items
           </span>
-          <button
-            onClick={() => toggleAllCards(true)}
-            className="px-2.5 py-1 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold border border-slate-200 transition"
-          >
-            Expand All
-          </button>
-          <button
-            onClick={() => toggleAllCards(false)}
-            className="px-2.5 py-1 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold border border-slate-200 transition"
-          >
-            Collapse All
-          </button>
+          <Button variant="secondary" size="sm" onClick={() => toggleAllCards(true)}>
+            Expand all
+          </Button>
+          <Button variant="secondary" size="sm" onClick={() => toggleAllCards(false)}>
+            Collapse all
+          </Button>
         </div>
-      </div>
+      </Card>
 
       <div className="space-y-4">
         {filteredItems.length === 0 ? (
-          <div className="bg-white border border-slate-200 rounded-xl p-12 text-center space-y-3 shadow-sm">
-            <div className="w-12 h-12 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center mx-auto">
-              <CheckCircle2 className="w-6 h-6" />
-            </div>
-            <h3 className="text-lg font-bold text-slate-900">No Critical Bottlenecks Found</h3>
-            <p className="text-sm text-slate-500 max-w-md mx-auto">
-              No components matching your filter criteria are causing production loss for this week. Free stock and vendor delivery promises adequately cover all planned assembly schedules.
-            </p>
-          </div>
+          <Card>
+            <EmptyState
+              title="No critical bottlenecks found"
+              body="No components matching your filter criteria are causing production loss for this week. Free stock and vendor delivery promises cover planned assembly schedules."
+            />
+          </Card>
         ) : (
           filteredItems.map((item) => (
             <LossCriticalItemCard

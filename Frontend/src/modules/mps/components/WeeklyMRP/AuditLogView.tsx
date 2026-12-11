@@ -1,10 +1,7 @@
 import React from 'react';
-import {
-  VendorDeliveryScheduleChangeLog,
-  UserRole,
-  FGPlanFreezeItem
-} from '../../types';
-import { History, Search, Filter } from 'lucide-react';
+import { History } from 'lucide-react';
+import { Badge, Card, Table, Td, Th, Tr } from '../../../../ui';
+import { FGPlanFreezeItem, VendorDeliveryScheduleChangeLog } from '../../types';
 
 interface AuditLogViewProps {
   deliveryScheduleChangeLogs: VendorDeliveryScheduleChangeLog[];
@@ -17,52 +14,57 @@ export const AuditLogView: React.FC<AuditLogViewProps> = ({
 }) => {
   return (
     <div className="space-y-4">
-      <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+      <Card>
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center gap-2">
-            <History className="w-5 h-5 text-indigo-600" />
-            <h2 className="text-lg font-bold text-slate-900">System Audit Log</h2>
+            <History className="w-5 h-5 text-brand shrink-0" />
+            <h2 className="text-lg font-semibold text-ink">System audit log</h2>
           </div>
         </div>
 
-        <div className="overflow-x-auto">
-          <table className="w-full text-xs text-left">
-            <thead className="bg-slate-50 text-slate-500 font-semibold border-b border-slate-200">
-              <tr>
-                <th className="px-3 py-2.5">Timestamp</th>
-                <th className="px-3 py-2.5">User Role</th>
-                <th className="px-3 py-2.5">Change Type</th>
-                <th className="px-3 py-2.5">Reference</th>
-                <th className="px-3 py-2.5">Details</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {deliveryScheduleChangeLogs.map((log) => (
-                <tr key={log.id} className="hover:bg-slate-50">
-                  <td className="px-3 py-2.5 font-medium text-slate-900">{log.changedAt}</td>
-                  <td className="px-3 py-2.5 text-slate-600">{log.changedBy}</td>
-                  <td className="px-3 py-2.5 text-indigo-700 font-medium">Delivery Schedule</td>
-                  <td className="px-3 py-2.5 text-slate-900 font-mono">{log.poNumber}</td>
-                  <td className="px-3 py-2.5 text-slate-600">
-                    <span className="font-semibold text-slate-900">{log.fieldChanged}</span>: {log.oldValue} → {log.newValue}
-                  </td>
-                </tr>
+        <Table>
+          <thead>
+            <tr>
+              <Th>Timestamp</Th>
+              <Th>User role</Th>
+              <Th>Change type</Th>
+              <Th>Reference</Th>
+              <Th>Details</Th>
+            </tr>
+          </thead>
+          <tbody>
+            {deliveryScheduleChangeLogs.map((log) => (
+              <Tr key={log.id}>
+                <Td className="font-medium text-ink tabular-nums">{log.changedAt}</Td>
+                <Td className="text-ink-muted">{log.changedBy}</Td>
+                <Td>
+                  <Badge tone="info">Delivery schedule</Badge>
+                </Td>
+                <Td className="text-ink font-code">{log.poNumber}</Td>
+                <Td className="text-ink-muted">
+                  <span className="font-semibold text-ink">{log.fieldChanged}</span>: {log.oldValue} →{' '}
+                  {log.newValue}
+                </Td>
+              </Tr>
+            ))}
+            {planFreezeList
+              .filter((item) => item.frozenAt)
+              .map((item) => (
+                <Tr key={item.fgCode + item.weekId}>
+                  <Td className="font-medium text-ink tabular-nums">{item.frozenAt}</Td>
+                  <Td className="text-ink-muted">{item.frozenBy}</Td>
+                  <Td>
+                    <Badge tone="ok">FG plan freeze</Badge>
+                  </Td>
+                  <Td className="text-ink font-code">{item.fgCode}</Td>
+                  <Td className="text-ink-muted">
+                    Freeze status: {item.status} ({item.freezeNotes})
+                  </Td>
+                </Tr>
               ))}
-              {planFreezeList.filter(item => item.frozenAt).map((item) => (
-                <tr key={item.fgCode + item.weekId} className="hover:bg-slate-50">
-                  <td className="px-3 py-2.5 font-medium text-slate-900">{item.frozenAt}</td>
-                  <td className="px-3 py-2.5 text-slate-600">{item.frozenBy}</td>
-                  <td className="px-3 py-2.5 text-emerald-700 font-medium">FG Plan Freeze</td>
-                  <td className="px-3 py-2.5 text-slate-900 font-mono">{item.fgCode}</td>
-                  <td className="px-3 py-2.5 text-slate-600">
-                    Freeze Status: {item.status} ({item.freezeNotes})
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
+          </tbody>
+        </Table>
+      </Card>
     </div>
   );
 };

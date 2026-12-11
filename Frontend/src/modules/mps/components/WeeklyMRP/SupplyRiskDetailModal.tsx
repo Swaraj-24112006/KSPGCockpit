@@ -1,13 +1,18 @@
 import React from 'react';
+import { History, ShieldAlert } from 'lucide-react';
 import {
-  AlertTriangle,
-  Flame,
-  History,
-  ShieldAlert,
-  X
-} from 'lucide-react';
+  Badge,
+  Banner,
+  Button,
+  Dialog,
+  EmptyState,
+  Table,
+  Td,
+  Th,
+  Tr
+} from '../../../../ui';
 import { VendorDeliverySchedule } from '../../types';
-import { VendorRiskData, getTierBadgeStyle } from './supplyRiskUtils';
+import { VendorRiskData } from './supplyRiskUtils';
 
 interface SupplyRiskDetailModalProps {
   vendor: VendorRiskData;
@@ -31,198 +36,196 @@ export const SupplyRiskDetailModal: React.FC<SupplyRiskDetailModalProps> = ({
   onOpenActionModal,
   onSelectVendorFilter
 }) => {
+  const tierTone =
+    vendor.riskTier === 'CRITICAL'
+      ? 'danger'
+      : vendor.riskTier === 'HIGH' || vendor.riskTier === 'MEDIUM'
+      ? 'warn'
+      : 'ok';
+
+  const statusLabel = (s: string) => {
+    const raw = s.replace(/_/g, ' ').toLowerCase();
+    return raw.charAt(0).toUpperCase() + raw.slice(1);
+  };
+
   return (
-    <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4 z-50">
-      <div className="bg-white rounded-lg border border-slate-200 shadow-xl max-w-3xl w-full p-5 space-y-4 max-h-[90vh] flex flex-col">
-        <div className="flex items-start justify-between border-b border-slate-100 pb-3">
-          <div className="flex items-center gap-2.5">
-            <div className="p-2 rounded-lg bg-rose-50 text-rose-600 border border-rose-200">
-              <Flame className="w-5 h-5" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h3 className="font-bold text-slate-900 text-sm">{vendor.vendorName}</h3>
-                <span className="font-mono text-xs px-2 py-0.5 rounded bg-slate-100 border border-slate-200 text-slate-700 font-bold">
-                  {vendor.vendorCode}
-                </span>
-                <span className={`px-2 py-0.5 rounded-full text-xs font-bold border ${getTierBadgeStyle(vendor.riskTier)}`}>
-                  {vendor.riskTier} RISK
-                </span>
-              </div>
-              <p className="text-xs text-slate-500 mt-0.5">
-                Buyer: <strong className="text-slate-700">{vendor.buyerName}</strong> • {vendor.totalSchedules} Total Delivery Commitment(s) • Risk Score: {vendor.riskScore}/100
-              </p>
-            </div>
-          </div>
-
-          <button
-            onClick={onClose}
-            className="text-slate-400 hover:text-slate-600 p-1 cursor-pointer"
-          >
-            <X className="w-5 h-5" />
-          </button>
-        </div>
-
-        <div className="bg-amber-50/80 border border-amber-200 rounded-lg p-2.5 text-xs text-amber-900">
-          <div className="font-semibold mb-1 flex items-center gap-1.5">
-            <AlertTriangle className="w-3.5 h-3.5 text-amber-600" />
-            <span>Primary Risk Factors & Bottlenecks:</span>
-          </div>
-          <ul className="list-disc list-inside space-y-0.5 text-xs">
-            {vendor.riskReasons.map((reason, i) => (
-              <li key={i}>{reason}</li>
-            ))}
-          </ul>
-        </div>
-
-        <div className="overflow-y-auto flex-1 space-y-2">
-          <h4 className="font-bold text-xs text-slate-800">
-            Delivery Commitments & PO Schedule Status ({vendor.allSchedules.length} lines)
-          </h4>
-
-          {vendor.allSchedules.length === 0 ? (
-            <div className="py-6 text-center text-slate-400 bg-slate-50 rounded border border-slate-200">
-              No delivery commitments logged for this vendor yet.
-            </div>
-          ) : (
-            <div className="border border-slate-200 rounded-lg overflow-hidden">
-              <table className="w-full text-left text-xs border-collapse">
-                <thead>
-                  <tr className="bg-slate-100 border-b border-slate-200 text-slate-700 font-semibold">
-                    <th className="py-2 px-2.5">PO Number</th>
-                    <th className="py-2 px-2.5">Component</th>
-                    <th className="py-2 px-2.5 text-right">Promised Qty</th>
-                    <th className="py-2 px-2.5 text-center">Expected Date</th>
-                    <th className="py-2 px-2.5 text-center">Status</th>
-                    <th className="py-2 px-2.5">Carrier / Notes</th>
-                    <th className="py-2 px-2.5 text-right">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-200">
-                  {vendor.allSchedules.map((s) => {
-                    const isOverdue =
-                      s.deliveryStatus === 'DELAYED_AT_RISK' ||
-                      s.deliveryStatus === 'CANCELLED' ||
-                      s.deliveryStatus === 'CRITICAL_NO_PO' ||
-                      s.delayDays > 0;
-
-                    return (
-                      <tr
-                        key={s.id}
-                        className={`hover:bg-slate-50 ${isOverdue ? 'bg-rose-50/40' : ''}`}
-                      >
-                        <td className="py-2 px-2.5 font-mono font-bold text-slate-900">{s.poNumber}</td>
-                        <td className="py-2 px-2.5">
-                          <div className="font-mono font-semibold text-slate-800">{s.componentCode}</div>
-                          <div className="text-xs text-slate-500 truncate max-w-[150px]">{s.componentDescription}</div>
-                        </td>
-                        <td className="py-2 px-2.5 text-right font-mono font-bold text-slate-900">
-                          {s.promisedQty.toLocaleString()}
-                        </td>
-                        <td className="py-2 px-2.5 text-center font-mono">
-                          <div className={isOverdue ? 'text-rose-700 font-bold' : 'text-slate-700'}>
-                            {s.expectedDeliveryDate}
-                          </div>
-                          {isOverdue && s.delayDays > 0 && (
-                            <div className="text-xs text-rose-600 font-semibold">+{s.delayDays} days late</div>
-                          )}
-                        </td>
-                        <td className="py-2 px-2.5 text-center">
-                          <span
-                            className={`px-2 py-0.5 rounded text-xs font-semibold ${s.deliveryStatus === 'CONFIRMED_ON_TRACK'
-                              ? 'bg-emerald-100 text-emerald-800'
-                              : s.deliveryStatus === 'IN_TRANSIT'
-                                ? 'bg-blue-100 text-blue-800'
-                                : 'bg-rose-100 text-rose-800 font-bold'
-                              }`}
-                          >
-                            {s.deliveryStatus.replace(/_/g, ' ')}
-                          </span>
-                        </td>
-                        <td className="py-2 px-2.5 text-slate-600 text-xs">
-                          {s.carrierOrTracking && <div className="font-medium text-slate-800">{s.carrierOrTracking}</div>}
-                          {s.notes && <div className="text-slate-500 text-xs italic">{s.notes}</div>}
-                        </td>
-                        <td className="py-2 px-2.5 text-right">
-                          {onOpenDeliveryModal && (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                onClose();
-                                onOpenDeliveryModal(s.componentCode, s);
-                              }}
-                              className="px-2 py-0.5 bg-indigo-50 border border-indigo-200 text-indigo-700 hover:bg-indigo-100 rounded text-xs font-semibold cursor-pointer"
-                            >
-                              Reschedule
-                            </button>
-                          )}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
-
-        <div className="pt-3 border-t border-slate-100 flex items-center justify-between">
-          <div className="flex items-center gap-2">
+    <Dialog
+      open={true}
+      onClose={onClose}
+      size="lg"
+      title={`${vendor.vendorName} (${vendor.vendorCode})`}
+      footer={
+        <div className="flex flex-wrap items-center justify-between gap-2 w-full">
+          <div className="flex flex-wrap items-center gap-2">
             {onOpenHistoryDrawer && (
-              <button
+              <Button
                 type="button"
+                variant="secondary"
+                size="sm"
+                icon={History}
                 onClick={() => {
                   onClose();
                   onOpenHistoryDrawer({
                     vendorName: vendor.vendorName,
-                    title: `Change History: ${vendor.vendorName}`
+                    title: `Change history: ${vendor.vendorName}`
                   });
                 }}
-                className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 rounded text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
               >
-                <History className="w-3.5 h-3.5" />
-                <span>View Change History</span>
-              </button>
+                View change history
+              </Button>
             )}
 
             {onOpenActionModal && (
-              <button
+              <Button
                 type="button"
+                variant="danger"
+                size="sm"
+                icon={ShieldAlert}
                 onClick={() => {
                   onClose();
                   onOpenActionModal(vendor.vendorName);
                 }}
-                className="px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white rounded text-xs font-semibold flex items-center gap-1.5 cursor-pointer shadow-2xs"
               >
-                <ShieldAlert className="w-3.5 h-3.5" />
-                <span>Escalate Vendor Issue</span>
-              </button>
+                Escalate vendor issue
+              </Button>
             )}
           </div>
 
           <div className="flex items-center gap-2">
             {onSelectVendorFilter && (
-              <button
+              <Button
                 type="button"
+                variant="primary"
+                size="sm"
                 onClick={() => {
                   onSelectVendorFilter(vendor.vendorName);
                   onClose();
                 }}
-                className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded text-xs font-semibold cursor-pointer shadow-2xs"
               >
-                Filter Cockpit by this Vendor
-              </button>
+                Filter cockpit by vendor
+              </Button>
             )}
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-3 py-1.5 bg-slate-900 text-white rounded text-xs font-medium hover:bg-slate-800 cursor-pointer"
-            >
+            <Button type="button" variant="secondary" size="sm" onClick={onClose}>
               Close
-            </button>
+            </Button>
           </div>
         </div>
+      }
+    >
+      <div className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-xs text-ink-muted tabular-nums">
+            Buyer: <span className="font-semibold text-ink">{vendor.buyerName}</span> ·{' '}
+            {vendor.totalSchedules} delivery commitment(s) · Risk score: {vendor.riskScore}/100
+          </p>
+          <Badge tone={tierTone}>
+            {vendor.riskTier.charAt(0) + vendor.riskTier.slice(1).toLowerCase()} risk
+          </Badge>
+        </div>
+
+        <Banner tone="warn" title="Primary risk factors and bottlenecks">
+          <ul className="list-disc list-inside space-y-0.5 text-xs">
+            {vendor.riskReasons.map((reason, i) => (
+              <li key={i}>{reason}</li>
+            ))}
+          </ul>
+        </Banner>
+
+        <div className="space-y-2">
+          <h4 className="font-semibold text-xs text-ink tabular-nums">
+            Delivery commitments and PO schedule status ({vendor.allSchedules.length} lines)
+          </h4>
+
+          {vendor.allSchedules.length === 0 ? (
+            <EmptyState
+              title="No delivery commitments logged"
+              body="No delivery commitments have been logged for this vendor yet."
+            />
+          ) : (
+            <Table>
+              <thead>
+                <tr>
+                  <Th>PO number</Th>
+                  <Th>Component</Th>
+                  <Th numeric>Promised qty</Th>
+                  <Th className="text-center">Expected date</Th>
+                  <Th className="text-center">Status</Th>
+                  <Th>Carrier / notes</Th>
+                  <Th className="text-right">Actions</Th>
+                </tr>
+              </thead>
+              <tbody>
+                {vendor.allSchedules.map((s) => {
+                  const isOverdue =
+                    s.deliveryStatus === 'DELAYED_AT_RISK' ||
+                    s.deliveryStatus === 'CANCELLED' ||
+                    s.deliveryStatus === 'CRITICAL_NO_PO' ||
+                    s.delayDays > 0;
+
+                  return (
+                    <Tr key={s.id} status={isOverdue ? 'danger' : undefined}>
+                      <Td className="font-code font-semibold text-ink">{s.poNumber}</Td>
+                      <Td>
+                        <div className="font-code font-semibold text-ink">{s.componentCode}</div>
+                        <div className="text-xs text-ink-muted truncate max-w-[150px]">
+                          {s.componentDescription}
+                        </div>
+                      </Td>
+                      <Td numeric className="font-semibold text-ink">
+                        {s.promisedQty.toLocaleString()}
+                      </Td>
+                      <Td className="text-center tabular-nums">
+                        <div className={isOverdue ? 'text-danger-ink font-semibold' : 'text-ink'}>
+                          {s.expectedDeliveryDate}
+                        </div>
+                        {isOverdue && s.delayDays > 0 && (
+                          <div className="text-xs text-danger-ink font-semibold">
+                            +{s.delayDays} days late
+                          </div>
+                        )}
+                      </Td>
+                      <Td className="text-center">
+                        <Badge
+                          tone={
+                            s.deliveryStatus === 'CONFIRMED_ON_TRACK'
+                              ? 'ok'
+                              : s.deliveryStatus === 'IN_TRANSIT'
+                              ? 'info'
+                              : 'danger'
+                          }
+                        >
+                          {statusLabel(s.deliveryStatus)}
+                        </Badge>
+                      </Td>
+                      <Td className="text-ink-muted text-xs">
+                        {s.carrierOrTracking && (
+                          <div className="font-medium text-ink">{s.carrierOrTracking}</div>
+                        )}
+                        {s.notes && <div className="text-ink-muted text-xs">{s.notes}</div>}
+                      </Td>
+                      <Td className="text-right">
+                        {onOpenDeliveryModal && (
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            size="sm"
+                            onClick={() => {
+                              onClose();
+                              onOpenDeliveryModal(s.componentCode, s);
+                            }}
+                          >
+                            Reschedule
+                          </Button>
+                        )}
+                      </Td>
+                    </Tr>
+                  );
+                })}
+              </tbody>
+            </Table>
+          )}
+        </div>
       </div>
-    </div>
+    </Dialog>
   );
 };

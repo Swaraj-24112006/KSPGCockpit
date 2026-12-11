@@ -5,9 +5,9 @@ import {
   Plus,
   Download,
   Calendar,
-  RefreshCw,
-  Info
+  RefreshCw
 } from 'lucide-react';
+import { Banner, Button, Card, Stat } from '../../../../ui';
 import { MonthlyPlanItem, WeekDefinition, BOMItem } from '../../types';
 import { calculateProratedWeeklyBreakdown } from '../../data/sapInitialData';
 import { monthlyPlanService } from '../../services/monthlyPlanService';
@@ -320,111 +320,114 @@ export const MonthlyPlanManager: React.FC<MonthlyPlanManagerProps> = ({
   void isSaving;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       {!canUpload && (
-        <div className="flex items-center gap-2.5 px-4 py-3 bg-blue-50 border border-blue-200 text-blue-900 rounded-xl text-xs font-medium shadow-xs">
-          <Info className="w-4 h-4 text-blue-600 shrink-0" />
-          <span><strong>Read-Only View:</strong> Uploading monthly plans, recalculating prorated weeks, and adding/editing plan records are restricted to Demand Planners and Administrators. All production plans remain fully visible.</span>
-        </div>
+        <Banner tone="info" title="Read-only view">
+          Uploading monthly plans, recalculating prorated weeks, and adding or editing plan records are restricted to demand planners and administrators.
+        </Banner>
       )}
 
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-lg bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-600">
-            <FileSpreadsheet className="w-5 h-5" />
+      <Card>
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <FileSpreadsheet className="w-5 h-5 text-brand shrink-0" />
+            <div>
+              <h2 className="text-base font-semibold text-ink">Upload Monthly Plan &amp; Weekly Distribution</h2>
+              <p className="text-xs text-ink-muted">Customer demand distribution prorated across active month working days</p>
+            </div>
           </div>
-          <div>
-            <h1 className="text-xl font-bold text-slate-900">Upload Monthly Plan & Weekly Distribution</h1>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {canUpload && (
+              <Button
+                variant="secondary"
+                size="sm"
+                icon={RefreshCw}
+                onClick={handleRecalculateAllProrated}
+                title="Recalculate weekly breakdown based on active week definitions"
+              >
+                Recalculate weeks
+              </Button>
+            )}
+            {canUpload && (
+              <Button
+                variant="secondary"
+                size="sm"
+                icon={Upload}
+                onClick={() => setIsUploadModalOpen(true)}
+              >
+                Upload plan CSV / Excel
+              </Button>
+            )}
+            <Button
+              variant="secondary"
+              size="sm"
+              icon={Download}
+              onClick={handleExportCSV}
+            >
+              Export CSV
+            </Button>
+            {canUpload && (
+              <Button
+                variant="primary"
+                size="sm"
+                icon={Plus}
+                onClick={() => handleOpenAddModal()}
+              >
+                Add FG plan
+              </Button>
+            )}
           </div>
         </div>
+      </Card>
 
-        <div className="flex flex-wrap items-center gap-3">
-          {canUpload && (
-            <button
-              onClick={handleRecalculateAllProrated}
-              className="flex items-center gap-2 px-3.5 py-2 text-sm font-medium text-slate-700 bg-slate-50 border border-slate-300 rounded-lg hover:bg-slate-100 transition-colors"
-              title="Recalculate weekly breakdown based on active week definitions"
-            >
-              <RefreshCw className="w-4 h-4 text-slate-500" />
-              Recalculate Weeks
-            </button>
-          )}
-          {canUpload && (
-            <button
-              onClick={() => setIsUploadModalOpen(true)}
-              className="flex items-center gap-2 px-3.5 py-2 text-sm font-semibold text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-lg hover:bg-emerald-100 transition-colors"
-            >
-              <Upload className="w-4 h-4 text-emerald-600" />
-              Upload Plan CSV / Excel
-            </button>
-          )}
-          <button
-            onClick={handleExportCSV}
-            className="flex items-center gap-2 px-3.5 py-2 text-sm font-medium text-slate-700 bg-slate-50 border border-slate-300 rounded-lg hover:bg-slate-100 transition-colors"
-          >
-            <Download className="w-4 h-4 text-slate-500" />
-            Export CSV
-          </button>
-          {canUpload && (
-            <button
-              onClick={() => handleOpenAddModal()}
-              className="flex items-center gap-2 px-4 py-2 text-sm font-semibold text-white bg-emerald-600 rounded-lg hover:bg-emerald-700 shadow-sm transition-colors"
-            >
-              <Plus className="w-4 h-4" />
-              Add FG Plan
-            </button>
-          )}
-        </div>
-      </div>
+      <Card className="bg-sunken/40">
+        <div className="flex flex-col md:flex-row items-center justify-between gap-4">
+          <div className="flex items-center gap-2.5 w-full md:w-auto">
+            <span className="text-sm font-medium text-ink flex items-center gap-1.5 whitespace-nowrap">
+              <Calendar className="w-4 h-4 text-brand" />
+              Planning month:
+            </span>
+            <MonthSelect
+              value={selectedMonth}
+              onChange={onSelectMonth}
+              className="w-auto font-medium"
+            />
+            {onToday && <TodayButton onClick={onToday} />}
+          </div>
 
-      <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 flex flex-col md:flex-row items-center justify-between gap-4">
-        <div className="flex items-center gap-3 w-full md:w-auto">
-          <label className="text-sm font-bold text-slate-700 flex items-center gap-1.5 whitespace-nowrap">
-            <Calendar className="w-4 h-4 text-emerald-600" />
-            Planning Month:
-          </label>
-          <MonthSelect
-            value={selectedMonth}
-            onChange={onSelectMonth}
-            className="px-3.5 py-2 text-sm font-bold border border-slate-300 rounded-lg bg-white text-slate-900 focus:ring-2 focus:ring-emerald-500 font-mono"
-          />
-          {onToday && <TodayButton onClick={onToday} />}
+          <div className="flex flex-wrap items-center gap-2 text-xs text-ink-muted">
+            <span>
+              Active week weights ({monthWeeks.reduce((sum, w) => sum + (w.workingDays ?? w.daysCount), 0)} working days):
+            </span>
+            {monthWeeks.map((w) => {
+              const totalWd = monthWeeks.reduce((sum, mw) => sum + (mw.workingDays ?? mw.daysCount), 0);
+              const wDays = w.workingDays ?? w.daysCount;
+              const pct = w.monthWeight !== undefined && w.monthWeight !== null ? w.monthWeight : totalWd > 0 ? Math.round((wDays / totalWd) * 1000) / 10 : 0;
+              return (
+                <span key={w.id} className="px-2.5 py-1 bg-surface border border-line rounded-md text-ink tabular-nums">
+                  <strong className="text-brand-ink font-semibold">{w.weekLabel}</strong>: {wDays}d ({pct}%)
+                </span>
+              );
+            })}
+          </div>
         </div>
-
-        <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-slate-600">
-          <span className="text-slate-500">
-            Active Week Weights ({monthWeeks.reduce((sum, w) => sum + (w.workingDays ?? w.daysCount), 0)} Working Days):
-          </span>
-          {monthWeeks.map((w) => {
-            const totalWd = monthWeeks.reduce((sum, mw) => sum + (mw.workingDays ?? mw.daysCount), 0);
-            const wDays = w.workingDays ?? w.daysCount;
-            const pct = w.monthWeight !== undefined && w.monthWeight !== null ? w.monthWeight : totalWd > 0 ? Math.round((wDays / totalWd) * 1000) / 10 : 0;
-            return (
-              <span key={w.id} className="px-2.5 py-1 bg-white border border-slate-200 rounded-lg text-slate-800 font-mono shadow-xs">
-                <strong className="text-emerald-700">{w.weekLabel}</strong>: {wDays}d ({pct}%)
-              </span>
-            );
-          })}
-        </div>
-      </div>
+      </Card>
 
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-        <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
-          <div className="text-xs text-slate-500 font-medium">Monthly FG Plan Volume</div>
-          <div className="text-2xl font-bold text-slate-900 mt-1 font-mono">
-            {totalMonthlyDemand.toLocaleString()} <span className="text-xs text-slate-500 font-normal">Units</span>
-          </div>
-          <div className="text-xs text-emerald-700 font-semibold mt-1">
-            Across {filteredPlans.length} Finished Good variants
-          </div>
-        </div>
+        <Stat
+          label="Monthly FG plan volume"
+          value={totalMonthlyDemand.toLocaleString()}
+          hint={`Across ${filteredPlans.length} finished good variants`}
+        />
 
         {monthWeeks.slice(0, 3).map((w) => (
-          <div key={w.id} className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
-            <div className="text-xs text-slate-500 font-medium">{w.weekLabel} ({w.workingDays ?? w.daysCount} Working Days)</div>
-            <div className="text-2xl font-bold text-slate-900 mt-1 font-mono">
-              {(weeklyConsolidatedTotals[w.id] || 0).toLocaleString()} <span className="text-xs text-slate-500 font-normal">Units</span>
-            </div>
+          <div key={w.id}>
+            <Stat
+              label={`${w.weekLabel} (${w.workingDays ?? w.daysCount} working days)`}
+              value={(weeklyConsolidatedTotals[w.id] || 0).toLocaleString()}
+              hint="Units"
+            />
           </div>
         ))}
       </div>

@@ -1,5 +1,6 @@
 import React from 'react';
-import { Users, Building2 } from 'lucide-react';
+import { Building2, Users } from 'lucide-react';
+import { Badge, Button, Card, Dialog, Table, Td, Th, Tr } from '../../../../ui';
 import { RMWeeklyRequirementSummary } from '../../types';
 
 interface WeeklyRMDetailModalProps {
@@ -12,143 +13,121 @@ export const WeeklyRMDetailModal: React.FC<WeeklyRMDetailModalProps> = ({
   onClose
 }) => {
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-      <div className="bg-white rounded-xl shadow-xl max-w-2xl w-full p-6 border border-slate-200 animate-in fade-in zoom-in-95 duration-150 space-y-4">
-        <div className="flex items-start justify-between border-b border-slate-200 pb-3">
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="px-2 py-0.5 bg-slate-100 text-slate-900 rounded font-mono font-bold text-sm border border-slate-200">
-                {selectedComp.componentCode}
-              </span>
-              <span
-                className={`px-2 py-0.5 rounded text-xs font-semibold ${
-                  selectedComp.category === 'PM'
-                    ? 'bg-purple-100 text-purple-800'
-                    : 'bg-emerald-100 text-emerald-800'
-                }`}
-              >
-                {selectedComp.category}
-              </span>
-            </div>
-            <h3 className="text-base font-bold text-slate-900 mt-1">
-              {selectedComp.componentDescription}
-            </h3>
-          </div>
-          <button
-            onClick={onClose}
-            className="text-slate-400 hover:text-slate-600 font-bold text-lg"
-          >
-            ✕
-          </button>
+    <Dialog
+      open={true}
+      onClose={onClose}
+      size="lg"
+      title={selectedComp.componentDescription}
+      footer={
+        <Button type="button" variant="secondary" size="md" onClick={onClose}>
+          Close details
+        </Button>
+      }
+    >
+      <div className="space-y-4">
+        <div className="flex flex-wrap items-center gap-2">
+          <Badge tone="neutral">
+            <span className="font-code">{selectedComp.componentCode}</span>
+          </Badge>
+          <Badge tone="neutral">{selectedComp.category}</Badge>
         </div>
 
-        {/* Buyer and Vendor Relationship Card */}
-        <div className="grid grid-cols-2 gap-4 bg-slate-50 p-4 rounded-xl border border-slate-200 text-xs">
+        <Card className="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-sunken text-xs">
           <div>
-            <div className="font-semibold text-slate-500 mb-1 flex items-center gap-1">
-              <Users className="w-3.5 h-3.5 text-amber-600" />
-              Assigned Supply Buyer:
+            <div className="font-medium text-ink-muted mb-1 flex items-center gap-1">
+              <Users className="w-3.5 h-3.5 text-warn-ink shrink-0" />
+              Assigned supply buyer
             </div>
-            <div className="font-bold text-slate-900 text-sm">
-              {selectedComp.buyerName}
-            </div>
+            <div className="font-semibold text-ink text-sm">{selectedComp.buyerName}</div>
           </div>
 
           <div>
-            <div className="font-semibold text-slate-500 mb-1 flex items-center gap-1">
-              <Building2 className="w-3.5 h-3.5 text-blue-600" />
-              Supplier / Vendor:
+            <div className="font-medium text-ink-muted mb-1 flex items-center gap-1">
+              <Building2 className="w-3.5 h-3.5 text-brand shrink-0" />
+              Supplier / vendor
             </div>
-            <div className="font-bold text-slate-900 text-sm">
-              {selectedComp.vendorName} ({selectedComp.vendorCode})
+            <div className="font-semibold text-ink text-sm">
+              {selectedComp.vendorName}{' '}
+              <span className="font-code font-normal text-ink-muted">
+                ({selectedComp.vendorCode})
+              </span>
             </div>
-            <div className="text-slate-500 mt-0.5">
-              Procurement Lead Time: <strong>{selectedComp.leadTimeDays} Days</strong>
+            <div className="text-ink-muted mt-0.5 tabular-nums">
+              Procurement lead time:{' '}
+              <span className="font-semibold text-ink">{selectedComp.leadTimeDays} days</span>
             </div>
           </div>
-        </div>
+        </Card>
 
-        {/* Used in FGs BOM breakdown */}
         <div>
-          <h4 className="text-xs font-bold uppercase text-slate-500 mb-2">
-            Parent Finished Goods (BOM Multipliers)
+          <h4 className="text-xs font-semibold text-ink-muted mb-2">
+            Parent finished goods (BOM multipliers)
           </h4>
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             {selectedComp.usedInFGs.map((fg) => (
-              <div
-                key={fg.fgCode}
-                className="p-2.5 bg-white rounded-lg border border-slate-200 flex items-center justify-between text-xs"
-              >
+              <Card key={fg.fgCode} className="p-2.5 flex items-center justify-between text-xs">
                 <div>
-                  <span className="font-mono font-bold text-blue-700">{fg.fgCode}</span>
-                  <div className="text-xs text-slate-500">{fg.fgDescription}</div>
+                  <span className="font-code font-semibold text-brand-ink">{fg.fgCode}</span>
+                  <div className="text-xs text-ink-muted">{fg.fgDescription}</div>
                 </div>
-                <span className="font-bold text-slate-900 font-mono">
+                <span className="font-semibold text-ink tabular-nums">
                   {fg.usagePerFG} / unit
                 </span>
-              </div>
+              </Card>
             ))}
           </div>
         </div>
 
-        {/* Weekly Flow Table */}
         <div>
-          <h4 className="text-xs font-bold uppercase text-slate-500 mb-2">
-            Weekly Requirements vs Inward Schedule
+          <h4 className="text-xs font-semibold text-ink-muted mb-2">
+            Weekly requirements vs inward schedule
           </h4>
-          <table className="w-full text-xs text-left border border-slate-200 rounded-lg overflow-hidden">
-            <thead className="bg-slate-100 text-slate-600 font-semibold">
+          <Table>
+            <thead>
               <tr>
-                <th className="p-2">Week Bucket</th>
-                <th className="p-2 text-right">Gross Req</th>
-                <th className="p-2 text-right">101 Inward (MB51)</th>
-                <th className="p-2 text-right">Projected Stock</th>
-                <th className="p-2 text-center">Status</th>
+                <Th>Week bucket</Th>
+                <Th numeric>Gross req</Th>
+                <Th numeric>101 inward (MB51)</Th>
+                <Th numeric>Projected stock</Th>
+                <Th className="text-center">Status</Th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-200">
+            <tbody>
               {selectedComp.weeks.map((w) => (
-                <tr key={w.weekId}>
-                  <td className="p-2 font-semibold text-slate-900">{w.weekLabel}</td>
-                  <td className="p-2 text-right font-mono">{w.grossRequirement.toLocaleString()}</td>
-                  <td className="p-2 text-right font-mono font-bold text-emerald-700">
+                <Tr
+                  key={w.weekId}
+                  status={
+                    w.status === 'SHORTAGE' ? 'danger' : w.status === 'WARNING' ? 'warn' : undefined
+                  }
+                >
+                  <Td className="font-semibold text-ink">{w.weekLabel}</Td>
+                  <Td numeric>{w.grossRequirement.toLocaleString()}</Td>
+                  <Td numeric className="font-semibold text-ok-ink">
                     {w.actualInwardReceipt.toLocaleString()}
-                  </td>
-                  <td
-                    className={`p-2 text-right font-mono font-bold ${
-                      w.status === 'SHORTAGE' ? 'text-red-600' : 'text-slate-900'
+                  </Td>
+                  <Td
+                    numeric
+                    className={`font-semibold ${
+                      w.status === 'SHORTAGE' ? 'text-danger-ink' : 'text-ink'
                     }`}
                   >
                     {w.projectedStock.toLocaleString()}
-                  </td>
-                  <td className="p-2 text-center">
-                    <span
-                      className={`px-2 py-0.5 rounded text-xs font-bold ${
-                        w.status === 'SHORTAGE'
-                          ? 'bg-red-100 text-red-800'
-                          : w.status === 'WARNING'
-                          ? 'bg-amber-100 text-amber-800'
-                          : 'bg-emerald-100 text-emerald-800'
-                      }`}
+                  </Td>
+                  <Td className="text-center">
+                    <Badge
+                      tone={
+                        w.status === 'SHORTAGE' ? 'danger' : w.status === 'WARNING' ? 'warn' : 'ok'
+                      }
                     >
-                      {w.status}
-                    </span>
-                  </td>
-                </tr>
+                      {w.status.charAt(0) + w.status.slice(1).toLowerCase()}
+                    </Badge>
+                  </Td>
+                </Tr>
               ))}
             </tbody>
-          </table>
-        </div>
-
-        <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-200">
-          <button
-            onClick={onClose}
-            className="px-4 py-2 text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors"
-          >
-            Close Details
-          </button>
+          </Table>
         </div>
       </div>
-    </div>
+    </Dialog>
   );
 };

@@ -6,13 +6,10 @@ import {
   Download,
   UploadCloud,
   FileSpreadsheet,
-  CheckCircle2,
-  Loader2,
   RefreshCw,
-  XCircle,
-  X,
   Lock
 } from 'lucide-react';
+import { Banner, Button, Card, Input, Select, Spinner } from '../../../../ui';
 import { LineCapacityConfigState, LineCapacityMasterItem } from '../../types';
 import { useLineCapacityMaster } from './useLineCapacityMaster';
 import { LineCapacityConfigAndStrip } from './LineCapacityConfigAndStrip';
@@ -41,110 +38,119 @@ export const LineCapacityMasterManager: React.FC<LineCapacityMasterManagerProps>
   });
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       {m.successMsg && (
-        <div className="flex items-center justify-between bg-emerald-50 border border-emerald-200 text-emerald-800 px-4 py-3 rounded-xl text-sm shadow-sm">
-          <div className="flex items-center gap-2">
-            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-            <span>{m.successMsg}</span>
-          </div>
-          <button onClick={() => m.setSuccessMsg(null)} className="text-emerald-600 hover:text-emerald-800">
-            <X className="w-4 h-4" />
-          </button>
-        </div>
+        <Banner
+          tone="ok"
+          action={
+            <Button variant="ghost" size="sm" onClick={() => m.setSuccessMsg(null)}>
+              Dismiss
+            </Button>
+          }
+        >
+          {m.successMsg}
+        </Banner>
       )}
 
       {m.error && (
-        <div className="flex items-center justify-between bg-red-50 border border-red-200 text-red-800 px-4 py-3 rounded-xl text-sm shadow-sm">
-          <div className="flex items-center gap-2">
-            <XCircle className="w-4 h-4 text-red-600 shrink-0" />
-            <span>{m.error}</span>
-          </div>
-          <button onClick={() => m.setError(null)} className="text-red-600 hover:text-red-800">
-            <X className="w-4 h-4" />
-          </button>
-        </div>
+        <Banner
+          tone="danger"
+          action={
+            <Button variant="ghost" size="sm" onClick={() => m.setError(null)}>
+              Dismiss
+            </Button>
+          }
+        >
+          {m.error}
+        </Banner>
       )}
 
       {!canManage && (
-        <div className="flex items-center gap-2.5 bg-amber-50 border border-amber-200 text-amber-900 px-4 py-2.5 rounded-xl text-xs font-medium">
-          <Lock className="w-4 h-4 text-amber-600 shrink-0" />
-          <span>
-            Read-only view: switch to the <strong>Production &amp; Shop Floor</strong> persona to edit FG rates, per-line efficiencies, shift settings, or upload CSVs.
+        <Banner tone="warn" title="Read-only view">
+          <span className="inline-flex items-center gap-1.5">
+            <Lock className="w-3.5 h-3.5 shrink-0" />
+            Switch to the <strong>Production &amp; Shop Floor</strong> persona to edit FG rates, per-line efficiencies, shift settings, or upload CSVs.
           </span>
-        </div>
+        </Banner>
       )}
 
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
-        <div>
-          <h1 className="text-xl font-bold text-slate-900 flex items-center gap-2">
-            <Gauge className="w-6 h-6 text-emerald-600" />
-            Line Capacity Master
-          </h1>
-          <p className="text-sm text-slate-500 mt-1">
-            Configure FG output/hr rates and efficiency %. Lines &amp; mini-factories are synced from BOM FG Headers.
-          </p>
-        </div>
+      <Card>
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <Gauge className="w-5 h-5 text-brand shrink-0" />
+            <div>
+              <h2 className="text-base font-semibold text-ink">Line Capacity Master</h2>
+              <p className="text-xs text-ink-muted">
+                Configure FG output/hr rates and efficiency %. Lines and mini-factories sync from BOM FG headers.
+              </p>
+            </div>
+          </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          <button
-            onClick={() => {
-              m.fetchRates(m.currentPage);
-              m.fetchAllAndSync();
-              m.fetchConfig();
-            }}
-            disabled={m.loading}
-            className="flex items-center gap-2 px-3 py-2 text-sm font-medium text-slate-600 bg-slate-50 border border-slate-300 rounded-lg hover:bg-slate-100 transition-colors disabled:opacity-50"
-          >
-            <RefreshCw className={`w-4 h-4 ${m.loading ? 'animate-spin' : ''}`} />
-            Refresh
-          </button>
-
-          <button
-            id="download-capacity-template"
-            onClick={m.handleDownloadTemplate}
-            className="flex items-center gap-2 px-3.5 py-2 text-sm font-medium text-slate-700 bg-slate-50 border border-slate-300 rounded-lg hover:bg-slate-100 transition-colors"
-          >
-            <FileSpreadsheet className="w-4 h-4 text-emerald-600" />
-            Template
-          </button>
-
-          <button
-            id="export-capacity-csv"
-            onClick={m.handleExportCSV}
-            className="flex items-center gap-2 px-3.5 py-2 text-sm font-medium text-slate-700 bg-slate-50 border border-slate-300 rounded-lg hover:bg-slate-100 transition-colors"
-          >
-            <Download className="w-4 h-4 text-slate-500" />
-            Export CSV
-          </button>
-
-          {canManage && (
-            <button
-              id="upload-capacity-csv"
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant="secondary"
+              size="sm"
+              icon={RefreshCw}
+              loading={m.loading}
               onClick={() => {
-                m.setUploadFile(null);
-                m.setUploadResult(null);
-                m.setIsUploadModalOpen(true);
+                m.fetchRates(m.currentPage);
+                m.fetchAllAndSync();
+                m.fetchConfig();
               }}
-              className="flex items-center gap-2 px-3.5 py-2 text-sm font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg hover:bg-emerald-100 transition-colors shadow-sm"
             >
-              <UploadCloud className="w-4 h-4 text-emerald-600" />
-              Upload CSV
-            </button>
-          )}
+              Refresh
+            </Button>
 
-          {canManage && (
-            <button
-              id="add-capacity-rate-btn"
-              onClick={() => m.setIsAddModalOpen(true)}
-              className="flex items-center gap-2 px-4 py-2 text-sm font-semibold text-white bg-emerald-600 rounded-lg hover:bg-emerald-700 shadow-sm transition-colors"
+            <Button
+              id="download-capacity-template"
+              variant="secondary"
+              size="sm"
+              icon={FileSpreadsheet}
+              onClick={m.handleDownloadTemplate}
             >
-              <Plus className="w-4 h-4" />
-              Add FG Rate
-            </button>
-          )}
+              Template
+            </Button>
+
+            <Button
+              id="export-capacity-csv"
+              variant="secondary"
+              size="sm"
+              icon={Download}
+              onClick={m.handleExportCSV}
+            >
+              Export CSV
+            </Button>
+
+            {canManage && (
+              <Button
+                id="upload-capacity-csv"
+                variant="secondary"
+                size="sm"
+                icon={UploadCloud}
+                onClick={() => {
+                  m.setUploadFile(null);
+                  m.setUploadResult(null);
+                  m.setIsUploadModalOpen(true);
+                }}
+              >
+                Upload CSV
+              </Button>
+            )}
+
+            {canManage && (
+              <Button
+                id="add-capacity-rate-btn"
+                variant="primary"
+                size="sm"
+                icon={Plus}
+                onClick={() => m.setIsAddModalOpen(true)}
+              >
+                Add FG rate
+              </Button>
+            )}
+          </div>
         </div>
-      </div>
+      </Card>
 
       <LineCapacityConfigAndStrip
         canManage={canManage}
@@ -165,43 +171,45 @@ export const LineCapacityMasterManager: React.FC<LineCapacityMasterManagerProps>
         onApplyLineEfficiency={m.handleApplyLineEfficiency}
       />
 
-      <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex flex-col md:flex-row items-center justify-between gap-4">
-        <div className="flex flex-wrap items-center gap-3 w-full md:w-auto">
-          <div className="relative flex-1 min-w-[260px]">
-            <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-            <input
-              id="capacity-search-input"
-              type="text"
-              placeholder="Search FG code, description, line, mini-factory..."
-              value={m.searchTerm}
-              onChange={(e) => m.setSearchTerm(e.target.value)}
-              className="w-full pl-9 pr-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500"
-            />
+      <Card>
+        <div className="flex flex-col md:flex-row items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-3 w-full md:w-auto">
+            <div className="relative flex-1 min-w-[260px]">
+              <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-ink-muted pointer-events-none" />
+              <Input
+                id="capacity-search-input"
+                type="text"
+                placeholder="Search FG code, description, line, mini-factory..."
+                value={m.searchTerm}
+                onChange={(e) => m.setSearchTerm(e.target.value)}
+                className="pl-9"
+              />
+            </div>
+
+            <Select
+              id="capacity-line-filter"
+              value={m.lineFilter}
+              onChange={(e) => m.setLineFilter(e.target.value)}
+              className="w-auto min-w-[180px]"
+            >
+              <option value="ALL">All lines ({m.uniqueLines.length})</option>
+              {m.uniqueLines.map((ln) => (
+                <option key={ln} value={ln}>
+                  {ln}
+                </option>
+              ))}
+            </Select>
           </div>
 
-          <select
-            id="capacity-line-filter"
-            value={m.lineFilter}
-            onChange={(e) => m.setLineFilter(e.target.value)}
-            className="px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500"
-          >
-            <option value="ALL">All Lines ({m.uniqueLines.length})</option>
-            {m.uniqueLines.map((ln) => (
-              <option key={ln} value={ln}>
-                {ln}
-              </option>
-            ))}
-          </select>
+          <div className="text-xs font-medium text-ink-muted flex items-center gap-2">
+            {m.loading && <Spinner size="sm" />}
+            <span>
+              Showing <strong className="text-ink tabular-nums">{m.apiData.length}</strong> of{' '}
+              <strong className="text-ink tabular-nums">{m.totalCount}</strong> capacity records
+            </span>
+          </div>
         </div>
-
-        <div className="text-xs font-medium text-slate-500 flex items-center gap-2">
-          {m.loading && <Loader2 className="w-3.5 h-3.5 animate-spin text-emerald-600" />}
-          <span>
-            Showing <strong className="text-slate-900">{m.apiData.length}</strong> of{' '}
-            <strong className="text-slate-900">{m.totalCount}</strong> capacity records
-          </span>
-        </div>
-      </div>
+      </Card>
 
       <LineCapacityTable
         apiData={m.apiData}

@@ -4,13 +4,10 @@ import {
   Plus,
   Search,
   Download,
-  AlertCircle,
-  Loader2,
   RefreshCw,
-  XCircle,
-  UploadCloud,
-  Info
+  UploadCloud
 } from 'lucide-react';
+import { Banner, Button, Card, Input, Select, Spinner } from '../../../../ui';
 import { VendorBuyerItem } from '../../types';
 import { useVendorBuyerManager } from './useVendorBuyerManager';
 import { VendorBuyerGrid } from './VendorBuyerGrid';
@@ -31,156 +28,160 @@ export const VendorBuyerManager: React.FC<VendorBuyerManagerProps> = ({
   const m = useVendorBuyerManager({ vendorBuyers, onUpdateVendorBuyers });
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       {m.error && (
-        <div className="flex items-center justify-between p-4 bg-red-50 border border-red-200 rounded-xl text-red-700 text-sm shadow-sm animate-in fade-in">
-          <div className="flex items-center gap-2">
-            <AlertCircle className="w-5 h-5 flex-shrink-0 text-red-500" />
-            <span>{m.error}</span>
-          </div>
-          <button onClick={() => m.setError(null)} className="text-red-400 hover:text-red-700">
-            <XCircle className="w-5 h-5" />
-          </button>
-        </div>
+        <Banner
+          tone="danger"
+          action={
+            <Button variant="ghost" size="sm" onClick={() => m.setError(null)}>
+              Dismiss
+            </Button>
+          }
+        >
+          {m.error}
+        </Banner>
       )}
 
       {m.successMsg && (
-        <div className="flex items-center justify-between p-4 bg-emerald-50 border border-emerald-200 rounded-xl text-emerald-800 text-sm shadow-sm animate-in fade-in">
-          <div className="flex items-center gap-2">
-            <div className="w-2 h-2 rounded-full bg-emerald-500" />
-            <span>{m.successMsg}</span>
-          </div>
-          <button onClick={() => m.setSuccessMsg(null)} className="text-emerald-400 hover:text-emerald-700">
-            <XCircle className="w-5 h-5" />
-          </button>
-        </div>
+        <Banner
+          tone="ok"
+          action={
+            <Button variant="ghost" size="sm" onClick={() => m.setSuccessMsg(null)}>
+              Dismiss
+            </Button>
+          }
+        >
+          {m.successMsg}
+        </Banner>
       )}
 
       {!canManage && (
-        <div className="flex items-center gap-2.5 px-4 py-3 bg-blue-50 border border-blue-200 text-blue-900 rounded-xl text-xs font-medium shadow-xs">
-          <Info className="w-4 h-4 text-blue-600 shrink-0" />
-          <span><strong>Read-Only View:</strong> Uploading vendor relationship spreadsheets and creating/modifying vendor-buyer records are restricted to Supply Planners / Buyers and Administrators. All vendor profiles and mappings remain fully visible.</span>
-        </div>
+        <Banner tone="info" title="Read-only view">
+          Uploading vendor relationship spreadsheets and creating or modifying vendor-buyer records are restricted to supply planners, buyers, and administrators.
+        </Banner>
       )}
 
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-lg bg-amber-50 border border-amber-200 flex items-center justify-center text-amber-600">
-            <Users className="w-5 h-5" />
+      <Card>
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <Users className="w-5 h-5 text-brand shrink-0" />
+            <div>
+              <h2 className="text-base font-semibold text-ink">Vendor &amp; Buyer Relationship Master</h2>
+              <p className="text-xs text-ink-muted">Supplier profiles, buyer assignments, lead times, and supplied component mappings</p>
+            </div>
           </div>
-          <div>
-            <h1 className="text-xl font-bold text-slate-900">Vendor & Buyer Relationship Master</h1>
-          </div>
-        </div>
 
-        <div className="flex items-center gap-3">
-          <button
-            onClick={() => m.fetchVendorBuyers(m.currentPage)}
-            disabled={m.loading}
-            className="flex items-center gap-2 px-3 py-2 text-sm font-medium text-slate-600 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 transition-colors disabled:opacity-50"
-            title="Refresh data from server"
-          >
-            <RefreshCw className={`w-4 h-4 ${m.loading ? 'animate-spin text-amber-600' : ''}`} />
-            Refresh
-          </button>
-
-          <button
-            onClick={m.handleExportCSV}
-            disabled={m.loading}
-            className="flex items-center gap-2 px-3.5 py-2 text-sm font-medium text-slate-700 bg-slate-50 border border-slate-300 rounded-lg hover:bg-slate-100 transition-colors disabled:opacity-50"
-          >
-            <Download className="w-4 h-4 text-slate-500" />
-            Export CSV
-          </button>
-
-          {canManage && (
-            <button
-              id="upload-vendor-csv"
-              onClick={() => { m.setUploadFile(null); m.setUploadResult(null); m.setIsUploadModalOpen(true); }}
-              className="flex items-center gap-2 px-3.5 py-2 text-sm font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded-lg hover:bg-amber-100 transition-colors shadow-sm"
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant="secondary"
+              size="sm"
+              icon={RefreshCw}
+              loading={m.loading}
+              onClick={() => m.fetchVendorBuyers(m.currentPage)}
+              title="Refresh data from server"
             >
-              <UploadCloud className="w-4 h-4 text-amber-600" />
-              Upload CSV
-            </button>
-          )}
+              Refresh
+            </Button>
 
-          {canManage && (
-            <button
-              onClick={() => m.handleOpenModal()}
-              className="flex items-center gap-2 px-4 py-2 text-sm font-semibold text-white bg-amber-600 rounded-lg hover:bg-amber-700 shadow-sm transition-colors"
+            <Button
+              variant="secondary"
+              size="sm"
+              icon={Download}
+              onClick={m.handleExportCSV}
+              disabled={m.loading}
             >
-              <Plus className="w-4 h-4" />
-              Add Relationship
-            </button>
-          )}
-        </div>
-      </div>
+              Export CSV
+            </Button>
 
-      <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex flex-col md:flex-row items-center justify-between gap-4">
-        <div className="flex flex-wrap items-center gap-3 w-full md:w-auto">
-          <div className="relative flex-1 min-w-[260px]">
-            <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-            <input
-              type="text"
-              placeholder="Search vendor code, name, buyer, city, part..."
-              value={m.searchTerm}
-              onChange={(e) => m.setSearchTerm(e.target.value)}
-              className="w-full pl-9 pr-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500 focus:border-transparent"
-            />
-          </div>
-
-          <select
-            value={m.buyerFilter}
-            onChange={(e) => m.setBuyerFilter(e.target.value)}
-            className="px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-amber-500"
-          >
-            <option value="ALL">All Buyers ({m.uniqueBuyers.length})</option>
-            {m.uniqueBuyers.map((buyer) => (
-              <option key={buyer} value={buyer}>
-                {buyer}
-              </option>
-            ))}
-          </select>
-
-          <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-lg">
-            {(['ALL', 'RM', 'PM'] as const).map((cat) => (
-              <button
-                key={cat}
-                onClick={() => m.setCategoryFilter(cat)}
-                className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors ${
-                  m.categoryFilter === cat ? 'bg-white text-amber-700 shadow-sm' : 'text-slate-600 hover:text-slate-900'
-                }`}
+            {canManage && (
+              <Button
+                id="upload-vendor-csv"
+                variant="secondary"
+                size="sm"
+                icon={UploadCloud}
+                onClick={() => { m.setUploadFile(null); m.setUploadResult(null); m.setIsUploadModalOpen(true); }}
               >
-                {cat === 'ALL' ? 'All Types' : cat}
-              </button>
-            ))}
-          </div>
+                Upload CSV
+              </Button>
+            )}
 
-          <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-lg">
-            {(['ALL', 'ACTIVE', 'INACTIVE'] as const).map((status) => (
-              <button
-                key={status}
-                onClick={() => m.setStatusFilter(status)}
-                className={`px-2.5 py-1.5 text-xs font-semibold rounded-md transition-colors ${
-                  m.statusFilter === status
-                    ? `bg-white ${status === 'ACTIVE' ? 'text-emerald-700' : status === 'INACTIVE' ? 'text-rose-700' : 'text-slate-900'} shadow-sm`
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
+            {canManage && (
+              <Button
+                variant="primary"
+                size="sm"
+                icon={Plus}
+                onClick={() => m.handleOpenModal()}
               >
-                {status === 'ALL' ? 'All' : status === 'ACTIVE' ? 'Active' : 'Inactive'}
-              </button>
-            ))}
+                Add relationship
+              </Button>
+            )}
           </div>
         </div>
+      </Card>
 
-        <div className="text-xs font-medium text-slate-500 flex items-center gap-2">
-          {m.loading && <Loader2 className="w-3.5 h-3.5 animate-spin text-amber-600" />}
-          <span>
-            Showing <strong className="text-slate-900">{m.displayItems.length}</strong> of{' '}
-            <strong className="text-slate-900">{m.totalCount || m.displayItems.length}</strong> records
-          </span>
+      <Card>
+        <div className="flex flex-col md:flex-row items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2.5 w-full md:w-auto">
+            <div className="relative flex-1 min-w-[260px]">
+              <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-ink-muted pointer-events-none" />
+              <Input
+                type="text"
+                placeholder="Search vendor code, name, buyer, city, part..."
+                value={m.searchTerm}
+                onChange={(e) => m.setSearchTerm(e.target.value)}
+                className="pl-9"
+              />
+            </div>
+
+            <Select
+              value={m.buyerFilter}
+              onChange={(e) => m.setBuyerFilter(e.target.value)}
+              className="w-auto min-w-[180px]"
+            >
+              <option value="ALL">All buyers ({m.uniqueBuyers.length})</option>
+              {m.uniqueBuyers.map((buyer) => (
+                <option key={buyer} value={buyer}>
+                  {buyer}
+                </option>
+              ))}
+            </Select>
+
+            <div className="flex items-center gap-1 bg-sunken p-1 rounded-md border border-line">
+              {(['ALL', 'RM', 'PM'] as const).map((cat) => (
+                <Button
+                  key={cat}
+                  variant={m.categoryFilter === cat ? 'primary' : 'ghost'}
+                  size="sm"
+                  onClick={() => m.setCategoryFilter(cat)}
+                >
+                  {cat === 'ALL' ? 'All types' : cat}
+                </Button>
+              ))}
+            </div>
+
+            <div className="flex items-center gap-1 bg-sunken p-1 rounded-md border border-line">
+              {(['ALL', 'ACTIVE', 'INACTIVE'] as const).map((status) => (
+                <Button
+                  key={status}
+                  variant={m.statusFilter === status ? 'primary' : 'ghost'}
+                  size="sm"
+                  onClick={() => m.setStatusFilter(status)}
+                >
+                  {status === 'ALL' ? 'All' : status === 'ACTIVE' ? 'Active' : 'Inactive'}
+                </Button>
+              ))}
+            </div>
+          </div>
+
+          <div className="text-xs font-medium text-ink-muted flex items-center gap-2">
+            {m.loading && <Spinner size="sm" />}
+            <span>
+              Showing <strong className="text-ink tabular-nums">{m.displayItems.length}</strong> of{' '}
+              <strong className="text-ink tabular-nums">{m.totalCount || m.displayItems.length}</strong> records
+            </span>
+          </div>
         </div>
-      </div>
+      </Card>
 
       <VendorBuyerGrid
         loading={m.loading}

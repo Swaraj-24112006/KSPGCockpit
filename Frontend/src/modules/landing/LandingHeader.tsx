@@ -10,6 +10,7 @@ interface LandingHeaderProps {
   onLaunchDWM: () => void;
   onLaunchMPS: () => void;
   onLaunchFord?: () => void;
+  onLaunchDailyMd?: () => void;
   onShowStagedNotice: (moduleName: string) => void;
   onNavigateToSuperadmin?: () => void;
   onOpenNotifications: () => void;
@@ -25,6 +26,7 @@ export default function LandingHeader({
   onLaunchDWM,
   onLaunchMPS,
   onLaunchFord,
+  onLaunchDailyMd,
   onShowStagedNotice,
   onNavigateToSuperadmin,
   onOpenNotifications,
@@ -52,6 +54,9 @@ export default function LandingHeader({
           </Button>
           <Button id="nav-ford-btn" variant="ghost" size="sm" onClick={() => onLaunchFord?.()}>
             Ford
+          </Button>
+          <Button id="nav-daily-md-btn" variant="ghost" size="sm" onClick={() => onLaunchDailyMd?.()}>
+            MD Report
           </Button>
           <Button variant="ghost" size="sm" onClick={() => onShowStagedNotice('Quality and Metrology')}>
             Quality

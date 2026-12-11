@@ -20,7 +20,7 @@ export const USER_ROLES: UserRoleDefinition[] = [
     shortLabel: 'Demand',
     description: 'Configure monthly week calendars, upload monthly customer FG plans & review weekly prorated requirements.',
     color: 'blue',
-    badgeBg: 'bg-blue-600 text-white'
+    badgeBg: 'bg-brand text-white'
   },
   {
     id: 'supply_planner',
@@ -28,7 +28,7 @@ export const USER_ROLES: UserRoleDefinition[] = [
     shortLabel: 'Buyer',
     description: 'Maintain vendor-buyer mappings, review RM/PM gross requirements against stock, and track MB51 inward receipts.',
     color: 'amber',
-    badgeBg: 'bg-amber-600 text-white'
+    badgeBg: 'bg-warn text-white'
   },
   {
     id: 'production',
@@ -36,7 +36,7 @@ export const USER_ROLES: UserRoleDefinition[] = [
     shortLabel: 'Production',
     description: 'Monitor weekly FG plan vs actual 101 production receipts and track finished goods dispatches.',
     color: 'emerald',
-    badgeBg: 'bg-emerald-600 text-white'
+    badgeBg: 'bg-ok text-white'
   },
   {
     id: 'management',
@@ -44,7 +44,7 @@ export const USER_ROLES: UserRoleDefinition[] = [
     shortLabel: 'Management',
     description: 'Executive visibility into FG fulfillment, RM shortages by Buyer, and end-to-end supply chain health.',
     color: 'purple',
-    badgeBg: 'bg-purple-600 text-white'
+    badgeBg: 'bg-brand text-white'
   }
 ];
 

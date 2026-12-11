@@ -4,14 +4,13 @@ import {
   Plus,
   Download,
   Search,
-  AlertTriangle,
   CheckCircle2,
   Boxes,
   Trash2,
-  Info,
   X,
   Calendar
 } from 'lucide-react';
+import { Badge, Banner, Button, Card, Input, Stat } from '../../../../ui';
 import { StockReportItem } from '../../types';
 import { todayISO } from '../../utils/dateContext';
 import { downloadStockTemplate, exportStockCsv } from './stockReportUtils';
@@ -45,197 +44,203 @@ export const StockReportManager: React.FC<StockReportManagerProps> = ({
   });
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       {!canUpload && (
-        <div className="flex items-center gap-2.5 px-4 py-3 bg-blue-50 border border-blue-200 text-blue-900 rounded-xl text-xs font-medium shadow-xs">
-          <Info className="w-4 h-4 text-blue-600 shrink-0" />
-          <span><strong>Read-Only View:</strong> Uploading SAP MB52 stock balances and modifying inventory items are restricted to Supply Planners, Demand Planners, and Administrators. All stock balances remain fully visible.</span>
-        </div>
+        <Banner tone="info" title="Read-only view">
+          Uploading SAP MB52 stock balances and modifying inventory items are restricted to supply planners, demand planners, and administrators.
+        </Banner>
       )}
 
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-lg bg-teal-50 border border-teal-200 flex items-center justify-center text-teal-600">
-            <Boxes className="w-5 h-5" />
-          </div>
-          <div>
-            <div className="flex items-center gap-2 flex-wrap">
-              <h1 className="text-xl font-bold text-slate-900">Monday Upload: Stock Report (SAP MB52)</h1>
-              <div className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-teal-50 text-teal-800 border border-teal-200 rounded-lg text-xs font-semibold">
-                <Calendar className="w-3.5 h-3.5 text-teal-600" />
-                <span>Opening Stock As Of:</span>
-                {canUpload ? (
-                  <input
-                    type="date"
-                    value={openingStockDate}
-                    onChange={(e) => onUpdateOpeningStockDate?.(e.target.value)}
-                    className="bg-white border border-teal-300 rounded px-1.5 py-0.5 text-xs font-mono font-bold text-teal-900 focus:outline-none focus:ring-1 focus:ring-teal-500 cursor-pointer"
-                    title="Click to change baseline opening stock date for all calculations"
-                  />
-                ) : (
-                  <span className="font-mono font-bold text-teal-900">{openingStockDate}</span>
-                )}
+      <Card>
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="flex items-start gap-3">
+            <Boxes className="w-5 h-5 text-brand shrink-0 mt-0.5" />
+            <div>
+              <div className="flex items-center gap-2.5 flex-wrap">
+                <h2 className="text-base font-semibold text-ink">Monday Upload: Stock Report (SAP MB52)</h2>
+                <div className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-sunken text-ink border border-line rounded-md text-xs font-medium">
+                  <Calendar className="w-3.5 h-3.5 text-brand" />
+                  <span>Opening stock as of:</span>
+                  {canUpload ? (
+                    <input
+                      type="date"
+                      value={openingStockDate}
+                      onChange={(e) => onUpdateOpeningStockDate?.(e.target.value)}
+                      className="bg-surface border border-control rounded px-1.5 py-0.5 text-xs font-medium text-ink focus:outline-none cursor-pointer"
+                      title="Click to change baseline opening stock date for all calculations"
+                    />
+                  ) : (
+                    <span className="font-semibold text-ink tabular-nums">{openingStockDate}</span>
+                  )}
+                </div>
               </div>
+              <p className="text-xs text-ink-muted mt-1">
+                On-hand unrestricted inventory balances. Weekly MRP, Monday Review, and shortages roll forward from this baseline date.
+              </p>
             </div>
-            <p className="text-sm text-slate-500 mt-0.5">
-              Current on-hand unrestricted inventory balances. Calculations across Weekly MRP, Monday Review & Shortages roll forward from this baseline date.
-            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {canUpload && (
+              <Button
+                variant="secondary"
+                size="sm"
+                icon={Upload}
+                onClick={() => { s.setUploadStockDate(openingStockDate || todayISO()); s.setIsUploadModalOpen(true); }}
+              >
+                Upload stock CSV / Excel
+              </Button>
+            )}
+            <Button
+              variant="secondary"
+              size="sm"
+              icon={Download}
+              onClick={() => exportStockCsv(s.filteredStocks, openingStockDate)}
+            >
+              Export CSV
+            </Button>
+            {canUpload && (
+              <Button
+                variant="primary"
+                size="sm"
+                icon={Plus}
+                onClick={() => s.handleOpenAddModal()}
+              >
+                Add stock item
+              </Button>
+            )}
           </div>
         </div>
-
-        <div className="flex flex-wrap items-center gap-3">
-          {canUpload && (
-            <button
-              onClick={() => { s.setUploadStockDate(openingStockDate || todayISO()); s.setIsUploadModalOpen(true); }}
-              className="flex items-center gap-2 px-3.5 py-2 text-sm font-semibold text-teal-800 bg-teal-50 border border-teal-200 rounded-lg hover:bg-teal-100 transition-colors shadow-sm"
-            >
-              <Upload className="w-4 h-4 text-teal-600" />
-              Upload Stock CSV / Excel
-            </button>
-          )}
-          <button
-            onClick={() => exportStockCsv(s.filteredStocks, openingStockDate)}
-            className="flex items-center gap-2 px-3.5 py-2 text-sm font-medium text-slate-700 bg-slate-50 border border-slate-300 rounded-lg hover:bg-slate-100 transition-colors"
-          >
-            <Download className="w-4 h-4 text-slate-500" />
-            Export CSV
-          </button>
-          {canUpload && (
-            <button
-              onClick={() => s.handleOpenAddModal()}
-              className="flex items-center gap-2 px-4 py-2 text-sm font-semibold text-white bg-teal-600 rounded-lg hover:bg-teal-700 shadow-sm transition-colors"
-            >
-              <Plus className="w-4 h-4" />
-              Add Stock Item
-            </button>
-          )}
-        </div>
-      </div>
+      </Card>
 
       {s.uploadWarnings.length > 0 && (
-        <div className="p-4 bg-amber-50 border border-amber-300 rounded-xl text-amber-900 text-sm flex items-start gap-3 animate-in fade-in">
-          <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
-          <div className="flex-1">
-            <div className="font-semibold mb-1">Stock Upload Notices ({s.uploadWarnings.length}):</div>
-            <ul className="list-disc pl-5 space-y-0.5 text-xs text-amber-800">
-              {s.uploadWarnings.slice(0, 5).map((w, idx) => <li key={idx}>{w}</li>)}
-              {s.uploadWarnings.length > 5 && <li>...and {s.uploadWarnings.length - 5} more warnings</li>}
-            </ul>
-          </div>
-          <button
-            onClick={() => s.setUploadWarnings([])}
-            className="text-xs font-semibold text-amber-700 hover:text-amber-900 px-2.5 py-1 bg-amber-100 hover:bg-amber-200 rounded transition-colors"
-          >
-            Dismiss
-          </button>
-        </div>
+        <Banner
+          tone="warn"
+          title={`Stock upload notices (${s.uploadWarnings.length})`}
+          action={
+            <Button variant="ghost" size="sm" onClick={() => s.setUploadWarnings([])}>
+              Dismiss
+            </Button>
+          }
+        >
+          <ul className="list-disc pl-5 space-y-0.5 text-xs mt-1">
+            {s.uploadWarnings.slice(0, 5).map((w, idx) => <li key={idx}>{w}</li>)}
+            {s.uploadWarnings.length > 5 && <li>...and {s.uploadWarnings.length - 5} more warnings</li>}
+          </ul>
+        </Banner>
       )}
 
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-        <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
-          <div className="text-xs text-slate-500 font-medium">Finished Goods (FG) Stock</div>
-          <div className="text-2xl font-bold text-slate-900 mt-1 font-mono">
-            {s.totalFGStock.toLocaleString()} <span className="text-xs text-slate-500 font-normal">Units</span>
-          </div>
-          <div className="text-xs text-blue-600 font-semibold mt-1">Part prefix starting with '7'</div>
-        </div>
-        <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
-          <div className="text-xs text-slate-500 font-medium">Raw Materials (RM) Stock</div>
-          <div className="text-2xl font-bold text-slate-900 mt-1 font-mono">
-            {s.totalRMStock.toLocaleString()} <span className="text-xs text-slate-500 font-normal">Units</span>
-          </div>
-          <div className="text-xs text-slate-500 mt-1">On-hand usable stock</div>
-        </div>
-        <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
-          <div className="text-xs text-slate-500 font-medium">Packaging Materials (PM)</div>
-          <div className="text-2xl font-bold text-slate-900 mt-1 font-mono">
-            {s.totalPMStock.toLocaleString()} <span className="text-xs text-slate-500 font-normal">Units</span>
-          </div>
-          <div className="text-xs text-slate-500 mt-1">Liner bags, cartons & boxes</div>
-        </div>
-        <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
-          <div className="text-xs text-slate-500 font-medium">Below Safety Stock</div>
-          <div className="text-2xl font-bold text-amber-600 mt-1 font-mono">{s.lowStockCount} Materials</div>
-          <div className="text-xs text-slate-500 mt-1">Requires buyer replenishment</div>
-        </div>
+        <Stat
+          label="Finished goods (FG) stock"
+          value={s.totalFGStock.toLocaleString()}
+          hint="Part prefix starting with 7"
+        />
+        <Stat
+          label="Raw materials (RM) stock"
+          value={s.totalRMStock.toLocaleString()}
+          hint="On-hand usable stock"
+        />
+        <Stat
+          label="Packaging materials (PM)"
+          value={s.totalPMStock.toLocaleString()}
+          hint="Liner bags, cartons & boxes"
+        />
+        <Stat
+          label="Below safety stock"
+          value={`${s.lowStockCount} materials`}
+          tone={s.lowStockCount > 0 ? 'warn' : 'neutral'}
+          hint="Requires buyer replenishment"
+        />
       </div>
 
       {canUpload && s.selectedIds.size > 0 && (
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-3 bg-teal-50 border border-teal-300 p-3.5 rounded-xl text-sm shadow-sm animate-in fade-in">
-          <div className="flex items-center gap-2.5 text-teal-900 font-semibold">
-            <CheckCircle2 className="w-5 h-5 text-teal-600" />
-            <span>{s.selectedIds.size} stock record{s.selectedIds.size > 1 ? 's' : ''} selected</span>
-            <span className="text-xs text-teal-700 font-normal">(out of {s.filteredStocks.length} visible)</span>
-          </div>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => s.setSelectedIds(new Set())}
-              className="px-3 py-1.5 text-xs text-slate-600 hover:text-slate-900 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 transition-colors font-medium"
-            >
-              Deselect All
-            </button>
-            <button
-              type="button"
-              onClick={s.handleDeleteSelected}
-              className="flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-white bg-red-600 hover:bg-red-700 rounded-lg shadow-sm transition-colors"
-            >
-              <Trash2 className="w-4 h-4" />
-              Delete Selected ({s.selectedIds.size})
-            </button>
-          </div>
-        </div>
+        <Banner
+          tone="info"
+          action={
+            <div className="flex items-center gap-2">
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={() => s.setSelectedIds(new Set())}
+              >
+                Deselect all
+              </Button>
+              <Button
+                type="button"
+                variant="danger"
+                size="sm"
+                icon={Trash2}
+                onClick={s.handleDeleteSelected}
+              >
+                Delete selected ({s.selectedIds.size})
+              </Button>
+            </div>
+          }
+        >
+          <span className="inline-flex items-center gap-2 font-medium">
+            <CheckCircle2 className="w-4 h-4 text-brand shrink-0" />
+            <span>
+              {s.selectedIds.size} stock record{s.selectedIds.size > 1 ? 's' : ''} selected
+              <span className="text-ink-muted ml-1">(out of {s.filteredStocks.length} visible)</span>
+            </span>
+          </span>
+        </Banner>
       )}
 
-      <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex flex-col md:flex-row items-center justify-between gap-4">
-        <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-lg">
-          {([
-            ['ALL', `All Inventory (${stockList.length})`, 'text-teal-700'],
-            ['FG', 'Finished Goods (FG)', 'text-blue-700'],
-            ['RM', 'Raw Materials (RM)', 'text-emerald-700'],
-            ['PM', 'Packaging (PM)', 'text-purple-700']
-          ] as const).map(([key, label, activeColor]) => (
-            <button
-              key={key}
-              onClick={() => s.setTypeFilter(key)}
-              className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors ${
-                s.typeFilter === key ? `bg-white ${activeColor} shadow-sm` : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-
-        <div className="flex items-center gap-2 w-full md:w-auto">
-          <div className="relative min-w-[280px] w-full md:w-80">
-            <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
-            <input
-              type="text"
-              placeholder="Search part number, description, SLOC..."
-              value={s.searchTerm}
-              onChange={(e) => s.setSearchTerm(e.target.value)}
-              onKeyDown={(e) => { if (e.key === 'Escape') s.setSearchTerm(''); }}
-              className="w-full pl-9 pr-8 py-2 text-xs bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500 focus:bg-white transition-all shadow-inner"
-            />
-            {s.searchTerm && (
-              <button
-                type="button"
-                onClick={() => s.setSearchTerm('')}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 p-0.5 rounded transition-colors"
-                title="Clear search (Esc)"
+      <Card>
+        <div className="flex flex-col md:flex-row items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-1 bg-sunken p-1 rounded-md border border-line">
+            {([
+              ['ALL', `All inventory (${stockList.length})`],
+              ['FG', 'Finished goods (FG)'],
+              ['RM', 'Raw materials (RM)'],
+              ['PM', 'Packaging (PM)']
+            ] as const).map(([key, label]) => (
+              <Button
+                key={key}
+                variant={s.typeFilter === key ? 'primary' : 'ghost'}
+                size="sm"
+                onClick={() => s.setTypeFilter(key)}
               >
-                <X className="w-3.5 h-3.5" />
-              </button>
+                {label}
+              </Button>
+            ))}
+          </div>
+
+          <div className="flex items-center gap-2 w-full md:w-auto">
+            <div className="relative min-w-[260px] w-full md:w-80">
+              <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-ink-muted pointer-events-none" />
+              <Input
+                type="text"
+                placeholder="Search part number, description, SLOC..."
+                value={s.searchTerm}
+                onChange={(e) => s.setSearchTerm(e.target.value)}
+                onKeyDown={(e) => { if (e.key === 'Escape') s.setSearchTerm(''); }}
+                className="pl-9 pr-8"
+              />
+              {s.searchTerm && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  icon={X}
+                  onClick={() => s.setSearchTerm('')}
+                  className="absolute right-1 top-1/2 -translate-y-1/2"
+                  title="Clear search (Esc)"
+                  aria-label="Clear search"
+                />
+              )}
+            </div>
+            {s.searchTerm.trim() && (
+              <Badge tone="info" className="shrink-0">
+                {s.filteredStocks.length} matching
+              </Badge>
             )}
           </div>
-          {s.searchTerm.trim() && (
-            <span className="hidden sm:inline-flex shrink-0 items-center px-2.5 py-1 text-xs font-medium text-teal-800 bg-teal-50 border border-teal-200 rounded-lg">
-              {s.filteredStocks.length} matching
-            </span>
-          )}
         </div>
-      </div>
+      </Card>
 
       <StockReportTable
         filteredStocks={s.filteredStocks}

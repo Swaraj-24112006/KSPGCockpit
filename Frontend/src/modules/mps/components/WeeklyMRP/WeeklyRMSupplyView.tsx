@@ -5,6 +5,7 @@ import {
   Search,
   Calendar
 } from 'lucide-react';
+import { Badge, Button, Card, Input, Select, Stat } from '../../../../ui';
 import {
   MonthlyPlanItem,
   WeekDefinition,
@@ -102,155 +103,147 @@ export const WeeklyRMSupplyView: React.FC<WeeklyRMSupplyViewProps> = ({
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
+      <Card className="p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-lg bg-amber-50 border border-amber-200 flex items-center justify-center text-amber-600">
+          <div className="w-10 h-10 rounded-lg bg-warn-tint flex items-center justify-center text-warn-ink shrink-0">
             <Layers className="w-5 h-5" />
           </div>
           <div>
-            <h1 className="text-xl font-bold text-slate-900">Weekly RM/PM MRP & Supply Shortage Matrix</h1>
-            <p className="text-sm text-slate-500">
-              Consolidated BOM gross requirements vs current stock vs MB51 101 inward receipts mapped by Buyer & Vendor
+            <h1 className="text-xl font-semibold text-ink">
+              Weekly RM/PM MRP and supply shortage matrix
+            </h1>
+            <p className="text-sm text-ink-muted">
+              Consolidated BOM gross requirements vs current stock vs MB51 101 inward receipts mapped by buyer and vendor
             </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-3">
-          <button
-            onClick={() => exportWeeklyRmCsv(filteredSummaries, monthWeeks, selectedMonth)}
-            className="flex items-center gap-2 px-3.5 py-2 text-sm font-medium text-slate-700 bg-slate-50 border border-slate-300 rounded-lg hover:bg-slate-100 transition-colors"
-          >
-            <Download className="w-4 h-4 text-slate-500" />
-            Export MRP Matrix
-          </button>
-        </div>
-      </div>
+        <Button
+          type="button"
+          variant="secondary"
+          size="md"
+          icon={Download}
+          onClick={() => exportWeeklyRmCsv(filteredSummaries, monthWeeks, selectedMonth)}
+        >
+          Export MRP matrix
+        </Button>
+      </Card>
 
-      <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 flex flex-col md:flex-row items-center justify-between gap-4">
+      <Card className="bg-sunken p-4 flex flex-col md:flex-row items-center justify-between gap-4">
         <div className="flex items-center gap-3">
-          <label className="text-sm font-bold text-slate-700 flex items-center gap-1.5 whitespace-nowrap">
-            <Calendar className="w-4 h-4 text-amber-600" />
-            Planning Month:
+          <label className="text-sm font-semibold text-ink flex items-center gap-1.5 whitespace-nowrap">
+            <Calendar className="w-4 h-4 text-brand shrink-0" />
+            Planning month:
           </label>
           <MonthSelect
             value={selectedMonth}
             onChange={onSelectMonth}
-            className="px-3.5 py-2 text-sm font-bold border border-slate-300 rounded-lg bg-white text-slate-900 focus:ring-2 focus:ring-amber-500 font-mono"
+            className="px-3.5 h-9 text-sm font-semibold border border-line rounded-lg bg-surface text-ink focus:outline-none cursor-pointer"
           />
           {onToday && <TodayButton onClick={onToday} />}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-slate-600">
-          <span className="text-slate-500">BOM Explosion Source:</span>
-          <span className="px-2.5 py-1 bg-white border border-slate-200 rounded text-slate-800 font-mono">
-            {monthlyPlans.filter((p) => p.month === selectedMonth).length} Active FG Plans
-          </span>
-          <span className="text-slate-400">|</span>
-          <span className="text-slate-500">Total BOM Multipliers:</span>
-          <span className="px-2.5 py-1 bg-white border border-slate-200 rounded text-slate-800 font-mono">
-            {boms.length} Relations
-          </span>
+        <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-ink-muted">
+          <span>BOM explosion source:</span>
+          <Badge tone="neutral">
+            <span className="tabular-nums">
+              {monthlyPlans.filter((p) => p.month === selectedMonth).length} active FG plans
+            </span>
+          </Badge>
+          <span>|</span>
+          <span>Total BOM multipliers:</span>
+          <Badge tone="neutral">
+            <span className="tabular-nums">{boms.length} relations</span>
+          </Badge>
         </div>
-      </div>
+      </Card>
 
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-        <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
-          <div className="text-xs text-slate-500 font-medium">Total Gross RM/PM Requirement</div>
-          <div className="text-2xl font-bold text-slate-900 mt-1 font-mono">
-            {totalGrossReq.toLocaleString()} <span className="text-xs text-slate-500 font-normal">Units</span>
-          </div>
-          <div className="text-xs text-slate-500 mt-1">Exploded across all defined weeks</div>
-        </div>
+        <Stat
+          label="Total gross RM/PM requirement"
+          value={`${totalGrossReq.toLocaleString()} units`}
+          hint="Exploded across all defined weeks"
+        />
 
-        <div className="bg-white p-4 rounded-xl border border-red-200 shadow-sm">
-          <div className="text-xs text-red-600 font-medium">Critical Shortages (Deficit)</div>
-          <div className="text-2xl font-bold text-red-600 mt-1 font-mono">
-            {criticalShortageCount} Components
-          </div>
-          <div className="text-xs text-red-500 mt-1">Projected balance below zero</div>
-        </div>
+        <Stat
+          label="Critical shortages (deficit)"
+          value={`${criticalShortageCount} components`}
+          tone="danger"
+          hint="Projected balance below zero"
+        />
 
-        <div className="bg-white p-4 rounded-xl border border-amber-200 shadow-sm">
-          <div className="text-xs text-amber-600 font-medium">Below Safety Stock (Warning)</div>
-          <div className="text-2xl font-bold text-amber-600 mt-1 font-mono">
-            {warningCount} Components
-          </div>
-          <div className="text-xs text-amber-600 mt-1">Safety buffer breached</div>
-        </div>
+        <Stat
+          label="Below safety stock (warning)"
+          value={`${warningCount} components`}
+          tone="warn"
+          hint="Safety buffer breached"
+        />
 
-        <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
-          <div className="text-xs text-slate-500 font-medium">Assigned Buyers</div>
-          <div className="text-2xl font-bold text-slate-900 mt-1 font-mono">
-            {uniqueBuyers.length} Buyers
-          </div>
-          <div className="text-xs text-slate-500 mt-1">From Vendor-Buyer relationship master</div>
-        </div>
+        <Stat
+          label="Assigned buyers"
+          value={`${uniqueBuyers.length} buyers`}
+          hint="From vendor-buyer relationship master"
+        />
       </div>
 
-      <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex flex-col md:flex-row items-center justify-between gap-4">
+      <Card className="p-4 flex flex-col md:flex-row items-center justify-between gap-4">
         <div className="flex flex-wrap items-center gap-3 w-full md:w-auto">
           <div className="relative min-w-[240px]">
-            <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-            <input
+            <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-ink-faint pointer-events-none" />
+            <Input
               type="text"
               placeholder="Search component, description, vendor, buyer..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full pl-9 pr-3 py-1.5 text-xs border border-slate-300 rounded-lg focus:ring-2 focus:ring-amber-500"
+              className="pl-9"
             />
           </div>
 
-          <select
+          <Select
             value={buyerFilter}
             onChange={(e) => setBuyerFilter(e.target.value)}
-            className="px-3 py-1.5 text-xs border border-slate-200 rounded-lg bg-white text-slate-700 font-medium"
+            className="w-auto"
           >
-            <option value="ALL">All Buyers ({uniqueBuyers.length})</option>
+            <option value="ALL">All buyers ({uniqueBuyers.length})</option>
             {uniqueBuyers.map((buyer) => (
               <option key={buyer} value={buyer}>
                 {buyer}
               </option>
             ))}
-          </select>
+          </Select>
 
-          <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-lg">
-            <button
+          <div className="flex items-center gap-1 bg-sunken border border-line p-1 rounded-lg">
+            <Button
+              type="button"
+              variant={statusFilter === 'ALL' ? 'primary' : 'ghost'}
+              size="sm"
               onClick={() => setStatusFilter('ALL')}
-              className={`px-3 py-1 text-xs font-semibold rounded-md transition-colors ${
-                statusFilter === 'ALL'
-                  ? 'bg-white text-slate-900 shadow-sm'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
             >
-              All Status
-            </button>
-            <button
+              All status
+            </Button>
+            <Button
+              type="button"
+              variant={statusFilter === 'SHORTAGE' ? 'danger' : 'ghost'}
+              size="sm"
               onClick={() => setStatusFilter('SHORTAGE')}
-              className={`px-3 py-1 text-xs font-semibold rounded-md transition-colors ${
-                statusFilter === 'SHORTAGE'
-                  ? 'bg-red-600 text-white shadow-sm'
-                  : 'text-slate-600 hover:text-red-700'
-              }`}
             >
               Shortage ({criticalShortageCount})
-            </button>
-            <button
+            </Button>
+            <Button
+              type="button"
+              variant={statusFilter === 'WARNING' ? 'primary' : 'ghost'}
+              size="sm"
               onClick={() => setStatusFilter('WARNING')}
-              className={`px-3 py-1 text-xs font-semibold rounded-md transition-colors ${
-                statusFilter === 'WARNING'
-                  ? 'bg-amber-600 text-white shadow-sm'
-                  : 'text-slate-600 hover:text-amber-700'
-              }`}
             >
               Warning ({warningCount})
-            </button>
+            </Button>
           </div>
         </div>
 
-        <div className="text-xs text-slate-500 font-medium">
-          Showing <span className="font-bold text-slate-900">{filteredSummaries.length}</span> Materials
+        <div className="text-xs text-ink-muted font-medium tabular-nums">
+          Showing <span className="font-semibold text-ink">{filteredSummaries.length}</span> materials
         </div>
-      </div>
+      </Card>
 
       <WeeklyRMTable
         filteredSummaries={filteredSummaries}

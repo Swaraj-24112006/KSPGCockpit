@@ -1,5 +1,7 @@
 import React from 'react';
 import { buildMonthOptions } from '../utils/dateContext';
+import { Button, Select } from '../../../ui';
+import { cx } from '../../../lib/cx';
 
 interface MonthSelectProps {
   value: string;
@@ -19,14 +21,14 @@ export const MonthSelect: React.FC<MonthSelectProps> = ({
   const isValueCovered = options.some((o) => o.value === value);
 
   return (
-    <select
+    <Select
       id={id}
       value={value}
       onChange={(e) => onChange(e.target.value)}
-      className={
-        className ||
-        'bg-transparent font-bold text-slate-900 focus:outline-none cursor-pointer text-xs border-0 py-0 pl-1 pr-6'
-      }
+      className={cx(
+        'w-auto text-xs font-medium',
+        className
+      )}
     >
       {!isValueCovered && value && (
         <option value={value}>{value}</option>
@@ -42,7 +44,7 @@ export const MonthSelect: React.FC<MonthSelectProps> = ({
             ))}
         </optgroup>
       ))}
-    </select>
+    </Select>
   );
 };
 
@@ -56,17 +58,15 @@ export const TodayButton: React.FC<TodayButtonProps> = ({
   className
 }) => {
   return (
-    <button
+    <Button
       type="button"
+      variant="secondary"
+      size="sm"
       onClick={onClick}
-      className={
-        className ||
-        'px-2 py-0.5 text-xs font-semibold rounded bg-white text-slate-700 hover:bg-slate-100 hover:text-slate-900 border border-slate-300 shadow-xs transition-colors'
-      }
+      className={className}
       title="Jump to today"
     >
       Today
-    </button>
+    </Button>
   );
 };
-

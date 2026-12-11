@@ -288,9 +288,9 @@ export function computeStockAccuracyData(
   }));
 
   const auditDistributionChartData = [
-    { name: '100% Exact Match', value: exactMatches, color: '#10b981' },
-    { name: 'Within ±2% Tolerance', value: acceptableMatches, color: '#3b82f6' },
-    { name: 'Discrepancy Flagged', value: discrepancies, color: '#f43f5e' }
+    { name: '100% Exact Match', value: exactMatches, color: 'var(--color-ok)' },
+    { name: 'Within ±2% Tolerance', value: acceptableMatches, color: 'var(--color-brand)' },
+    { name: 'Discrepancy Flagged', value: discrepancies, color: 'var(--color-danger)' }
   ];
 
   return {

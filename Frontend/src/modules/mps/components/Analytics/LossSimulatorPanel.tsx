@@ -1,5 +1,6 @@
 import React from 'react';
-import { RefreshCw, Zap } from 'lucide-react';
+import { Check, RefreshCw, Zap } from 'lucide-react';
+import { Badge, Button, Card } from '../../../../ui';
 import { ManagementCriticalLossItem } from '../../types';
 
 interface LossSimulatorPanelProps {
@@ -21,31 +22,30 @@ export const LossSimulatorPanel: React.FC<LossSimulatorPanelProps> = ({
   simulatedSummary
 }) => {
   return (
-    <div className="bg-amber-50/90 border-2 border-amber-300 rounded-xl p-5 shadow-md space-y-4 animate-in fade-in duration-200">
-      <div className="flex items-center justify-between border-b border-amber-200 pb-3">
+    <Card stripe="warn" className="bg-warn-tint/30 space-y-4">
+      <div className="flex items-center justify-between border-b border-line pb-3 gap-3">
         <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-lg bg-amber-200/80 text-amber-800 flex items-center justify-center font-bold">
+          <div className="w-8 h-8 rounded-lg bg-warn-tint text-warn-ink flex items-center justify-center shrink-0">
             <Zap className="w-4 h-4" />
           </div>
           <div>
-            <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
-              Executive "What-If" Supply Expediting Simulator
+            <h3 className="text-base font-semibold text-ink">
+              Executive supply expediting simulator
             </h3>
-            <p className="text-xs text-slate-600">
-              Simulate emergency vendor hot-shot arrivals or air freight batches to see immediate production loss and revenue recovery in real-time.
+            <p className="text-xs text-ink-muted">
+              Simulate emergency vendor arrivals or air freight batches to see immediate production loss and revenue recovery.
             </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-3">
-          <button
-            onClick={() => setSimulationExtraInward({})}
-            className="text-xs text-amber-800 hover:text-amber-950 font-bold underline flex items-center gap-1"
-          >
-            <RefreshCw className="w-3 h-3" />
-            Reset Simulator
-          </button>
-        </div>
+        <Button
+          variant="secondary"
+          size="sm"
+          icon={RefreshCw}
+          onClick={() => setSimulationExtraInward({})}
+        >
+          Reset simulator
+        </Button>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -54,26 +54,23 @@ export const LossSimulatorPanel: React.FC<LossSimulatorPanelProps> = ({
           const maxNeeded = item.netDeficitQty;
 
           return (
-            <div
-              key={item.componentCode}
-              className="bg-white border border-amber-200 rounded-lg p-3.5 space-y-2.5 shadow-xs"
-            >
-              <div className="flex items-center justify-between text-xs">
-                <div>
-                  <div className="font-bold text-slate-900 font-mono">{item.componentCode}</div>
-                  <div className="text-xs text-slate-600 truncate max-w-[180px]">
+            <Card key={item.componentCode} className="space-y-2.5">
+              <div className="flex items-start justify-between gap-2 text-xs">
+                <div className="min-w-0">
+                  <div className="font-semibold text-ink font-code">{item.componentCode}</div>
+                  <div className="text-xs text-ink-muted truncate max-w-[180px]">
                     {item.componentDescription}
                   </div>
                 </div>
-                <span className="px-2 py-0.5 rounded text-xs font-bold bg-rose-100 text-rose-800 border border-rose-300">
+                <Badge tone="danger">
                   Deficit: -{maxNeeded.toLocaleString()} {item.uom}
-                </span>
+                </Badge>
               </div>
 
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between text-xs">
-                  <span className="text-slate-600">Emergency Inward:</span>
-                  <span className="font-bold text-amber-700 font-mono">
+                  <span className="text-ink-muted">Emergency inward</span>
+                  <span className="font-semibold text-brand-ink tabular-nums">
                     +{currentVal.toLocaleString()} {item.uom}
                   </span>
                 </div>
@@ -90,62 +87,61 @@ export const LossSimulatorPanel: React.FC<LossSimulatorPanelProps> = ({
                       [item.componentCode]: Number(e.target.value)
                     }))
                   }
-                  className="w-full accent-amber-600 cursor-pointer"
+                  className="w-full accent-brand cursor-pointer"
                 />
 
-                <div className="flex justify-between text-xs text-slate-500">
-                  <span>0</span>
-                  <button
+                <div className="flex items-center justify-between text-xs text-ink-muted">
+                  <span className="tabular-nums">0</span>
+                  <Button
+                    variant="ghost"
+                    size="sm"
                     onClick={() =>
                       setSimulationExtraInward((prev) => ({
                         ...prev,
                         [item.componentCode]: maxNeeded
                       }))
                     }
-                    className="text-amber-700 hover:underline font-bold"
                   >
-                    100% Deficit ({maxNeeded.toLocaleString()})
-                  </button>
+                    100% deficit ({maxNeeded.toLocaleString()})
+                  </Button>
                 </div>
               </div>
-            </div>
+            </Card>
           );
         })}
       </div>
 
-      <div className="bg-white border border-emerald-300 rounded-lg p-4 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-xs">
+      <Card stripe="ok" className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center font-black">
-            ✓
+          <div className="w-9 h-9 rounded-lg bg-ok-tint text-ok-ink flex items-center justify-center shrink-0">
+            <Check className="w-4 h-4" />
           </div>
           <div>
-            <div className="text-xs text-slate-500 uppercase tracking-wider font-bold">
-              Simulated Recovery Impact
+            <div className="text-xs text-ink-muted font-medium">
+              Simulated recovery impact
             </div>
-            <div className="text-sm text-slate-800 font-medium">
+            <div className="text-sm text-ink font-medium">
               Authorizing simulated expedites recovers{' '}
-              <span className="font-bold text-emerald-700 font-mono">
+              <span className="font-semibold text-ok-ink tabular-nums">
                 {simulatedSummary.savedUnits.toLocaleString()} FGs
               </span>{' '}
               and rescues{' '}
-              <span className="font-bold text-emerald-700 font-mono">
+              <span className="font-semibold text-ok-ink tabular-nums">
                 ₹ {(simulatedSummary.savedLossINR / 100000).toFixed(2)} Lakhs
               </span>{' '}
-              in production value!
+              in production value.
             </div>
           </div>
         </div>
 
-        <div className="flex items-center gap-3 text-xs">
-          <div className="text-right">
-            <div className="text-slate-500">Remaining Weekly Loss:</div>
-            <div className="font-bold text-rose-700 font-mono">
-              {simulatedSummary.revisedLossUnits.toLocaleString()} Units (₹{' '}
-              {(simulatedSummary.revisedFinancialLoss / 100000).toFixed(2)} L)
-            </div>
+        <div className="text-left sm:text-right text-xs shrink-0">
+          <div className="text-ink-muted">Remaining weekly loss</div>
+          <div className="font-semibold text-danger-ink tabular-nums">
+            {simulatedSummary.revisedLossUnits.toLocaleString()} units (₹{' '}
+            {(simulatedSummary.revisedFinancialLoss / 100000).toFixed(2)} L)
           </div>
         </div>
-      </div>
-    </div>
+      </Card>
+    </Card>
   );
 };

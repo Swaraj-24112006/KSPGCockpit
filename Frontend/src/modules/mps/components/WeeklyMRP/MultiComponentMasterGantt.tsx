@@ -1,5 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { Truck, Zap, ChevronDown, Filter } from 'lucide-react';
+import { Badge, Button, Card } from '../../../../ui';
 import {
   ExplodedBOMComponentSummary,
   WeekDefinition,
@@ -95,39 +96,42 @@ export const MultiComponentMasterGantt: React.FC<MultiComponentMasterGanttProps>
   const daysHeader = evaluatedComponents[0]?.sim.days || [];
 
   return (
-    <div
-      className={`bg-white border rounded-md shadow-2xs overflow-hidden text-xs font-sans transition-all ${
-        highlightCriticalPath && criticalCount > 0
-          ? 'border-rose-300 ring-1 ring-rose-400/40'
-          : 'border-slate-200'
-      }`}
+    <Card
+      padding="none"
+      stripe={highlightCriticalPath && criticalCount > 0 ? 'danger' : undefined}
+      className="text-xs"
     >
       {highlightCriticalPath && (
-        <div className="bg-slate-900 text-white px-3 py-2 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div className="bg-sunken text-ink px-3 py-2 border-b border-line flex flex-wrap items-center justify-between gap-2 text-xs">
           <div className="flex items-center gap-2">
-            <span className="p-1 rounded bg-rose-600 text-white flex items-center justify-center">
-              <Zap className="w-3.5 h-3.5 fill-current" />
+            <span className="p-1.5 rounded bg-danger text-white flex items-center justify-center shrink-0">
+              <Zap className="w-3.5 h-3.5" />
             </span>
             <div>
               <div className="flex items-center gap-2">
-                <span className="font-bold text-white text-[12px]">Critical Path Dependency Engine</span>
-                <span
-                  className={`px-1.5 py-0.5 rounded text-xs font-bold ${
-                    criticalCount > 0 ? 'bg-rose-500 text-white animate-pulse' : 'bg-emerald-600 text-white'
-                  }`}
-                >
-                  {criticalCount > 0 ? `${criticalCount} Bottlenecks on Critical Path` : 'All Dependencies On-Track'}
-                </span>
+                <span className="font-semibold text-ink text-xs">Critical path dependency engine</span>
+                <Badge tone={criticalCount > 0 ? 'danger' : 'ok'}>
+                  {criticalCount > 0
+                    ? `${criticalCount} bottlenecks on critical path`
+                    : 'All dependencies on-track'}
+                </Badge>
               </div>
-              <div className="text-slate-300 text-xs">
+              <div className="text-ink-muted text-xs mt-0.5">
                 {criticalCount > 0 && bottleneckItem ? (
                   <span>
-                    🚨 Final FG Delivery Risk: <strong>+{maxDelayDays} Day(s) Delay</strong> caused by{' '}
-                    <span className="text-rose-300 font-bold">{bottleneckItem.comp.componentDescription}</span>.
+                    Final FG delivery risk:{' '}
+                    <span className="font-semibold text-danger-ink tabular-nums">
+                      +{maxDelayDays} day(s) delay
+                    </span>{' '}
+                    caused by{' '}
+                    <span className="text-danger-ink font-semibold">
+                      {bottleneckItem.comp.componentDescription}
+                    </span>
+                    .
                   </span>
                 ) : (
                   <span>
-                    ✅ Continuous assembly guaranteed. No component shortages delay the final FG delivery date.
+                    Continuous assembly covered. No component shortages delay the final FG delivery date.
                   </span>
                 )}
               </div>
@@ -136,32 +140,26 @@ export const MultiComponentMasterGantt: React.FC<MultiComponentMasterGanttProps>
 
           <div className="flex items-center gap-2 text-xs">
             {criticalCount > 0 && (
-              <button
+              <Button
                 type="button"
+                variant={filterCriticalOnly ? 'danger' : 'secondary'}
+                size="sm"
+                icon={Filter}
                 onClick={() => setFilterCriticalOnly(!filterCriticalOnly)}
-                className={`px-2 py-0.5 rounded font-semibold cursor-pointer inline-flex items-center gap-1 border transition-colors ${
-                  filterCriticalOnly
-                    ? 'bg-rose-600 text-white border-rose-500'
-                    : 'bg-slate-800 text-slate-300 border-slate-700 hover:bg-slate-700'
-                }`}
               >
-                <Filter className="w-3 h-3" />
-                <span>{filterCriticalOnly ? 'Show All Materials' : `Filter Critical (${criticalCount})`}</span>
-              </button>
+                {filterCriticalOnly ? 'Show all materials' : `Filter critical (${criticalCount})`}
+              </Button>
             )}
 
-            <button
+            <Button
               type="button"
+              variant={highlightCriticalPath ? 'primary' : 'secondary'}
+              size="sm"
+              icon={Zap}
               onClick={() => setHighlightCriticalPath(!highlightCriticalPath)}
-              className={`px-2.5 py-0.5 rounded font-bold cursor-pointer inline-flex items-center gap-1 transition-all ${
-                highlightCriticalPath
-                  ? 'bg-amber-400 text-slate-950 shadow-2xs'
-                  : 'bg-slate-800 text-slate-300 border border-slate-700'
-              }`}
             >
-              <Zap className="w-3 h-3 fill-current" />
-              <span>Critical Path: {highlightCriticalPath ? 'ON' : 'OFF'}</span>
-            </button>
+              Critical path: {highlightCriticalPath ? 'ON' : 'OFF'}
+            </Button>
           </div>
         </div>
       )}
@@ -169,45 +167,48 @@ export const MultiComponentMasterGantt: React.FC<MultiComponentMasterGanttProps>
       <div className="overflow-x-auto">
         <table className="w-full border-collapse text-left min-w-[680px]">
           <thead>
-            <tr className="bg-slate-100 text-slate-700 text-xs font-bold uppercase tracking-wider border-b border-slate-200">
-              <th className="py-2.5 px-3 w-72 border-r border-slate-200">
+            <tr className="bg-sunken text-ink-muted text-xs font-semibold border-b border-line">
+              <th className="py-2.5 px-3 w-72 border-r border-line">
                 <div className="flex items-center justify-between">
-                  <span>BOM Component</span>
-                  <span className="text-xs font-semibold text-slate-500">Slack / Cov</span>
+                  <span>BOM component</span>
+                  <span className="text-xs font-medium text-ink-muted">Slack / Cov</span>
                 </div>
               </th>
-              <th colSpan={daysHeader.length} className="py-2.5 px-3 bg-slate-100/90">
+              <th colSpan={daysHeader.length} className="py-2.5 px-3 bg-sunken">
                 <div className="flex items-center justify-between px-2 flex-wrap gap-2">
                   <div className="flex items-center gap-2">
-                    <span className="text-xs sm:text-sm font-bold">{week.month || 'AUG 2026'} — WEEK {week.weekNo} ({week.startDate} to {week.endDate})</span>
+                    <span className="text-xs sm:text-sm font-semibold text-ink tabular-nums">
+                      {week.month || 'AUG 2026'} — Week {week.weekNo} ({week.startDate} to {week.endDate})
+                    </span>
                   </div>
 
-                  <div className="flex items-center gap-3 font-normal normal-case text-xs">
+                  <div className="flex items-center gap-3 font-normal text-xs">
                     {!highlightCriticalPath && (
-                      <button
+                      <Button
                         type="button"
+                        variant="danger"
+                        size="sm"
+                        icon={Zap}
                         onClick={() => setHighlightCriticalPath(true)}
-                        className="px-2.5 py-1 rounded font-bold cursor-pointer inline-flex items-center gap-1.5 text-xs bg-rose-50 text-rose-700 border border-rose-300 hover:bg-rose-100"
                         title="Highlight dependencies directly impacting final delivery date"
                       >
-                        <Zap className="w-3.5 h-3.5 text-rose-600 fill-current" />
-                        <span>Highlight Critical Path</span>
-                      </button>
+                        Highlight critical path
+                      </Button>
                     )}
 
                     <div className="flex items-center gap-3">
                       <span className="flex items-center gap-1.5">
-                        <span className="w-3 h-3 rounded-sm bg-emerald-600 inline-block" />
-                        <span className="text-emerald-900 font-semibold">Green (OK)</span>
+                        <span className="w-3 h-3 rounded-sm bg-ok inline-block" />
+                        <span className="text-ok-ink font-semibold">OK</span>
                       </span>
                       <span className="flex items-center gap-1.5">
-                        <span className="w-3 h-3 rounded-sm bg-rose-600 inline-block" />
-                        <span className="text-rose-900 font-semibold">Red (Deficit)</span>
+                        <span className="w-3 h-3 rounded-sm bg-danger inline-block" />
+                        <span className="text-danger-ink font-semibold">Deficit</span>
                       </span>
                       {highlightCriticalPath && (
                         <span className="flex items-center gap-1.5">
-                          <span className="w-3 h-3 rounded-sm bg-amber-400 border border-amber-600 inline-block" />
-                          <span className="text-amber-900 font-bold">⚡ Critical Arrival</span>
+                          <span className="w-3 h-3 rounded-sm bg-warn inline-block" />
+                          <span className="text-warn-ink font-semibold">Critical arrival</span>
                         </span>
                       )}
                     </div>
@@ -216,19 +217,22 @@ export const MultiComponentMasterGantt: React.FC<MultiComponentMasterGanttProps>
               </th>
             </tr>
 
-            <tr className="bg-slate-50 text-slate-700 text-xs border-b border-slate-200 font-semibold">
-              <th className="py-2 px-3 border-r border-slate-200 font-mono text-xs">
-                {fgCode} ({displayList.length} Materials)
+            <tr className="bg-surface text-ink text-xs border-b border-line font-medium">
+              <th className="py-2 px-3 border-r border-line text-xs">
+                <span className="font-code font-semibold">{fgCode}</span>{' '}
+                <span className="text-ink-muted font-normal tabular-nums">
+                  ({displayList.length} materials)
+                </span>
               </th>
               {daysHeader.map((day) => (
                 <th
                   key={day.date}
-                  className="py-1.5 px-1 text-center border-r border-slate-200 min-w-[76px] sm:min-w-[84px]"
+                  className="py-1.5 px-1 text-center border-r border-line min-w-[76px] sm:min-w-[84px]"
                 >
-                  <div className="font-bold text-slate-800 text-xs leading-tight">
+                  <div className="font-semibold text-ink text-xs leading-tight tabular-nums">
                     {day.date.split('-')[2] || day.dayLabel.split(' ')[0]}
                   </div>
-                  <div className="text-xs text-slate-500 font-medium uppercase leading-tight mt-0.5">
+                  <div className="text-xs text-ink-muted font-medium leading-tight mt-0.5">
                     {day.dayOfWeek}
                   </div>
                 </th>
@@ -236,7 +240,7 @@ export const MultiComponentMasterGantt: React.FC<MultiComponentMasterGanttProps>
             </tr>
           </thead>
 
-          <tbody className="divide-y divide-slate-200">
+          <tbody className="divide-y divide-line">
             {displayList.map(({ comp, sim, coveragePercent, isCriticalPath, slackDays, impact }) => {
               const isSelected = selectedCompId === comp.id;
 
@@ -246,58 +250,58 @@ export const MultiComponentMasterGantt: React.FC<MultiComponentMasterGanttProps>
                     onClick={() => setSelectedCompId(isSelected ? null : comp.id)}
                     className={`cursor-pointer transition-colors h-11 ${
                       isSelected
-                        ? 'bg-indigo-50/60'
+                        ? 'bg-brand-tint/60'
                         : highlightCriticalPath && isCriticalPath
-                        ? 'bg-rose-50/40 hover:bg-rose-50/70 border-l-4 border-l-rose-600'
+                        ? 'bg-danger-tint/30 hover:bg-danger-tint/50 border-l-4 border-l-danger'
                         : highlightCriticalPath
-                        ? 'opacity-85 hover:opacity-100 hover:bg-slate-50'
-                        : 'hover:bg-slate-50'
+                        ? 'opacity-90 hover:opacity-100 hover:bg-sunken/60'
+                        : 'hover:bg-sunken/60'
                     }`}
                   >
-                    <td className="py-2 px-3 border-r border-slate-200 align-middle">
+                    <td className="py-2 px-3 border-r border-line align-middle">
                       <div className="flex items-center justify-between gap-2">
                         <div className="truncate pr-1">
                           <div className="flex items-center gap-1.5">
                             {highlightCriticalPath && isCriticalPath && (
-                              <span className="px-1.5 py-0.5 rounded bg-rose-600 text-white text-xs font-black uppercase tracking-tight shrink-0">
-                                ⚡ CRITICAL
-                              </span>
+                              <Badge tone="danger">Critical</Badge>
                             )}
-                            <span className="font-semibold text-slate-900 text-xs sm:text-sm truncate" title={comp.componentDescription}>
+                            <span
+                              className="font-semibold text-ink text-xs sm:text-sm truncate"
+                              title={comp.componentDescription}
+                            >
                               {comp.componentDescription}
                             </span>
                           </div>
-                          <div className="text-xs text-slate-500 truncate font-mono mt-0.5">
-                            {comp.componentCode} • {comp.bomQty} {comp.uom}/FG
+                          <div className="text-xs text-ink-muted truncate mt-0.5 tabular-nums">
+                            <span className="font-code">{comp.componentCode}</span> · {comp.bomQty} {comp.uom}/FG
                           </div>
                         </div>
 
                         <div className="shrink-0 flex items-center gap-1.5">
-                          <span
-                            className={`px-2 py-0.5 rounded text-xs font-bold font-mono ${
-                              slackDays < 0
-                                ? 'bg-rose-600 text-white'
-                                : slackDays <= 1
-                                ? 'bg-amber-100 text-amber-900 border border-amber-300'
-                                : 'bg-slate-100 text-slate-700'
-                            }`}
-                            title={impact}
+                          <Badge
+                            tone={slackDays < 0 ? 'danger' : slackDays <= 1 ? 'warn' : 'neutral'}
                           >
-                            {slackDays < 0 ? `${slackDays}d` : `+${slackDays}d`}
-                          </span>
+                            <span title={impact} className="tabular-nums">
+                              {slackDays < 0 ? `${slackDays}d` : `+${slackDays}d`}
+                            </span>
+                          </Badge>
 
-                          <span
-                            className={`px-2 py-0.5 rounded text-xs font-bold font-mono ${
+                          <Badge
+                            tone={
                               coveragePercent >= 100
-                                ? 'bg-emerald-100 text-emerald-800 border border-emerald-300'
+                                ? 'ok'
                                 : coveragePercent >= 60
-                                ? 'bg-amber-100 text-amber-800 border border-amber-300'
-                                : 'bg-rose-100 text-rose-800 border border-rose-300'
-                            }`}
+                                ? 'warn'
+                                : 'danger'
+                            }
                           >
-                            {coveragePercent}%
-                          </span>
-                          <ChevronDown className={`w-3.5 h-3.5 text-slate-400 transition-transform ${isSelected ? 'rotate-180 text-indigo-600' : ''}`} />
+                            <span className="tabular-nums">{coveragePercent}%</span>
+                          </Badge>
+                          <ChevronDown
+                            className={`w-3.5 h-3.5 text-ink-faint transition-transform ${
+                              isSelected ? 'rotate-180 text-brand' : ''
+                            }`}
+                          />
                         </div>
                       </div>
                     </td>
@@ -306,54 +310,53 @@ export const MultiComponentMasterGantt: React.FC<MultiComponentMasterGanttProps>
                       const isCritical = day.status === 'CRITICAL_STOPPAGE';
                       const isWarning = day.status === 'WARNING';
                       const hasInward = day.totalInwardToday > 0;
-                      const isCriticalDelivery = highlightCriticalPath && isCriticalPath && hasInward;
+                      const isCriticalDelivery =
+                        highlightCriticalPath && isCriticalPath && hasInward;
 
                       return (
                         <td
                           key={day.date}
-                          className="py-1 px-1 border-r border-slate-200 text-center align-middle"
+                          className="py-1 px-1 border-r border-line text-center align-middle"
                         >
                           <div
-                            className={`w-full h-8.5 sm:h-9 rounded flex items-center justify-center px-1.5 text-xs font-bold transition-all shadow-xs relative ${
+                            className={`w-full h-9 rounded flex items-center justify-center px-1.5 text-xs font-semibold relative ${
                               isCritical
-                                ? 'bg-rose-600 hover:bg-rose-700 text-white'
+                                ? 'bg-danger text-white'
                                 : isWarning
-                                ? 'bg-amber-500 hover:bg-amber-600 text-white'
+                                ? 'bg-warn text-white'
                                 : day.isWorkingDay
-                                ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
-                                : 'bg-slate-300 text-slate-700'
+                                ? 'bg-ok text-white'
+                                : 'bg-sunken text-ink-muted'
                             } ${
                               highlightCriticalPath && isCritical
-                                ? 'ring-2 ring-rose-500 ring-offset-0.5'
+                                ? 'ring-2 ring-danger'
                                 : highlightCriticalPath && isCriticalDelivery
-                                ? 'ring-2 ring-amber-400 ring-offset-0.5'
+                                ? 'ring-2 ring-warn'
                                 : ''
                             }`}
                             title={`${comp.componentCode} on ${day.dayLabel}: ${
                               isCritical
-                                ? `Deficit: -${day.deficitToday} ${comp.uom} (Critical Path: Halts line & delays FG delivery)`
+                                ? `Deficit: -${day.deficitToday} ${comp.uom} (Critical path: halts line and delays FG delivery)`
                                 : hasInward
-                                ? `Arrival: +${day.totalInwardToday} ${comp.uom} (${isCriticalDelivery ? 'Critical Path Gating Task' : 'Safe Inward'})`
+                                ? `Arrival: +${day.totalInwardToday} ${comp.uom} (${isCriticalDelivery ? 'Critical path gating task' : 'Safe inward'})`
                                 : `Stock: ${day.endingStock} ${comp.uom}`
                             }`}
                           >
                             {hasInward ? (
-                              <span className="flex items-center gap-1 truncate font-mono text-xs">
-                                {isCriticalDelivery && (
-                                  <Zap className="w-2.5 h-2.5 text-amber-300 fill-current shrink-0" />
-                                )}
+                              <span className="flex items-center gap-1 truncate tabular-nums text-xs">
+                                {isCriticalDelivery && <Zap className="w-2.5 h-2.5 shrink-0" />}
                                 <Truck className="w-2.5 h-2.5 shrink-0" />
                                 <span>+{day.totalInwardToday}</span>
                               </span>
                             ) : isCritical ? (
                               <div className="flex items-center gap-1">
-                                {highlightCriticalPath && <Zap className="w-2.5 h-2.5 fill-current shrink-0" />}
-                                <span className="uppercase text-xs font-black tracking-wide">STOP</span>
+                                {highlightCriticalPath && <Zap className="w-2.5 h-2.5 shrink-0" />}
+                                <span className="text-xs font-semibold">Stop</span>
                               </div>
                             ) : day.isWorkingDay ? (
-                              <span className="opacity-95 text-xs font-semibold">OK</span>
+                              <span className="text-xs font-semibold">OK</span>
                             ) : (
-                              <span className="text-xs opacity-75 font-semibold">OFF</span>
+                              <span className="text-xs font-medium text-ink-muted">Off</span>
                             )}
                           </div>
                         </td>
@@ -362,7 +365,7 @@ export const MultiComponentMasterGantt: React.FC<MultiComponentMasterGanttProps>
                   </tr>
 
                   {isSelected && (
-                    <tr className="bg-slate-900 text-white">
+                    <tr className="bg-sunken">
                       <td colSpan={daysHeader.length + 1} className="p-2.5">
                         <BOMGanttChart
                           component={comp}
@@ -385,6 +388,6 @@ export const MultiComponentMasterGantt: React.FC<MultiComponentMasterGanttProps>
           </tbody>
         </table>
       </div>
-    </div>
+    </Card>
   );
 };

@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react';
+import { Badge, Button, Card, Input } from '../../../../ui';
 import {
   MonthlyPlanItem,
   WeekDefinition,
@@ -137,7 +138,7 @@ export const SupplyChainCriticalMaterialOnePager: React.FC<SupplyChainCriticalMa
   }, [computedShortages, searchTerm]);
 
   return (
-    <div className="w-full space-y-4 pb-12 font-sans text-slate-800">
+    <div className="w-full space-y-4 pb-12 text-ink">
       {/* Print Styles */}
       <style>{`
         @media print {
@@ -162,151 +163,143 @@ export const SupplyChainCriticalMaterialOnePager: React.FC<SupplyChainCriticalMa
         }
       `}</style>
 
-      {/* Top Header & Plain Controls */}
-      <div className="bg-white rounded-lg border border-slate-200 p-4 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-3 print-card">
+      <Card className="flex flex-col md:flex-row md:items-center justify-between gap-3 print-card">
         <div>
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-lg sm:text-xl font-bold text-slate-900">
-              Critical Material Shortages Report
+            <h1 className="text-lg sm:text-xl font-semibold text-ink">
+              Critical material shortages report
             </h1>
             {horizon === 'CURRENT_WEEK' ? (
-              <span className="px-2 py-0.5 rounded text-xs font-semibold bg-rose-100 text-rose-800 border border-rose-200">
-                Current Week ({currentWeek.weekLabel})
-              </span>
+              <Badge tone="danger">
+                Current week ({currentWeek.weekLabel})
+              </Badge>
             ) : (
-              <span className="px-2 py-0.5 rounded text-xs font-semibold bg-purple-100 text-purple-800 border border-purple-200">
-                Extended: Current Week through Month End ({currentWeek.startDate} – {lastWeekInMonth.endDate})
-              </span>
+              <Badge tone="info">
+                Extended: current week through month end ({currentWeek.startDate} – {lastWeekInMonth.endDate})
+              </Badge>
             )}
           </div>
-          <p className="text-xs text-slate-500 mt-1">
+          <p className="text-xs text-ink-muted mt-1">
             {horizon === 'CURRENT_WEEK'
               ? 'Showing raw materials and components with stock deficits in the active current week.'
               : 'Showing raw materials with shortages projected across the balance of the month (Weeks 2, 3, and 4).'}
           </p>
         </div>
 
-        {/* Horizon Toggle & Action Controls */}
         <div className="flex flex-wrap items-center gap-2 no-print">
-          <div className="inline-flex rounded-lg border border-slate-300 p-0.5 bg-slate-100 text-xs font-semibold">
-            <button
+          <div className="inline-flex rounded-lg border border-line p-0.5 bg-sunken gap-1">
+            <Button
+              variant={horizon === 'CURRENT_WEEK' ? 'primary' : 'ghost'}
+              size="sm"
+              icon={Calendar}
               onClick={() => setHorizon('CURRENT_WEEK')}
-              className={`px-3 py-1.5 rounded-md transition-all flex items-center gap-1.5 ${horizon === 'CURRENT_WEEK'
-                  ? 'bg-white text-slate-900 shadow-xs font-bold'
-                  : 'text-slate-600 hover:text-slate-900'
-                }`}
             >
-              <Calendar className="w-3.5 h-3.5" />
-              <span>Current Week ({currentWeek.weekLabel.split(' ')[0]})</span>
-            </button>
-            <button
+              Current week ({currentWeek.weekLabel.split(' ')[0]})
+            </Button>
+            <Button
+              variant={horizon === 'EXTEND_MONTH_END' ? 'danger' : 'ghost'}
+              size="sm"
+              icon={CalendarRange}
               onClick={() => setHorizon('EXTEND_MONTH_END')}
-              className={`px-3 py-1.5 rounded-md transition-all flex items-center gap-1.5 ${horizon === 'EXTEND_MONTH_END'
-                  ? 'bg-rose-600 text-white shadow-xs font-bold'
-                  : 'text-slate-600 hover:text-slate-900'
-                }`}
             >
-              <CalendarRange className="w-3.5 h-3.5" />
-              <span>Extend till Month End</span>
-            </button>
+              Extend till month end
+            </Button>
           </div>
 
           <div className="relative">
-            <Search className="w-4 h-4 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
-            <input
+            <Search className="w-4 h-4 text-ink-faint absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <Input
               type="text"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               placeholder="Search material, vendor, buyer..."
-              className="pl-8 pr-3 py-1.5 text-xs rounded-md border border-slate-300 bg-white focus:outline-none focus:ring-1 focus:ring-rose-500 w-44 sm:w-56"
+              className="pl-8 w-44 sm:w-56"
             />
           </div>
 
-          <button
+          <Button
+            variant="secondary"
+            size="sm"
+            icon={Printer}
             onClick={() => window.print()}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold border border-slate-300 transition-colors"
             title="Print table"
           >
-            <Printer className="w-3.5 h-3.5" />
-            <span>Print</span>
-          </button>
+            Print
+          </Button>
 
-          <button
+          <Button
+            variant="secondary"
+            size="sm"
+            icon={Download}
             onClick={() => exportOnePagerCsv(displayedRows, horizon)}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold border border-slate-300 transition-colors"
             title="Export to CSV"
           >
-            <Download className="w-3.5 h-3.5" />
-            <span>Export CSV</span>
-          </button>
+            Export CSV
+          </Button>
         </div>
-      </div>
+      </Card>
 
-      {/* Upcoming Line Capacity Forecast Warning Strip */}
       {capacityForecast && capacityForecast.alerts.length > 0 && (
-        <div
+        <Card
           id="onepager-capacity-forecast-strip"
-          className={`rounded-lg border px-4 py-3 shadow-xs print-card space-y-2 ${capacityForecast.criticalAlertsCount > 0
-              ? 'bg-rose-50/70 border-rose-300'
-              : 'bg-amber-50/80 border-amber-300'
-            }`}
+          stripe={capacityForecast.criticalAlertsCount > 0 ? 'danger' : 'warn'}
+          className="print-card space-y-2"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-2 text-xs">
               <TrendingUp
-                className={`w-4 h-4 shrink-0 ${capacityForecast.criticalAlertsCount > 0 ? 'text-rose-600' : 'text-amber-600'
-                  }`}
+                className={`w-4 h-4 shrink-0 ${
+                  capacityForecast.criticalAlertsCount > 0 ? 'text-danger-ink' : 'text-warn-ink'
+                }`}
               />
-              <span className="font-bold text-slate-900">
-                Upcoming Line Capacity Risk ({capacityForecast.upcomingWeeks.map((w) => `W${w.weekNo}`).join(', ')})
+              <span className="font-semibold text-ink">
+                Upcoming line capacity risk ({capacityForecast.upcomingWeeks.map((w) => `W${w.weekNo}`).join(', ')})
               </span>
               {capacityForecast.criticalAlertsCount > 0 && (
-                <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-rose-600 text-white">
-                  {capacityForecast.criticalAlertsCount} Critical (&gt;{capacityForecast.criticalThresholdShiftsPerDay} s/d)
-                </span>
+                <Badge tone="danger">
+                  {capacityForecast.criticalAlertsCount} critical (&gt;{capacityForecast.criticalThresholdShiftsPerDay} s/d)
+                </Badge>
               )}
               {capacityForecast.warningAlertsCount > 0 && (
-                <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-amber-500 text-white">
-                  {capacityForecast.warningAlertsCount} Warning (&ge;{capacityForecast.warningThresholdShiftsPerDay} s/d)
-                </span>
+                <Badge tone="warn">
+                  {capacityForecast.warningAlertsCount} warning (&ge;{capacityForecast.warningThresholdShiftsPerDay} s/d)
+                </Badge>
               )}
             </div>
             {onNavigateToCapacityHeatmap && (
-              <button
-                type="button"
+              <Button
+                variant="secondary"
+                size="sm"
+                className="no-print"
                 onClick={onNavigateToCapacityHeatmap}
-                className="no-print px-2.5 py-1 rounded-md bg-white border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer"
               >
-                Open Capacity Heatmap
-              </button>
+                Open capacity heatmap
+              </Button>
             )}
           </div>
           <div className="flex flex-wrap items-center gap-2">
             {capacityForecast.alerts.map((alert) => {
               const isCrit = alert.severity === 'CRITICAL';
               return (
-                <span
-                  key={`${alert.line}-${alert.weekId}`}
-                  title={`${alert.plannedUnits.toLocaleString()} planned units • ${alert.requiredHours.toFixed(1)}h / ${alert.availableHours.toFixed(1)}h`}
-                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border text-xs font-semibold bg-white ${isCrit ? 'border-rose-300 text-rose-900' : 'border-amber-300 text-amber-900'
-                    }`}
-                >
-                  <span className={`w-2 h-2 rounded-full ${isCrit ? 'bg-rose-600' : 'bg-amber-500'}`} />
-                  <span className="font-bold">{alert.line}</span>
-                  <span className="font-mono text-xs px-1 bg-slate-100 rounded text-slate-700">
-                    W{alert.weekNo}
+                <Badge key={`${alert.line}-${alert.weekId}`} tone={isCrit ? 'danger' : 'warn'} dot>
+                  <span
+                    title={`${alert.plannedUnits.toLocaleString()} planned units · ${alert.requiredHours.toFixed(1)}h / ${alert.availableHours.toFixed(1)}h`}
+                    className="inline-flex items-center gap-1.5"
+                  >
+                    <span className="font-semibold">{alert.line}</span>
+                    <span>W{alert.weekNo}</span>
+                    <span className="font-semibold tabular-nums">
+                      {alert.requiredShiftsPerDay.toFixed(2)} s/d
+                    </span>
+                    <span className="opacity-80 tabular-nums">
+                      ({alert.plannedUnits.toLocaleString()} pcs)
+                    </span>
                   </span>
-                  <span className={`font-mono font-bold ${isCrit ? 'text-rose-700' : 'text-amber-800'}`}>
-                    {alert.requiredShiftsPerDay.toFixed(2)} s/d
-                  </span>
-                  <span className="text-xs text-slate-500">
-                    ({alert.plannedUnits.toLocaleString()} pcs)
-                  </span>
-                </span>
+                </Badge>
               );
             })}
           </div>
-        </div>
+        </Card>
       )}
 
       <OnePagerTable

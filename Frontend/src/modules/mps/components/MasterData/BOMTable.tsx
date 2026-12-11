@@ -1,7 +1,8 @@
 import React from 'react';
-import { ChevronLeft, ChevronRight, Edit2, Loader2, Trash2 } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Edit2, Trash2 } from 'lucide-react';
 import { BOMItem } from '../../types';
 import { BOMLineDTO } from '../../services/bomService';
+import { Badge, Button, EmptyState, Spinner, Table, TableEmpty, Td, Th, Tr } from '../../../../ui';
 
 interface BOMTableProps {
   loading: boolean;
@@ -30,123 +31,120 @@ export const BOMTable: React.FC<BOMTableProps> = ({
   onEdit,
   onDelete
 }) => (
-  <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+  <div className="space-y-3">
     {loading && apiData.length === 0 ? (
-      <div className="py-16 text-center text-slate-400">
-        <Loader2 className="w-8 h-8 animate-spin mx-auto mb-3 text-blue-500" />
+      <div className="rounded-lg border border-line bg-surface py-12 text-center text-ink-muted">
+        <Spinner size="lg" className="mx-auto mb-3 text-brand" />
         <p className="text-sm font-medium">Loading BOM data from server...</p>
       </div>
     ) : (
-      <div className="overflow-x-auto">
-        <table className="w-full text-left border-collapse text-sm">
-          <thead>
-            <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 text-xs uppercase tracking-wider font-semibold">
-              <th className="py-3.5 px-4">Finished Good (FG)</th>
-              <th className="py-3.5 px-4">Component Code</th>
-              <th className="py-3.5 px-4">Component Description</th>
-              <th className="py-3.5 px-4 text-center">Category</th>
-              <th className="py-3.5 px-4 text-right">Usage / FG</th>
-              <th className="py-3.5 px-4 text-center">UOM</th>
-              <th className="py-3.5 px-4 text-right">Actions</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-200">
-            {displayData.length === 0 ? (
-              <tr>
-                <td colSpan={7} className="py-8 text-center text-slate-400">
-                  No BOM records matching your search or filters.
-                </td>
-              </tr>
-            ) : (
-              displayData.map((bom) => (
-                <tr key={bom.id} className="hover:bg-slate-50 transition-colors">
-                  <td className="py-3 px-4">
-                    <div className="font-semibold text-slate-900 flex items-center gap-1.5">
-                      <span className="px-1.5 py-0.5 bg-blue-50 text-blue-700 rounded font-mono text-xs border border-blue-200 font-bold">
-                        {bom.fgCode}
-                      </span>
-                    </div>
-                    <div className="text-xs text-slate-500 mt-0.5">{bom.fgDescription}</div>
-                  </td>
-                  <td className="py-3 px-4 font-mono font-medium text-slate-800">
-                    {bom.componentCode}
-                  </td>
-                  <td className="py-3 px-4 text-slate-700 font-medium">
-                    {bom.componentDescription}
-                  </td>
-                  <td className="py-3 px-4 text-center">
-                    <span
-                      className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold ${
-                        bom.category === 'PM'
-                          ? 'bg-purple-100 text-purple-800 border border-purple-200'
-                          : 'bg-emerald-100 text-emerald-800 border border-emerald-200'
-                      }`}
-                    >
-                      {bom.category || 'RM'}
+      <Table>
+        <thead>
+          <tr>
+            <Th>Finished good (FG)</Th>
+            <Th>Component code</Th>
+            <Th>Component description</Th>
+            <Th className="text-center">Category</Th>
+            <Th numeric>Usage / FG</Th>
+            <Th className="text-center">UOM</Th>
+            <Th numeric>Actions</Th>
+          </tr>
+        </thead>
+        <tbody>
+          {displayData.length === 0 ? (
+            <TableEmpty colSpan={7}>
+              <EmptyState
+                title="No BOM records found"
+                body="No BOM records match your search or category filter."
+              />
+            </TableEmpty>
+          ) : (
+            displayData.map((bom) => (
+              <Tr key={bom.id}>
+                <Td>
+                  <div className="font-medium text-ink">
+                    <span className="font-code text-xs font-semibold text-brand-ink bg-brand-tint px-1.5 py-0.5 rounded-sm">
+                      {bom.fgCode}
                     </span>
-                  </td>
-                  <td className="py-3 px-4 text-right font-bold text-slate-900 font-mono">
-                    {bom.qty}
-                  </td>
-                  <td className="py-3 px-4 text-center text-xs font-medium text-slate-500">
-                    {bom.uom}
-                  </td>
-                  <td className="py-3 px-4 text-right">
-                    <div className="flex items-center justify-end gap-1.5">
-                      {!canManage ? (
-                        <span className="text-xs text-slate-400 font-mono italic">Read-only</span>
-                      ) : (
-                        <>
-                          <button
-                            onClick={() => {
-                              const dto = apiData.find((d) => String(d.id) === bom.id);
-                              if (dto) onEdit(dto);
-                            }}
-                            className="p-1.5 text-slate-500 hover:text-blue-600 hover:bg-blue-50 rounded transition-colors"
-                            title="Edit BOM item"
-                          >
-                            <Edit2 className="w-4 h-4" />
-                          </button>
-                          <button
-                            onClick={() => onDelete(Number(bom.id))}
-                            disabled={saving}
-                            className="p-1.5 text-slate-500 hover:text-red-600 hover:bg-red-50 rounded transition-colors disabled:opacity-50"
-                            title="Delete BOM item"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
-                        </>
-                      )}
-                    </div>
-                  </td>
-                </tr>
-              ))
-            )}
-          </tbody>
-        </table>
-      </div>
+                  </div>
+                  <div className="text-xs text-ink-muted mt-0.5">{bom.fgDescription}</div>
+                </Td>
+                <Td>
+                  <span className="font-code font-medium text-ink">{bom.componentCode}</span>
+                </Td>
+                <Td className="text-ink font-medium">{bom.componentDescription}</Td>
+                <Td className="text-center">
+                  <Badge tone={bom.category === 'PM' ? 'info' : 'neutral'}>
+                    {bom.category || 'RM'}
+                  </Badge>
+                </Td>
+                <Td numeric className="font-semibold text-ink">
+                  {bom.qty}
+                </Td>
+                <Td className="text-center text-xs text-ink-muted">{bom.uom}</Td>
+                <Td numeric>
+                  <div className="inline-flex items-center justify-end gap-1">
+                    {!canManage ? (
+                      <span className="text-xs text-ink-muted">Read-only</span>
+                    ) : (
+                      <>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          icon={Edit2}
+                          onClick={() => {
+                            const dto = apiData.find((d) => String(d.id) === bom.id);
+                            if (dto) onEdit(dto);
+                          }}
+                          title="Edit BOM item"
+                          aria-label={`Edit BOM item ${bom.componentCode}`}
+                        />
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          icon={Trash2}
+                          disabled={saving}
+                          onClick={() => onDelete(Number(bom.id))}
+                          className="text-danger-ink hover:bg-danger-tint"
+                          title="Delete BOM item"
+                          aria-label={`Delete BOM item ${bom.componentCode}`}
+                        />
+                      </>
+                    )}
+                  </div>
+                </Td>
+              </Tr>
+            ))
+          )}
+        </tbody>
+      </Table>
     )}
 
     {totalPages > 1 && (
-      <div className="flex items-center justify-between px-4 py-3 border-t border-slate-200 bg-slate-50 text-sm">
-        <span className="text-slate-600">
-          Page <span className="font-bold text-slate-900">{currentPage}</span> of {totalPages} ({totalCount} total)
+      <div className="flex items-center justify-between px-4 py-2.5 border border-line rounded-lg bg-surface text-sm">
+        <span className="text-ink-muted">
+          Page <span className="font-semibold text-ink tabular-nums">{currentPage}</span> of{' '}
+          <span className="tabular-nums">{totalPages}</span> ({totalCount} total)
         </span>
         <div className="flex items-center gap-2">
-          <button
+          <Button
+            variant="secondary"
+            size="sm"
+            icon={ChevronLeft}
             onClick={() => onFetchPage(currentPage - 1)}
             disabled={currentPage <= 1 || loading}
-            className="px-3 py-1.5 text-xs font-medium border border-slate-300 rounded-lg bg-white hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1"
           >
-            <ChevronLeft className="w-3.5 h-3.5" /> Previous
-          </button>
-          <button
+            Previous
+          </Button>
+          <Button
+            variant="secondary"
+            size="sm"
             onClick={() => onFetchPage(currentPage + 1)}
             disabled={currentPage >= totalPages || loading}
-            className="px-3 py-1.5 text-xs font-medium border border-slate-300 rounded-lg bg-white hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1"
           >
-            Next <ChevronRight className="w-3.5 h-3.5" />
-          </button>
+            Next
+            <ChevronRight className="w-3.5 h-3.5" />
+          </Button>
         </div>
       </div>
     )}

@@ -5,12 +5,13 @@ import { getUser } from '../lib/auth';
 import {
   getModuleFriendlyName,
   getUserChecklistRole,
+  getUserDailyMdRole,
   getUserMpsRole,
   hasModuleAccess,
   type AppModule,
 } from '../lib/rbac';
 
-export type GuardedModule = AppModule | 'checklist' | 'mps' | 'admin';
+export type GuardedModule = AppModule | 'checklist' | 'mps' | 'daily_md' | 'admin';
 
 export default function ModuleGuard({
   module,
@@ -32,6 +33,9 @@ export default function ModuleGuard({
     allowed = isSuper || (hasModuleAccess(user, 'checklist') && getUserChecklistRole(user) !== 'none');
   } else if (module === 'mps') {
     allowed = hasModuleAccess(user, 'mps') && getUserMpsRole(user) !== 'none';
+  } else if (module === 'daily_md') {
+    const isSuper = Boolean(user?.is_superadmin || user?.role_category === 'superadmin');
+    allowed = isSuper || (hasModuleAccess(user, 'daily_md') && getUserDailyMdRole(user) !== 'none');
   } else if (module !== 'global-dashboard') {
     allowed = !user || hasModuleAccess(user, module);
   }
@@ -44,7 +48,9 @@ export default function ModuleGuard({
           ? 'Daily Work Management (DWM)'
           : module === 'mps'
             ? 'MPS Supply Chain & Inventory'
-            : getModuleFriendlyName(module);
+            : module === 'daily_md'
+              ? 'Daily MD Report & Executive MIS'
+              : getModuleFriendlyName(module);
 
     const goHome = () => navigate('/', { replace: true });
     return (

@@ -1,4 +1,5 @@
 import React from 'react';
+import { Table, TableEmpty, Th } from '../../../../ui';
 import { HistoryDrawer } from './HistoryDrawer';
 import { SupplyRiskHeatmap } from './SupplyRiskHeatmap';
 import { MondayReviewCockpitProps } from './mondayReviewModels';
@@ -117,103 +118,99 @@ export const MondayReviewCockpit: React.FC<MondayReviewCockpitProps> = (props) =
       )}
 
       {/* 3. Main Tabular Cockpit */}
-      <div className="bg-white border border-slate-200 rounded-lg shadow-xs overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm border-collapse">
-            <thead>
-              <tr className="bg-slate-100 border-b border-slate-200 text-slate-700 font-bold text-xs uppercase tracking-wider">
-                <th className="py-3.5 px-3.5 w-10 text-center">BOM</th>
-                <th className="py-3.5 px-3.5 min-w-[140px]">FG Part No.</th>
-                <th className="py-3.5 px-3.5 min-w-[200px]">FG Description</th>
-                <th className="py-3.5 px-3.5 min-w-[160px] w-44">Monthly Plan Completion</th>
-                <th className="py-3.5 px-2.5 text-right w-24">Prior Plan</th>
-                <th className="py-3.5 px-2.5 text-right w-28">Prior Actual (101)</th>
-                <th className="py-3.5 px-2.5 text-right w-28">Prior Backlog</th>
-                <th className="py-3.5 px-2.5 text-right w-24">W{state.cockpit.selectedWeek.weekNo} Plan</th>
-                <th className="py-3.5 px-2.5 text-right w-28 bg-slate-200/70 font-bold text-slate-900">
-                  Gross Target
-                </th>
-                <th
-                  className="py-3.5 px-2.5 text-right w-28 bg-blue-50/80 font-bold text-blue-950 border-x border-slate-200/60"
-                  title="Current Actual Run Rate based on Mvt 101 production receipts / elapsed working days"
-                >
-                  Current Rate
-                </th>
-                <th
-                  className="py-3.5 px-2.5 text-right w-28 bg-amber-50/80 font-bold text-amber-950 border-r border-slate-200/60"
-                  title="Asking Rate required to fulfill Gross Target across operational working days"
-                >
-                  Asking Rate
-                </th>
-                <th className="py-3.5 px-2.5 text-right w-24">Net Gap</th>
-                <th className="py-3.5 px-2.5 text-center w-20">W3 Plan</th>
-                <th className="py-3.5 px-2.5 text-center w-20">W4 Plan</th>
-                <th className="py-3.5 px-2.5 text-center w-28">Health</th>
-                <th className="py-3.5 px-2.5 text-center w-24">Freeze</th>
-                <th className="py-3.5 px-3.5 text-right w-40">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-200">
-              {state.filteredCockpitItems.length === 0 ? (
-                <tr>
-                  <td colSpan={17} className="py-8 text-center text-slate-400">
-                    No Finished Goods matched the selected filters.
-                  </td>
-                </tr>
-              ) : (
-                state.filteredCockpitItems.map((fg) => {
-                  const isExpanded = !!state.expandedFGMap[fg.fgCode];
-                  return (
-                    <React.Fragment key={fg.fgCode}>
-                      <MondayReviewFGRow
-                        fg={fg}
-                        isExpanded={isExpanded}
-                        selectedWeek={state.cockpit.selectedWeek}
-                        monthWeeks={state.cockpit.monthWeeks}
-                        capacityFgByCode={state.capacityFgByCode}
-                        lineCapacityByName={state.lineCapacityByName}
-                        onToggleFGExpand={state.toggleFGExpand}
-                        onOpenCapacityModal={() => state.setIsCapacityModalOpen(true)}
-                        onAutoFreezeSingleFG={state.handleAutoFreezeSingleFG}
-                        onOpenDiscussModal={state.handleOpenDiscussModal}
-                        onOpenFreezeModal={state.handleOpenFreezeModal}
-                      />
+      <Table>
+        <thead>
+          <tr>
+            <Th className="w-10 text-center">BOM</Th>
+            <Th className="min-w-[140px]">FG part no.</Th>
+            <Th className="min-w-[200px]">FG description</Th>
+            <Th className="min-w-[160px] w-44">Monthly plan completion</Th>
+            <Th numeric className="w-24">Prior plan</Th>
+            <Th numeric className="w-28">Prior actual (101)</Th>
+            <Th numeric className="w-28">Prior backlog</Th>
+            <Th numeric className="w-24">W{state.cockpit.selectedWeek.weekNo} plan</Th>
+            <Th numeric className="w-28 bg-sunken font-semibold text-ink">
+              Gross target
+            </Th>
+            <Th
+              numeric
+              className="w-28 bg-brand-tint text-brand-ink border-x border-line"
+              title="Current actual run rate based on Mvt 101 production receipts / elapsed working days"
+            >
+              Current rate
+            </Th>
+            <Th
+              numeric
+              className="w-28 bg-warn-tint text-warn-ink border-r border-line"
+              title="Asking rate required to fulfill gross target across operational working days"
+            >
+              Asking rate
+            </Th>
+            <Th numeric className="w-24">Net gap</Th>
+            <Th className="text-center w-20">W3 plan</Th>
+            <Th className="text-center w-20">W4 plan</Th>
+            <Th className="text-center w-28">Health</Th>
+            <Th className="text-center w-24">Freeze</Th>
+            <Th className="text-right w-40">Actions</Th>
+          </tr>
+        </thead>
+        <tbody>
+          {state.filteredCockpitItems.length === 0 ? (
+            <TableEmpty colSpan={17}>
+              No finished goods matched the selected filters.
+            </TableEmpty>
+          ) : (
+            state.filteredCockpitItems.map((fg) => {
+              const isExpanded = !!state.expandedFGMap[fg.fgCode];
+              return (
+                <React.Fragment key={fg.fgCode}>
+                  <MondayReviewFGRow
+                    fg={fg}
+                    isExpanded={isExpanded}
+                    selectedWeek={state.cockpit.selectedWeek}
+                    monthWeeks={state.cockpit.monthWeeks}
+                    capacityFgByCode={state.capacityFgByCode}
+                    lineCapacityByName={state.lineCapacityByName}
+                    onToggleFGExpand={state.toggleFGExpand}
+                    onOpenCapacityModal={() => state.setIsCapacityModalOpen(true)}
+                    onAutoFreezeSingleFG={state.handleAutoFreezeSingleFG}
+                    onOpenDiscussModal={state.handleOpenDiscussModal}
+                    onOpenFreezeModal={state.handleOpenFreezeModal}
+                  />
 
-                      {isExpanded && (
-                        <MondayReviewBomSubtable
-                          fg={fg}
-                          selectedWeek={state.cockpit.selectedWeek}
-                          hideOkMaterials={state.hideOkMaterials}
-                          setHideOkMaterials={state.setHideOkMaterials}
-                          isSupplyPlanner={state.isSupplyPlanner}
-                          fgViewModeMap={state.fgViewModeMap}
-                          setFgViewModeMap={state.setFgViewModeMap}
-                          expandedCompIds={state.expandedCompIds}
-                          compExpandedTab={state.compExpandedTab}
-                          toggleCompExpand={state.toggleCompExpand}
-                          toggleAllCompExpandForFG={state.toggleAllCompExpandForFG}
-                          setComponentSubTab={state.setComponentSubTab}
-                          setIsCommonPartsModalOpen={state.setIsCommonPartsModalOpen}
-                          vendorDeliverySchedules={vendorDeliverySchedules}
-                          stockList={stockList}
-                          openingStockDate={openingStockDate}
-                          deliveryScheduleChangeLogs={deliveryScheduleChangeLogs}
-                          handleUpdateSingleDeliverySchedule={state.handleUpdateSingleDeliverySchedule}
-                          handleOpenDeliveryModal={state.handleOpenDeliveryModal}
-                          handleDeleteSchedule={state.handleDeleteSchedule}
-                          handleOpenHistoryDrawer={state.handleOpenHistoryDrawer}
-                          handleOpenDiscussModal={state.handleOpenDiscussModal}
-                          toggleFGExpand={state.toggleFGExpand}
-                        />
-                      )}
-                    </React.Fragment>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
+                  {isExpanded && (
+                    <MondayReviewBomSubtable
+                      fg={fg}
+                      selectedWeek={state.cockpit.selectedWeek}
+                      hideOkMaterials={state.hideOkMaterials}
+                      setHideOkMaterials={state.setHideOkMaterials}
+                      isSupplyPlanner={state.isSupplyPlanner}
+                      fgViewModeMap={state.fgViewModeMap}
+                      setFgViewModeMap={state.setFgViewModeMap}
+                      expandedCompIds={state.expandedCompIds}
+                      compExpandedTab={state.compExpandedTab}
+                      toggleCompExpand={state.toggleCompExpand}
+                      toggleAllCompExpandForFG={state.toggleAllCompExpandForFG}
+                      setComponentSubTab={state.setComponentSubTab}
+                      setIsCommonPartsModalOpen={state.setIsCommonPartsModalOpen}
+                      vendorDeliverySchedules={vendorDeliverySchedules}
+                      stockList={stockList}
+                      openingStockDate={openingStockDate}
+                      deliveryScheduleChangeLogs={deliveryScheduleChangeLogs}
+                      handleUpdateSingleDeliverySchedule={state.handleUpdateSingleDeliverySchedule}
+                      handleOpenDeliveryModal={state.handleOpenDeliveryModal}
+                      handleDeleteSchedule={state.handleDeleteSchedule}
+                      handleOpenHistoryDrawer={state.handleOpenHistoryDrawer}
+                      handleOpenDiscussModal={state.handleOpenDiscussModal}
+                      toggleFGExpand={state.toggleFGExpand}
+                    />
+                  )}
+                </React.Fragment>
+              );
+            })
+          )}
+        </tbody>
+      </Table>
 
       {/* Modals & Drawers */}
       <MondayReviewActionAndFreezeModals

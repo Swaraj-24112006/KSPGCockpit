@@ -49,38 +49,36 @@ export interface VendorRiskData {
 export function getTierBadgeStyle(tier: RiskTier) {
   switch (tier) {
     case 'CRITICAL':
-      return 'bg-rose-100 text-rose-800 border-rose-300';
+      return 'bg-danger-tint text-danger-ink border-line';
     case 'HIGH':
-      return 'bg-orange-100 text-orange-800 border-orange-300';
     case 'MEDIUM':
-      return 'bg-amber-100 text-amber-800 border-amber-300';
+      return 'bg-warn-tint text-warn-ink border-line';
     case 'LOW':
-      return 'bg-emerald-100 text-emerald-800 border-emerald-300';
+      return 'bg-ok-tint text-ok-ink border-line';
   }
 }
 
 export function getHeatmapCardStyle(tier: RiskTier, isSelected: boolean) {
-  const base = 'transition-all duration-200 rounded-lg border p-3.5 relative overflow-hidden flex flex-col justify-between';
+  const base =
+    'rounded-lg border p-3.5 relative flex flex-col justify-between bg-surface';
   if (isSelected) {
-    return `${base} ring-2 ring-indigo-600 shadow-md bg-indigo-50/40 border-indigo-300`;
+    return `${base} ring-2 ring-brand bg-brand-tint border-brand`;
   }
   switch (tier) {
     case 'CRITICAL':
-      return `${base} bg-rose-50/70 hover:bg-rose-50 border-rose-300/80 shadow-2xs hover:shadow-sm`;
+      return `${base} border-danger/40 border-l-4 border-l-danger`;
     case 'HIGH':
-      return `${base} bg-orange-50/60 hover:bg-orange-50 border-orange-300/80 shadow-2xs hover:shadow-sm`;
     case 'MEDIUM':
-      return `${base} bg-amber-50/50 hover:bg-amber-50 border-amber-300/70 shadow-2xs hover:shadow-sm`;
+      return `${base} border-warn/40 border-l-4 border-l-warn`;
     case 'LOW':
-      return `${base} bg-emerald-50/40 hover:bg-emerald-50 border-emerald-300/70 shadow-2xs hover:shadow-sm`;
+      return `${base} border-line`;
   }
 }
 
 export function getRiskScoreColor(score: number) {
-  if (score >= 70) return 'bg-rose-600 text-white';
-  if (score >= 45) return 'bg-orange-500 text-white';
-  if (score >= 20) return 'bg-amber-500 text-white';
-  return 'bg-emerald-600 text-white';
+  if (score >= 70) return 'bg-danger text-white';
+  if (score >= 20) return 'bg-warn text-white';
+  return 'bg-ok text-white';
 }
 
 export function computeVendorRiskList(params: {

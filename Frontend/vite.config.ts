@@ -85,6 +85,14 @@ export default defineConfig(() => {
           secure: false,
           cookieDomainRewrite: 'localhost',
         },
+        // Proxy Daily MD Report / Executive MIS Backend API (Port 8006) — MUST be before generic /api
+        '/api/daily-md': {
+          target: process.env.VITE_DAILY_MD_API_TARGET || 'http://127.0.0.1:8006',
+          changeOrigin: true,
+          secure: false,
+          cookieDomainRewrite: 'localhost',
+          rewrite: (path: string) => path.replace(/^\/api\/daily-md/, '/api'),
+        },
         // Proxy local Express mock routes (fivesaudits, etc.)
         '/api': {
           target: 'http://localhost:3000',

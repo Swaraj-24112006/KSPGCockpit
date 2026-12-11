@@ -13,6 +13,7 @@ import {
   ReferenceLine
 } from 'recharts';
 import { ArrowUpRight, Truck } from 'lucide-react';
+import { Button, Card } from '../../../../ui';
 import { computeRmTrendMetrics } from './performanceMetrics';
 
 interface PerformanceRmTrendsSectionProps {
@@ -25,40 +26,37 @@ export const PerformanceRmTrendsSection: React.FC<PerformanceRmTrendsSectionProp
   onNavigateToRMSupply
 }) => {
   return (
-    <div id="section-rm-trends" className="bg-white rounded-xl shadow-xs border border-slate-200/80 p-4 space-y-4">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-100">
+    <Card id="section-rm-trends" className="space-y-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-line">
         <div>
-          <h3 className="font-bold text-sm text-slate-900 flex items-center gap-2">
-            <Truck className="w-4 h-4 text-amber-600" />
-            <span>Raw Material (RM) Availability Trends over Last 4 Weeks</span>
+          <h3 className="font-semibold text-sm text-ink flex items-center gap-2">
+            <Truck className="w-4 h-4 text-warn-ink shrink-0" />
+            <span>Raw material (RM) availability trends over last 4 weeks</span>
           </h3>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Weekly component coverage rate % across W1, W2, W3, and W4 against safety buffer and customer BOM demand.
+          <p className="text-xs text-ink-muted mt-0.5">
+            Weekly component coverage rate across W1–W4 against safety buffer and customer BOM demand.
           </p>
         </div>
         {onNavigateToRMSupply && (
-          <button
-            onClick={onNavigateToRMSupply}
-            className="text-xs font-semibold text-amber-600 hover:text-amber-800 flex items-center gap-1 cursor-pointer"
-          >
-            <span>View Full RM/PM Matrix</span>
+          <Button variant="ghost" size="sm" onClick={onNavigateToRMSupply}>
+            <span>View full RM/PM matrix</span>
             <ArrowUpRight className="w-3.5 h-3.5" />
-          </button>
+          </Button>
         )}
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        <div className="lg:col-span-7 bg-slate-50/70 rounded-lg p-3 border border-slate-200/70">
+        <div className="lg:col-span-7 bg-sunken rounded-lg p-3 border border-line">
           <div className="flex items-center justify-between mb-2">
-            <h4 className="text-xs font-bold text-slate-700 uppercase tracking-wide">
-              4-Week Material Availability Rate (%)
+            <h4 className="text-xs font-semibold text-ink">
+              4-week material availability rate (%)
             </h4>
-            <div className="flex items-center gap-2 text-xs">
-              <span className="flex items-center gap-1 text-emerald-600 font-semibold">
-                <span className="w-2 h-2 rounded-full bg-emerald-500"></span> 95% Target
+            <div className="flex items-center gap-3 text-xs">
+              <span className="flex items-center gap-1 text-ok-ink font-medium">
+                <span className="w-2 h-2 rounded-full bg-ok" /> 95% target
               </span>
-              <span className="flex items-center gap-1 text-amber-600 font-semibold">
-                <span className="w-2 h-2 rounded-full bg-amber-500"></span> 85% Warning
+              <span className="flex items-center gap-1 text-warn-ink font-medium">
+                <span className="w-2 h-2 rounded-full bg-warn" /> 85% warning
               </span>
             </div>
           </div>
@@ -69,22 +67,16 @@ export const PerformanceRmTrendsSection: React.FC<PerformanceRmTrendsSectionProp
                 data={rmTrendMetrics.weekTrends}
                 margin={{ top: 10, right: 20, left: 0, bottom: 20 }}
               >
-                <defs>
-                  <linearGradient id="availGradient" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#f59e0b" stopOpacity={0.4} />
-                    <stop offset="95%" stopColor="#f59e0b" stopOpacity={0.0} />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
+                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--color-line)" />
                 <XAxis
                   dataKey="week"
-                  tick={{ fontSize: 11, fill: '#475569' }}
-                  axisLine={{ stroke: '#cbd5e1' }}
+                  tick={{ fontSize: 12, fill: 'var(--color-ink-muted)' }}
+                  axisLine={{ stroke: 'var(--color-line)' }}
                 />
                 <YAxis
                   domain={[50, 100]}
-                  tick={{ fontSize: 11, fill: '#475569' }}
-                  axisLine={{ stroke: '#cbd5e1' }}
+                  tick={{ fontSize: 12, fill: 'var(--color-ink-muted)' }}
+                  axisLine={{ stroke: 'var(--color-line)' }}
                   tickFormatter={(val) => `${val}%`}
                 />
                 <Tooltip
@@ -92,25 +84,25 @@ export const PerformanceRmTrendsSection: React.FC<PerformanceRmTrendsSectionProp
                     if (active && payload && payload.length) {
                       const data = payload[0].payload;
                       return (
-                        <div className="bg-slate-900 text-white p-2.5 rounded-lg shadow-xl text-xs border border-slate-700">
-                          <div className="font-bold text-white mb-1 border-b border-slate-700 pb-1">
+                        <div className="bg-surface text-ink p-2.5 rounded-lg border border-line text-xs space-y-1">
+                          <div className="font-semibold text-ink border-b border-line pb-1">
                             {data.weekLabel}
                           </div>
-                          <div className="flex justify-between gap-4 text-xs">
-                            <span className="text-amber-400">Availability Rate:</span>
-                            <span className="font-mono font-bold text-amber-300">{data.availabilityPct}%</span>
+                          <div className="flex justify-between gap-4">
+                            <span className="text-warn-ink">Availability rate:</span>
+                            <span className="tabular-nums font-semibold text-warn-ink">{data.availabilityPct}%</span>
                           </div>
-                          <div className="flex justify-between gap-4 text-xs">
-                            <span className="text-emerald-400">Full Coverage (Safe):</span>
-                            <span className="font-mono font-bold text-emerald-300">{data.okCount} parts</span>
+                          <div className="flex justify-between gap-4">
+                            <span className="text-ok-ink">Full coverage (safe):</span>
+                            <span className="tabular-nums font-semibold text-ok-ink">{data.okCount} parts</span>
                           </div>
-                          <div className="flex justify-between gap-4 text-xs">
-                            <span className="text-yellow-400">Low Buffer:</span>
-                            <span className="font-mono font-bold text-yellow-300">{data.warningCount} parts</span>
+                          <div className="flex justify-between gap-4">
+                            <span className="text-warn-ink">Low buffer:</span>
+                            <span className="tabular-nums font-semibold text-warn-ink">{data.warningCount} parts</span>
                           </div>
-                          <div className="flex justify-between gap-4 text-xs">
-                            <span className="text-rose-400">Critical Shortages:</span>
-                            <span className="font-mono font-bold text-rose-300">{data.shortageCount} parts</span>
+                          <div className="flex justify-between gap-4">
+                            <span className="text-danger-ink">Critical shortages:</span>
+                            <span className="tabular-nums font-semibold text-danger-ink">{data.shortageCount} parts</span>
                           </div>
                         </div>
                       );
@@ -118,29 +110,39 @@ export const PerformanceRmTrendsSection: React.FC<PerformanceRmTrendsSectionProp
                     return null;
                   }}
                 />
-                <ReferenceLine y={95} stroke="#10b981" strokeDasharray="3 3" label={{ value: '95% SLA Target', fill: '#10b981', fontSize: 10, position: 'right' }} />
-                <ReferenceLine y={85} stroke="#f43f5e" strokeDasharray="3 3" label={{ value: '85% Threshold', fill: '#f43f5e', fontSize: 10, position: 'right' }} />
+                <ReferenceLine
+                  y={95}
+                  stroke="var(--color-ok)"
+                  strokeDasharray="3 3"
+                  label={{ value: '95% SLA target', fill: 'var(--color-ok-ink)', fontSize: 12, position: 'right' }}
+                />
+                <ReferenceLine
+                  y={85}
+                  stroke="var(--color-danger)"
+                  strokeDasharray="3 3"
+                  label={{ value: '85% threshold', fill: 'var(--color-danger-ink)', fontSize: 12, position: 'right' }}
+                />
                 <Area
                   type="monotone"
                   dataKey="availabilityPct"
                   name="Availability %"
-                  stroke="#d97706"
+                  stroke="var(--color-warn)"
                   strokeWidth={3}
-                  fillOpacity={1}
-                  fill="url(#availGradient)"
-                  dot={{ r: 5, fill: '#d97706' }}
+                  fillOpacity={0.2}
+                  fill="var(--color-warn)"
+                  dot={{ r: 5, fill: 'var(--color-warn)' }}
                 />
               </AreaChart>
             </ResponsiveContainer>
           </div>
         </div>
 
-        <div className="lg:col-span-5 bg-slate-50/70 rounded-lg p-3 border border-slate-200/70">
+        <div className="lg:col-span-5 bg-sunken rounded-lg p-3 border border-line">
           <div className="flex items-center justify-between mb-2">
-            <h4 className="text-xs font-bold text-slate-700 uppercase tracking-wide">
-              Shortage Severity Distribution
+            <h4 className="text-xs font-semibold text-ink">
+              Shortage severity distribution
             </h4>
-            <span className="text-xs text-slate-500">Component Count</span>
+            <span className="text-xs text-ink-muted">Component count</span>
           </div>
           <div className="h-64 w-full">
             <ResponsiveContainer width="100%" height="100%">
@@ -148,36 +150,36 @@ export const PerformanceRmTrendsSection: React.FC<PerformanceRmTrendsSectionProp
                 data={rmTrendMetrics.weekTrends}
                 margin={{ top: 10, right: 15, left: 0, bottom: 20 }}
               >
-                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
+                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--color-line)" />
                 <XAxis
                   dataKey="week"
-                  tick={{ fontSize: 11, fill: '#475569' }}
-                  axisLine={{ stroke: '#cbd5e1' }}
+                  tick={{ fontSize: 12, fill: 'var(--color-ink-muted)' }}
+                  axisLine={{ stroke: 'var(--color-line)' }}
                 />
                 <YAxis
-                  tick={{ fontSize: 11, fill: '#475569' }}
-                  axisLine={{ stroke: '#cbd5e1' }}
+                  tick={{ fontSize: 12, fill: 'var(--color-ink-muted)' }}
+                  axisLine={{ stroke: 'var(--color-line)' }}
                 />
                 <Tooltip
                   content={({ active, payload }) => {
                     if (active && payload && payload.length) {
                       const data = payload[0].payload;
                       return (
-                        <div className="bg-slate-900 text-white p-2.5 rounded-lg shadow-xl text-xs border border-slate-700">
-                          <div className="font-bold text-white mb-1 border-b border-slate-700 pb-1">
+                        <div className="bg-surface text-ink p-2.5 rounded-lg border border-line text-xs space-y-1">
+                          <div className="font-semibold text-ink border-b border-line pb-1">
                             {data.weekLabel}
                           </div>
-                          <div className="flex justify-between gap-4 text-xs">
-                            <span className="text-emerald-400">OK (Sufficient):</span>
-                            <span className="font-mono font-bold">{data.okCount}</span>
+                          <div className="flex justify-between gap-4">
+                            <span className="text-ok-ink">OK (sufficient):</span>
+                            <span className="tabular-nums font-semibold">{data.okCount}</span>
                           </div>
-                          <div className="flex justify-between gap-4 text-xs">
-                            <span className="text-yellow-400">Warning (Low Buffer):</span>
-                            <span className="font-mono font-bold">{data.warningCount}</span>
+                          <div className="flex justify-between gap-4">
+                            <span className="text-warn-ink">Warning (low buffer):</span>
+                            <span className="tabular-nums font-semibold">{data.warningCount}</span>
                           </div>
-                          <div className="flex justify-between gap-4 text-xs">
-                            <span className="text-rose-400">Critical Shortage:</span>
-                            <span className="font-mono font-bold text-rose-300">{data.shortageCount}</span>
+                          <div className="flex justify-between gap-4">
+                            <span className="text-danger-ink">Critical shortage:</span>
+                            <span className="tabular-nums font-semibold text-danger-ink">{data.shortageCount}</span>
                           </div>
                         </div>
                       );
@@ -185,45 +187,41 @@ export const PerformanceRmTrendsSection: React.FC<PerformanceRmTrendsSectionProp
                     return null;
                   }}
                 />
-                <Legend verticalAlign="top" height={32} wrapperStyle={{ fontSize: 11 }} />
-                <Bar dataKey="okCount" name="Adequate Buffer" stackId="a" fill="#10b981" radius={[0, 0, 0, 0]} />
-                <Bar dataKey="warningCount" name="Low Buffer (< Safety)" stackId="a" fill="#f59e0b" radius={[0, 0, 0, 0]} />
-                <Bar dataKey="shortageCount" name="Critical Shortage (< 0)" stackId="a" fill="#ef4444" radius={[4, 4, 0, 0]} />
+                <Legend verticalAlign="top" height={32} wrapperStyle={{ fontSize: 12 }} />
+                <Bar dataKey="okCount" name="Adequate buffer" stackId="a" fill="var(--color-ok)" radius={[0, 0, 0, 0]} />
+                <Bar dataKey="warningCount" name="Low buffer (< safety)" stackId="a" fill="var(--color-warn)" radius={[0, 0, 0, 0]} />
+                <Bar dataKey="shortageCount" name="Critical shortage (< 0)" stackId="a" fill="var(--color-danger)" radius={[4, 4, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
         </div>
       </div>
 
-      {/* Sub-Category Availability Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 pt-1">
         {rmTrendMetrics.subCategoryData.map((sub) => (
-          <div
-            key={sub.category}
-            className="bg-slate-50 rounded-lg p-2.5 border border-slate-200 text-xs flex flex-col justify-between"
-          >
+          <Card key={sub.category} className="p-2.5 bg-sunken text-xs flex flex-col justify-between">
             <div>
-              <div className="font-bold text-slate-800 line-clamp-1">{sub.category}</div>
+              <div className="font-semibold text-ink line-clamp-1">{sub.category}</div>
               <div className="flex items-baseline justify-between mt-1">
-                <span className="text-base font-extrabold font-mono text-slate-900">
+                <span className="text-base font-semibold tabular-nums text-ink">
                   {sub.availabilityPct}%
                 </span>
-                <span className={`text-xs font-bold ${sub.shortage > 0 ? 'text-rose-600' : 'text-emerald-600'}`}>
-                  {sub.shortage > 0 ? `${sub.shortage} Shortage` : '100% Covered'}
+                <span className={`text-xs font-semibold tabular-nums ${sub.shortage > 0 ? 'text-danger-ink' : 'text-ok-ink'}`}>
+                  {sub.shortage > 0 ? `${sub.shortage} shortage` : '100% covered'}
                 </span>
               </div>
             </div>
-            <div className="w-full bg-slate-200 rounded-full h-1 mt-2 overflow-hidden">
+            <div className="w-full bg-surface rounded h-1.5 mt-2 overflow-hidden border border-line">
               <div
-                className={`h-full rounded-full ${
-                  sub.availabilityPct >= 95 ? 'bg-emerald-500' : sub.availabilityPct >= 75 ? 'bg-amber-500' : 'bg-rose-500'
+                className={`h-full rounded ${
+                  sub.availabilityPct >= 95 ? 'bg-ok' : sub.availabilityPct >= 75 ? 'bg-warn' : 'bg-danger'
                 }`}
                 style={{ width: `${sub.availabilityPct}%` }}
               />
             </div>
-          </div>
+          </Card>
         ))}
       </div>
-    </div>
+    </Card>
   );
 };

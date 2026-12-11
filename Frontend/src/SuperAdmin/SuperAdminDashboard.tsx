@@ -10,8 +10,10 @@ import {
   getUserChecklistRole,
   getSafetyDeskRoleBadge,
   getRedFlagRoleBadge,
+  DAILY_MD_ROLE_DEFINITIONS,
   getModuleFriendlyName,
 } from '../lib/rbac';
+import { DailyMdRoleTab, DailyMdRoleModal } from './DailyMdRoleTab';
 import type { UserRow, ModuleRoleItem, SummaryData, AuditLogRow, RbacMetadata } from './types';
 import { superAdminApi, SuperAdminApiError } from './api';
 import { useDebouncedValue, useToast, ToastContainer } from './hooks';
@@ -25,6 +27,7 @@ interface SuperAdminDashboardProps {
   onNavigateToMps?: () => void;
   onNavigateToChecklist?: () => void;
   onNavigateToFord?: () => void;
+  onNavigateToDailyMd?: () => void;
 }
 
 export default function SuperAdminDashboard({
@@ -35,8 +38,9 @@ export default function SuperAdminDashboard({
   onNavigateToMps,
   onNavigateToChecklist,
   onNavigateToFord,
+  onNavigateToDailyMd,
 }: SuperAdminDashboardProps) {
-  const [activeTab, setActiveTab] = useState<'users' | 'roles' | 'mps' | 'checklist' | 'audit'>('users');
+  const [activeTab, setActiveTab] = useState<'users' | 'roles' | 'mps' | 'checklist' | 'daily_md' | 'audit'>('users');
   const { toasts, removeToast, toast } = useToast();
 
   const [summary, setSummary] = useState<SummaryData | null>(null);
@@ -108,6 +112,22 @@ export default function SuperAdminDashboard({
   const [selectedUserForChecklist, setSelectedUserForChecklist] = useState<UserRow | null>(null);
   const [newChecklistRole, setNewChecklistRole] = useState<string>('coordinator');
 
+  // Daily MD Report Role Management State
+  const [dailyMdUsers, setDailyMdUsers] = useState<UserRow[]>([]);
+  const [loadingDailyMdUsers, setLoadingDailyMdUsers] = useState(false);
+  const [dailyMdUsersError, setDailyMdUsersError] = useState<string | null>(null);
+  const [totalDailyMdUsersCount, setTotalDailyMdUsersCount] = useState(0);
+  const [dailyMdPage, setDailyMdPage] = useState(1);
+  const [dailyMdPageSize] = useState(12);
+  const [dailyMdSearchQuery, setDailyMdSearchQuery] = useState('');
+  const debouncedDailyMdSearch = useDebouncedValue(dailyMdSearchQuery, 400);
+  const [filterDailyMdRole, setFilterDailyMdRole] = useState('ALL');
+  const [updatingDailyMdUserId, setUpdatingDailyMdUserId] = useState<number | null>(null);
+  const [showDailyMdModal, setShowDailyMdModal] = useState(false);
+  const [selectedUserForDailyMd, setSelectedUserForDailyMd] = useState<UserRow | null>(null);
+  const [newDailyMdRole, setNewDailyMdRole] = useState<string>('operator');
+  const [newDailyMdMf, setNewDailyMdMf] = useState<string>('MF1');
+
   // Audit Logs State
   const [auditLogs, setAuditLogs] = useState<AuditLogRow[]>([]);
   const [loadingAudit, setLoadingAudit] = useState(false);
@@ -138,6 +158,7 @@ export default function SuperAdminDashboard({
     checklist_role: 'none',
     safety_desk_role: 'none',
     redflag_role: 'none',
+    daily_md_role: 'none',
   });
   const [createFieldErrors, setCreateFieldErrors] = useState<Record<string, string>>({});
 
@@ -159,6 +180,7 @@ export default function SuperAdminDashboard({
     checklist_role: 'none',
     safety_desk_role: 'none',
     redflag_role: 'none',
+    daily_md_role: 'none',
   });
   const [initialEditForm, setInitialEditForm] = useState({
     first_name: '',
@@ -177,6 +199,7 @@ export default function SuperAdminDashboard({
     checklist_role: 'none',
     safety_desk_role: 'none',
     redflag_role: 'none',
+    daily_md_role: 'none',
   });
   const [editFieldErrors, setEditFieldErrors] = useState<Record<string, string>>({});
 
@@ -216,6 +239,11 @@ export default function SuperAdminDashboard({
     setChecklistPage(1);
   }, [debouncedChecklistSearch, filterChecklistRole]);
 
+  // Reset Daily MD page to 1 when search or role filter changes
+  useEffect(() => {
+    setDailyMdPage(1);
+  }, [debouncedDailyMdSearch, filterDailyMdRole]);
+
   // Fetch RBAC Metadata on mount
   useEffect(() => {
     const controller = new AbortController();
@@ -244,6 +272,7 @@ export default function SuperAdminDashboard({
       }
       if (moduleCode === 'mps') return ['demand_planner', 'supply_planner', 'production', 'management', 'none'];
       if (moduleCode === 'checklist') return ['coordinator', 'operator', 'none'];
+      if (moduleCode === 'daily_md') return ['operator', 'mf_manager', 'demand_planner', 'coordinator', 'none'];
       if (moduleCode === 'safety_desk') return ['initiator', 'committee', 'coordinator', 'medical_officer', 'none'];
       if (moduleCode === 'redflag') return ['initiator', 'action_owner', 'quality_reviewer', 'coordinator', 'none'];
       return ['initiator', 'committee', 'coordinator', 'admin', 'none'];
@@ -261,7 +290,7 @@ export default function SuperAdminDashboard({
     if (map) {
       return Object.keys(map).map((m) => m.replace(/([A-Z])/g, '_$1').toLowerCase());
     }
-    return ['kaizen', 'ppsr', 'fives', 'safety_desk', 'redflag', 'tpm', 'mps', 'checklist'];
+    return ['kaizen', 'ppsr', 'fives', 'safety_desk', 'redflag', 'tpm', 'mps', 'checklist', 'daily_md'];
   }, [rbacMetadata]);
 
   // Normalized summary roles dictionary (supports both camelCase and snake_case from API)
@@ -281,6 +310,10 @@ export default function SuperAdminDashboard({
     if (moduleCode === 'checklist') {
       const def = CHECKLIST_ROLE_DEFINITIONS.find((r) => r.id === roleName);
       if (def) return `${def.icon} ${def.label}`;
+    }
+    if (moduleCode === 'daily_md') {
+      const def = DAILY_MD_ROLE_DEFINITIONS.find((r) => r.id === roleName);
+      if (def) return def.label;
     }
     if (moduleCode === 'safety_desk') {
       const def = getSafetyDeskRoleBadge(roleName);
@@ -372,6 +405,37 @@ export default function SuperAdminDashboard({
       }
     },
     [checklistPage, checklistPageSize, debouncedChecklistSearch, filterChecklistRole]
+  );
+
+  const fetchDailyMdUsers = useCallback(
+    async (signal?: AbortSignal) => {
+      setLoadingDailyMdUsers(true);
+      setDailyMdUsersError(null);
+      try {
+        const params = new URLSearchParams();
+        params.set('page', String(dailyMdPage));
+        params.set('page_size', String(dailyMdPageSize));
+        if (debouncedDailyMdSearch.trim()) params.set('search', debouncedDailyMdSearch.trim());
+        if (filterDailyMdRole !== 'ALL') {
+          params.set('module', 'daily_md');
+          params.set('role', filterDailyMdRole);
+        }
+        const json = await superAdminApi.getUsers(params, signal);
+        if (json.results) {
+          setDailyMdUsers(json.results);
+          setTotalDailyMdUsersCount(json.count || json.results.length);
+        } else if ((json as any).data) {
+          setDailyMdUsers((json as any).data);
+          setTotalDailyMdUsersCount((json as any).data.length);
+        }
+      } catch (e: any) {
+        if (e?.name === 'AbortError' || signal?.aborted) return;
+        setDailyMdUsersError(e?.message || 'Failed to load Daily MD Report users. Please retry.');
+      } finally {
+        setLoadingDailyMdUsers(false);
+      }
+    },
+    [dailyMdPage, dailyMdPageSize, debouncedDailyMdSearch, filterDailyMdRole]
   );
 
   // Fetch Summary Metrics with AbortSignal
@@ -484,6 +548,16 @@ export default function SuperAdminDashboard({
       };
     }
   }, [activeTab, fetchChecklistUsers]);
+
+  useEffect(() => {
+    if (activeTab === 'daily_md') {
+      const controller = new AbortController();
+      fetchDailyMdUsers(controller.signal);
+      return () => {
+        controller.abort();
+      };
+    }
+  }, [activeTab, fetchDailyMdUsers]);
 
   useEffect(() => {
     if (activeTab === 'audit') {
@@ -625,6 +699,7 @@ export default function SuperAdminDashboard({
     if (createForm.checklist_role && createForm.checklist_role !== 'none') payload.checklist_role = createForm.checklist_role;
     if (createForm.safety_desk_role && createForm.safety_desk_role !== 'none') payload.safety_desk_role = createForm.safety_desk_role;
     if (createForm.redflag_role && createForm.redflag_role !== 'none') payload.redflag_role = createForm.redflag_role;
+    if (createForm.daily_md_role && createForm.daily_md_role !== 'none') payload.daily_md_role = createForm.daily_md_role;
 
     setSavingCreate(true);
     try {
@@ -655,6 +730,7 @@ export default function SuperAdminDashboard({
         checklist_role: 'none',
         safety_desk_role: 'none',
         redflag_role: 'none',
+        daily_md_role: 'none',
       });
       fetchUsers();
       fetchSummary();
@@ -745,6 +821,7 @@ export default function SuperAdminDashboard({
       checklist_role: getModuleRoleForUser(fullUser, 'checklist'),
       safety_desk_role: getModuleRoleForUser(fullUser, 'safety_desk'),
       redflag_role: getModuleRoleForUser(fullUser, 'redflag'),
+      daily_md_role: getModuleRoleForUser(fullUser, 'daily_md'),
     };
     setEditForm(initial);
     setInitialEditForm(initial);
@@ -777,7 +854,7 @@ export default function SuperAdminDashboard({
       }
     }
 
-    const roleKeys = ['kaizen_role', 'ppsr_role', 'mps_role', 'checklist_role', 'safety_desk_role', 'redflag_role'] as const;
+    const roleKeys = ['kaizen_role', 'ppsr_role', 'mps_role', 'checklist_role', 'safety_desk_role', 'redflag_role', 'daily_md_role'] as const;
     for (const rKey of roleKeys) {
       if (editForm[rKey] !== initialEditForm[rKey]) {
         changedFields[rKey] = editForm[rKey];
@@ -835,6 +912,7 @@ export default function SuperAdminDashboard({
       fetchUsers();
       fetchMpsUsers();
       fetchChecklistUsers();
+      fetchDailyMdUsers();
       fetchSummary();
     } catch (err: any) {
       toast.error(err?.message || 'Failed to assign module role.');
@@ -913,6 +991,41 @@ export default function SuperAdminDashboard({
       toast.error(err?.message || 'Failed to update Checklist role.');
     } finally {
       setUpdatingChecklistUserId(null);
+    }
+  };
+
+  const openDailyMdModal = (user: UserRow) => {
+    setSelectedUserForDailyMd(user);
+    const dmEntry = user.module_roles?.find((r) => r.module_code === 'daily_md');
+    const existing = dmEntry?.role_name || 'none';
+    setNewDailyMdRole(existing !== 'none' ? existing : 'operator');
+    setNewDailyMdMf(dmEntry?.mini_factory || user.mini_factory || 'MF1');
+    setShowDailyMdModal(true);
+  };
+
+  const handleAssignDailyMdRole = async (user: UserRow, roleName: string, miniFactory?: string) => {
+    setUpdatingDailyMdUserId(user.id);
+    try {
+      const res = await superAdminApi.assignModuleRole(user.id, {
+        module_code: 'daily_md',
+        role_name: roleName,
+        mini_factory: miniFactory || user.mini_factory || 'MF1',
+      });
+      setShowDailyMdModal(false);
+      const roleLabel =
+        DAILY_MD_ROLE_DEFINITIONS.find((r) => r.id === roleName)?.label ||
+        (roleName === 'none' ? 'No Access' : roleName);
+      toast.success(`Assigned ${roleLabel} to ${user.full_name || user.username}`);
+      if (selectedUser?.id === user.id && res.data) {
+        setSelectedUser(res.data);
+      }
+      fetchDailyMdUsers();
+      fetchUsers();
+      fetchSummary();
+    } catch (err: any) {
+      toast.error(err?.message || 'Failed to update Daily MD Report role.');
+    } finally {
+      setUpdatingDailyMdUserId(null);
     }
   };
 
@@ -1120,6 +1233,30 @@ export default function SuperAdminDashboard({
                 qr_code_2
               </span>
               FG Traceability
+            </button>
+          )}
+
+          {onNavigateToDailyMd && (
+            <button
+              onClick={onNavigateToDailyMd}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '0.4rem',
+                padding: '0.5rem 0.9rem',
+                borderRadius: '8px',
+                background: 'rgba(16, 185, 129, 0.15)',
+                border: '1px solid rgba(16, 185, 129, 0.35)',
+                color: '#34d399',
+                fontSize: '0.8rem',
+                fontWeight: 600,
+                cursor: 'pointer',
+              }}
+            >
+              <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>
+                analytics
+              </span>
+              Daily MD Report
             </button>
           )}
 
@@ -1486,6 +1623,28 @@ export default function SuperAdminDashboard({
           </button>
 
           <button
+            onClick={() => setActiveTab('daily_md')}
+            style={{
+              padding: '0.75rem 1.5rem',
+              background: activeTab === 'daily_md' ? 'rgba(16, 185, 129, 0.12)' : 'transparent',
+              border: 'none',
+              borderBottom: activeTab === 'daily_md' ? '2px solid #10b981' : '2px solid transparent',
+              color: activeTab === 'daily_md' ? '#34d399' : '#94a3b8',
+              fontWeight: 700,
+              fontSize: '0.88rem',
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '0.5rem',
+            }}
+          >
+            <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>
+              analytics
+            </span>
+            Daily MD Role Assignment
+          </button>
+
+          <button
             onClick={() => setActiveTab('roles')}
             style={{
               padding: '0.75rem 1.5rem',
@@ -1726,6 +1885,7 @@ export default function SuperAdminDashboard({
                   <option value="ppsr">PPSR Module</option>
                   <option value="safety_desk">Safety Desk</option>
                   <option value="redflag">Red Flag Quality Portal</option>
+                  <option value="daily_md">Daily MD Report</option>
                 </select>
 
                 {/* Clear Filters CTA */}
@@ -2135,6 +2295,25 @@ export default function SuperAdminDashboard({
                                   }}
                                 >
                                   <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>fact_check</span>
+                                </button>
+
+                                {/* Assign Daily MD Report Role */}
+                                <button
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    openDailyMdModal(u);
+                                  }}
+                                  title="Assign Daily MD Report Role (Viewer / MF Manager / Demand Planner / Coordinator)"
+                                  style={{
+                                    padding: '0.35rem 0.6rem',
+                                    borderRadius: '6px',
+                                    background: 'rgba(16, 185, 129, 0.12)',
+                                    border: '1px solid rgba(16, 185, 129, 0.3)',
+                                    color: '#34d399',
+                                    cursor: 'pointer',
+                                  }}
+                                >
+                                  <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>analytics</span>
                                 </button>
 
                                 {/* Change Mini-Factory */}
@@ -3545,6 +3724,29 @@ export default function SuperAdminDashboard({
           </div>
         )}
 
+        {/* ── Tab: Daily MD Report Role Assignment ───────────────────────── */}
+        {activeTab === 'daily_md' && (
+          <DailyMdRoleTab
+            summary={summary}
+            users={dailyMdUsers}
+            totalCount={totalDailyMdUsersCount}
+            loading={loadingDailyMdUsers}
+            error={dailyMdUsersError}
+            page={dailyMdPage}
+            pageSize={dailyMdPageSize}
+            searchQuery={dailyMdSearchQuery}
+            filterRole={filterDailyMdRole}
+            updatingUserId={updatingDailyMdUserId}
+            onSearchChange={setDailyMdSearchQuery}
+            onFilterRoleChange={setFilterDailyMdRole}
+            onPageChange={setDailyMdPage}
+            onRetry={() => fetchDailyMdUsers()}
+            onQuickAssign={(u, roleName, mf) => handleAssignDailyMdRole(u, roleName, mf)}
+            onOpenModal={openDailyMdModal}
+            onLaunchDailyMd={onNavigateToDailyMd}
+          />
+        )}
+
         {/* ── Tab 2: Role Matrix & Scopes ──────────────────────────────────── */}
         {activeTab === 'roles' && (
           <div style={{ backgroundColor: '#11192e', borderRadius: '1rem', border: '1px solid rgba(255, 255, 255, 0.08)', padding: '2rem' }}>
@@ -4143,6 +4345,22 @@ export default function SuperAdminDashboard({
                     <option value="coordinator">👑 Red Flag Coordinator (Full Access)</option>
                   </select>
                 </div>
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.78rem', color: '#94a3b8', marginBottom: '0.4rem', fontWeight: 600 }}>
+                    <span style={{ color: '#34d399' }}>📊</span> Daily MD Report Role
+                  </label>
+                  <select
+                    value={createForm.daily_md_role}
+                    onChange={(e) => setCreateForm({ ...createForm, daily_md_role: e.target.value })}
+                    style={{ width: '100%', padding: '0.65rem', borderRadius: '0.5rem', background: '#0a0f1d', border: '1px solid rgba(16, 185, 129, 0.4)', color: '#ffffff', outline: 'none' }}
+                  >
+                    <option value="none">🚫 No Access / Not set</option>
+                    <option value="operator">👁️ Dashboard Viewer (Operator - Read Only)</option>
+                    <option value="mf_manager">🏭 Mini-Factory Manager (MF Scoped)</option>
+                    <option value="demand_planner">📈 Demand Planner (Upload Production Plans)</option>
+                    <option value="coordinator">👑 Coordinator (Full Admin Access)</option>
+                  </select>
+                </div>
               </div>
 
               <div style={{ display: 'flex', gap: '0.75rem', justifyContent: 'flex-end' }}>
@@ -4438,6 +4656,22 @@ export default function SuperAdminDashboard({
                     <option value="action_owner">🛠️ Red Flag Action Owner</option>
                     <option value="quality_reviewer">🔬 Red Flag Quality Reviewer</option>
                     <option value="coordinator">👑 Red Flag Coordinator (Full Access)</option>
+                  </select>
+                </div>
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.78rem', color: '#94a3b8', marginBottom: '0.4rem', fontWeight: 600 }}>
+                    <span style={{ color: '#34d399' }}>📊</span> Daily MD Report Role
+                  </label>
+                  <select
+                    value={editForm.daily_md_role}
+                    onChange={(e) => setEditForm({ ...editForm, daily_md_role: e.target.value })}
+                    style={{ width: '100%', padding: '0.65rem', borderRadius: '0.5rem', background: '#0a0f1d', border: '1px solid rgba(16, 185, 129, 0.4)', color: '#ffffff', outline: 'none' }}
+                  >
+                    <option value="none">🚫 No Access / Not set</option>
+                    <option value="operator">👁️ Dashboard Viewer (Operator - Read Only)</option>
+                    <option value="mf_manager">🏭 Mini-Factory Manager (MF Scoped)</option>
+                    <option value="demand_planner">📈 Demand Planner (Upload Production Plans)</option>
+                    <option value="coordinator">👑 Coordinator (Full Admin Access)</option>
                   </select>
                 </div>
               </div>
@@ -4952,6 +5186,32 @@ export default function SuperAdminDashboard({
               >
                 <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>fact_check</span>
                 Assign Checklist DWM Role
+              </button>
+
+              {/* Assign Daily MD Report Role */}
+              <button
+                onClick={() => {
+                  setShowDetailDrawer(false);
+                  openDailyMdModal(selectedUser);
+                }}
+                style={{
+                  gridColumn: 'span 2',
+                  padding: '0.65rem 0.75rem',
+                  borderRadius: '0.5rem',
+                  background: 'rgba(16, 185, 129, 0.12)',
+                  border: '1px solid rgba(16, 185, 129, 0.3)',
+                  color: '#34d399',
+                  fontWeight: 700,
+                  fontSize: '0.78rem',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: '0.4rem',
+                  cursor: 'pointer',
+                }}
+              >
+                <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>analytics</span>
+                Assign Daily MD Report Role
               </button>
             </div>
 
@@ -5650,6 +5910,22 @@ export default function SuperAdminDashboard({
           <div style={{ fontSize: '0.85rem', fontWeight: 600 }}>{checklistSuccessToast}</div>
         </div>
       )}
+      <DailyMdRoleModal
+        open={showDailyMdModal}
+        user={selectedUserForDailyMd}
+        selectedRole={newDailyMdRole}
+        selectedMf={newDailyMdMf}
+        saving={updatingDailyMdUserId === selectedUserForDailyMd?.id}
+        onSelectRole={setNewDailyMdRole}
+        onSelectMf={setNewDailyMdMf}
+        onClose={() => setShowDailyMdModal(false)}
+        onConfirm={() => {
+          if (selectedUserForDailyMd) {
+            handleAssignDailyMdRole(selectedUserForDailyMd, newDailyMdRole, newDailyMdMf);
+          }
+        }}
+      />
+
       {/* Floating Toast Notifications */}
       <ToastContainer toasts={toasts} onDismiss={removeToast} />
     </div>

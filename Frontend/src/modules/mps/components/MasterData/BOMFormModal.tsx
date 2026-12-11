@@ -1,8 +1,9 @@
 import React from 'react';
-import { Layers, Loader2, Package, Sparkles, X } from 'lucide-react';
+import { Layers, Package } from 'lucide-react';
 import { BOMLineDTO } from '../../services/bomService';
 import { FGHeaderDTO } from '../../services/fgHeaderService';
 import { ComponentDTO } from '../../services/componentService';
+import { Banner, Button, Checkbox, Dialog, Field, Input, Select } from '../../../../ui';
 
 export interface BOMFormState {
   fg_code: string;
@@ -69,366 +70,284 @@ export const BOMFormModal: React.FC<BOMFormModalProps> = ({
   onClose,
   onSubmit
 }) => {
-  if (!isOpen) return null;
-
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4 animate-in fade-in">
-      <div className="bg-white rounded-2xl shadow-2xl max-w-xl w-full p-6 border border-slate-200 animate-in zoom-in-95 duration-150 max-h-[90vh] overflow-y-auto">
-        <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-          <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-lg bg-blue-50 border border-blue-200 flex items-center justify-center text-blue-600">
-              <Layers className="w-5 h-5" />
-            </div>
-            <div>
-              <h2 className="text-base font-bold text-slate-900">
-                {editingBOM ? 'Edit BOM Item' : 'Add New BOM Item'}
-              </h2>
-              <p className="text-xs text-slate-500">
-                {editingBOM ? 'Modify usage quantity and line attributes' : 'Link Finished Goods with RM/PM components'}
-              </p>
-            </div>
-          </div>
-          <button
-            onClick={onClose}
-            className="text-slate-400 hover:text-slate-600 p-1 rounded-lg hover:bg-slate-100 transition-colors"
-          >
-            <X className="w-5 h-5" />
-          </button>
-        </div>
-
+    <Dialog
+      open={isOpen}
+      onClose={onClose}
+      title={editingBOM ? 'Edit BOM item' : 'Add BOM item'}
+      size="lg"
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button type="submit" form="bom-record-form" variant="primary" loading={saving}>
+            {editingBOM ? 'Save changes' : 'Create BOM record'}
+          </Button>
+        </>
+      }
+    >
+      <div className="space-y-4 max-h-[70vh] overflow-y-auto pr-1">
         {!editingBOM && (
-          <div className="mt-3 bg-blue-50/70 border border-blue-200 rounded-xl p-3 text-xs text-blue-900 flex items-start gap-2">
-            <Sparkles className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
-            <div>
-              <span className="font-bold">On-The-Fly Master Data:</span> You can either select existing parts from dropdowns or toggle to <strong>+ Create New</strong> to define a brand new Finished Good or Component right here without leaving this page!
-            </div>
-          </div>
+          <Banner tone="info" title="Inline master creation">
+            Select existing parts or switch to Create new to define a finished good or component without leaving this dialog.
+          </Banner>
         )}
 
-        <form onSubmit={onSubmit} className="mt-4 space-y-4">
+        <form id="bom-record-form" onSubmit={onSubmit} className="space-y-4">
           {/* Finished Good Section */}
-          <div className="p-3.5 bg-slate-50/80 rounded-xl border border-slate-200 space-y-2.5">
-            <div className="flex items-center justify-between">
-              <label className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
-                <Package className="w-4 h-4 text-blue-600" />
-                Finished Good (Parent) *
-              </label>
+          <div className="p-3.5 bg-sunken/50 rounded-lg border border-line space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <div className="text-xs font-semibold text-ink flex items-center gap-1.5">
+                <Package className="w-4 h-4 text-brand" />
+                <span>Finished good (parent) *</span>
+              </div>
               {!editingBOM && (
-                <div className="flex items-center bg-slate-200/80 p-0.5 rounded-lg text-xs font-semibold">
-                  <button
+                <div className="flex items-center bg-sunken p-0.5 rounded-md border border-line">
+                  <Button
                     type="button"
+                    size="sm"
+                    variant={fgMode === 'existing' ? 'primary' : 'ghost'}
                     onClick={() => setFgMode('existing')}
-                    className={`px-2.5 py-1 rounded-md transition-colors ${fgMode === 'existing'
-                      ? 'bg-white text-blue-700 shadow-sm'
-                      : 'text-slate-600 hover:text-slate-900'
-                      }`}
                   >
-                    Select Existing
-                  </button>
-                  <button
+                    Select existing
+                  </Button>
+                  <Button
                     type="button"
+                    size="sm"
+                    variant={fgMode === 'new' ? 'primary' : 'ghost'}
                     onClick={() => setFgMode('new')}
-                    className={`px-2.5 py-1 rounded-md transition-colors ${fgMode === 'new'
-                      ? 'bg-white text-blue-700 shadow-sm'
-                      : 'text-slate-600 hover:text-slate-900'
-                      }`}
                   >
-                    + Create New FG
-                  </button>
+                    Create new FG
+                  </Button>
                 </div>
               )}
             </div>
 
             {fgMode === 'existing' || editingBOM ? (
-              <div>
-                <select
+              <Field
+                label="Finished good code"
+                hint={fgOptions.find((f) => f.fg_code === formData.fg_code)?.fg_description}
+                required
+              >
+                <Select
                   required
                   disabled={!!editingBOM}
                   value={formData.fg_code}
                   onChange={(e) => setFormData({ ...formData, fg_code: e.target.value })}
-                  className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 font-mono bg-white disabled:bg-slate-100"
+                  className="font-code"
                 >
-                  <option value="">-- Select Existing FG ({fgOptions.length}) --</option>
+                  <option value="">-- Select existing FG ({fgOptions.length}) --</option>
                   {fgOptions.map((fg) => (
                     <option key={fg.fg_code} value={fg.fg_code}>
                       {fg.fg_code} — {fg.fg_description}
                     </option>
                   ))}
-                </select>
-                {formData.fg_code && (
-                  <p className="text-xs text-slate-500 mt-1 font-mono">
-                    {fgOptions.find((f) => f.fg_code === formData.fg_code)?.fg_description}
-                  </p>
-                )}
-              </div>
+                </Select>
+              </Field>
             ) : (
-              <div className="space-y-2 pt-1 animate-in fade-in">
-                <div className="grid grid-cols-2 gap-2.5">
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-600 mb-1">
-                      New FG Code * (Starts with 7)
-                    </label>
-                    <input
+              <div className="space-y-3">
+                <div className="grid grid-cols-2 gap-3">
+                  <Field label="New FG code (starts with 7)" required>
+                    <Input
                       type="text"
                       required
                       placeholder="e.g. 7.06496.04.0"
                       value={newFgData.fg_code}
                       onChange={(e) => setNewFgData({ ...newFgData, fg_code: e.target.value })}
-                      className="w-full px-3 py-1.5 text-xs border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 font-mono"
+                      className="font-code"
                     />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-600 mb-1">
-                      Mini Factory / Line
-                    </label>
-                    <input
+                  </Field>
+                  <Field label="Mini factory / line">
+                    <Input
                       type="text"
                       placeholder="e.g. MF-1 / Line-A"
                       value={newFgData.mini_factory}
                       onChange={(e) => setNewFgData({ ...newFgData, mini_factory: e.target.value })}
-                      className="w-full px-3 py-1.5 text-xs border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500"
                     />
-                  </div>
+                  </Field>
                 </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-600 mb-1">
-                    FG Description *
-                  </label>
-                  <input
+                <Field label="FG description" required>
+                  <Input
                     type="text"
                     required
-                    placeholder="e.g. 20W-50 SYNTHETIC MOTOR OIL 5L"
+                    placeholder="e.g. 20W-50 Synthetic Motor Oil 5L"
                     value={newFgData.fg_description}
                     onChange={(e) => setNewFgData({ ...newFgData, fg_description: e.target.value })}
-                    className="w-full px-3 py-1.5 text-xs border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500"
                   />
-                </div>
+                </Field>
               </div>
             )}
           </div>
 
           {/* Component Section */}
-          <div className="p-3.5 bg-slate-50/80 rounded-xl border border-slate-200 space-y-2.5">
-            <div className="flex items-center justify-between">
-              <label className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
-                <Layers className="w-4 h-4 text-purple-600" />
-                Component (Child Part) *
-              </label>
+          <div className="p-3.5 bg-sunken/50 rounded-lg border border-line space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <div className="text-xs font-semibold text-ink flex items-center gap-1.5">
+                <Layers className="w-4 h-4 text-brand" />
+                <span>Component (child part) *</span>
+              </div>
               {!editingBOM && (
-                <div className="flex items-center bg-slate-200/80 p-0.5 rounded-lg text-xs font-semibold">
-                  <button
+                <div className="flex items-center bg-sunken p-0.5 rounded-md border border-line">
+                  <Button
                     type="button"
+                    size="sm"
+                    variant={componentMode === 'existing' ? 'primary' : 'ghost'}
                     onClick={() => setComponentMode('existing')}
-                    className={`px-2.5 py-1 rounded-md transition-colors ${componentMode === 'existing'
-                      ? 'bg-white text-purple-700 shadow-sm'
-                      : 'text-slate-600 hover:text-slate-900'
-                      }`}
                   >
-                    Select Existing
-                  </button>
-                  <button
+                    Select existing
+                  </Button>
+                  <Button
                     type="button"
+                    size="sm"
+                    variant={componentMode === 'new' ? 'primary' : 'ghost'}
                     onClick={() => setComponentMode('new')}
-                    className={`px-2.5 py-1 rounded-md transition-colors ${componentMode === 'new'
-                      ? 'bg-white text-purple-700 shadow-sm'
-                      : 'text-slate-600 hover:text-slate-900'
-                      }`}
                   >
-                    + Create New Component
-                  </button>
+                    Create new component
+                  </Button>
                 </div>
               )}
             </div>
 
             {componentMode === 'existing' || editingBOM ? (
-              <div>
-                <select
+              <Field
+                label="Component code"
+                hint={componentOptions.find((c) => c.component_code === formData.component_code)?.component_description}
+                required
+              >
+                <Select
                   required
                   disabled={!!editingBOM}
                   value={formData.component_code}
                   onChange={(e) => setFormData({ ...formData, component_code: e.target.value })}
-                  className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 font-mono bg-white disabled:bg-slate-100"
+                  className="font-code"
                 >
-                  <option value="">-- Select Existing Component ({componentOptions.length}) --</option>
+                  <option value="">-- Select existing component ({componentOptions.length}) --</option>
                   {componentOptions.map((comp) => (
                     <option key={comp.component_code} value={comp.component_code}>
                       {comp.component_code} — {comp.component_description} ({comp.category})
                     </option>
                   ))}
-                </select>
-                {formData.component_code && (
-                  <p className="text-xs text-slate-500 mt-1">
-                    {componentOptions.find((c) => c.component_code === formData.component_code)?.component_description}
-                  </p>
-                )}
-              </div>
+                </Select>
+              </Field>
             ) : (
-              <div className="space-y-2 pt-1 animate-in fade-in">
-                <div className="grid grid-cols-2 gap-2.5">
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-600 mb-1">
-                      New Component Code * (Cannot start with 7)
-                    </label>
-                    <input
+              <div className="space-y-3">
+                <div className="grid grid-cols-2 gap-3">
+                  <Field label="New component code (not starting with 7)" required>
+                    <Input
                       type="text"
                       required
                       placeholder="e.g. 1.09999.01.0 or RM-101"
                       value={newComponentData.component_code}
                       onChange={(e) => setNewComponentData({ ...newComponentData, component_code: e.target.value })}
-                      className="w-full px-3 py-1.5 text-xs border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 font-mono"
+                      className="font-code"
                     />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-600 mb-1">
-                      Category *
-                    </label>
-                    <div className="flex items-center gap-3 mt-1.5">
-                      <label className="flex items-center gap-1.5 text-xs text-slate-700 cursor-pointer">
+                  </Field>
+                  <Field label="Category" required>
+                    <div className="flex items-center gap-3 h-[var(--control-h)]">
+                      <label className="flex items-center gap-1.5 text-xs text-ink cursor-pointer">
                         <input
                           type="radio"
                           name="new_comp_cat"
                           value="RM"
                           checked={newComponentData.category === 'RM'}
                           onChange={() => setNewComponentData({ ...newComponentData, category: 'RM' })}
-                          className="text-blue-600 focus:ring-blue-500"
+                          className="accent-brand"
                         />
-                        Raw Material (RM)
+                        Raw material (RM)
                       </label>
-                      <label className="flex items-center gap-1.5 text-xs text-slate-700 cursor-pointer">
+                      <label className="flex items-center gap-1.5 text-xs text-ink cursor-pointer">
                         <input
                           type="radio"
                           name="new_comp_cat"
                           value="PM"
                           checked={newComponentData.category === 'PM'}
                           onChange={() => setNewComponentData({ ...newComponentData, category: 'PM' })}
-                          className="text-blue-600 focus:ring-blue-500"
+                          className="accent-brand"
                         />
                         Packaging (PM)
                       </label>
                     </div>
-                  </div>
+                  </Field>
                 </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-600 mb-1">
-                    Component Description *
-                  </label>
-                  <input
+                <Field label="Component description" required>
+                  <Input
                     type="text"
                     required
-                    placeholder="e.g. 5L HDPE BLOW MOLDED CANISTER"
+                    placeholder="e.g. 5L HDPE blow molded canister"
                     value={newComponentData.component_description}
                     onChange={(e) => setNewComponentData({ ...newComponentData, component_description: e.target.value })}
-                    className="w-full px-3 py-1.5 text-xs border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500"
                   />
-                </div>
+                </Field>
               </div>
             )}
           </div>
 
           {/* Usage & Attributes */}
           <div className="grid grid-cols-3 gap-3">
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Quantity per FG *
-              </label>
-              <input
+            <Field label="Quantity per FG" required>
+              <Input
                 type="number"
                 step="0.0001"
                 min="0.0001"
                 required
                 value={formData.qty}
                 onChange={(e) => setFormData({ ...formData, qty: parseFloat(e.target.value) || 0 })}
-                className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 font-mono"
+                className="tabular-nums"
               />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                UOM *
-              </label>
-              <select
+            </Field>
+            <Field label="UOM" required>
+              <Select
                 value={formData.uom}
                 onChange={(e) => setFormData({ ...formData, uom: e.target.value })}
-                className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 bg-white"
               >
                 <option value="PC">PC (Pieces)</option>
                 <option value="SET">SET</option>
                 <option value="KG">KG (Kilograms)</option>
                 <option value="MTR">MTR (Meters)</option>
                 <option value="LTR">LTR (Liters)</option>
-              </select>
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                BOM Version
-              </label>
-              <input
+              </Select>
+            </Field>
+            <Field label="BOM version">
+              <Input
                 type="text"
                 value={formData.bom_version}
                 onChange={(e) => setFormData({ ...formData, bom_version: e.target.value })}
                 placeholder="e.g. v1"
-                className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 font-mono"
+                className="font-code"
               />
-            </div>
+            </Field>
           </div>
 
           <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Component Role
-              </label>
-              <input
+            <Field label="Component role">
+              <Input
                 type="text"
                 value={formData.component_role}
                 onChange={(e) => setFormData({ ...formData, component_role: e.target.value })}
-                placeholder="e.g. PRIMARY, ALTERNATE"
-                className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+                placeholder="e.g. Primary, Alternate"
               />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Lead Time Override (days)
-              </label>
-              <input
+            </Field>
+            <Field label="Lead time override (days)">
+              <Input
                 type="number"
                 min="0"
                 value={formData.lead_time_days_override ?? ''}
                 onChange={(e) => setFormData({ ...formData, lead_time_days_override: e.target.value ? parseInt(e.target.value) : null })}
                 placeholder="Vendor default"
-                className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 font-mono"
+                className="tabular-nums"
               />
-            </div>
+            </Field>
           </div>
 
-          <div className="flex items-center gap-2">
-            <input
-              type="checkbox"
-              id="bom-is-active"
-              checked={formData.is_active}
-              onChange={(e) => setFormData({ ...formData, is_active: e.target.checked })}
-              className="w-4 h-4 text-blue-600 rounded border-slate-300 focus:ring-blue-500"
-            />
-            <label htmlFor="bom-is-active" className="text-xs text-slate-700 font-medium">Active BOM line</label>
-          </div>
-
-          <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-200">
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-4 py-2 text-xs font-medium text-slate-600 hover:bg-slate-100 rounded-lg transition-colors"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={saving}
-              className="px-5 py-2 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-lg shadow-sm transition-colors disabled:opacity-50 flex items-center gap-2"
-            >
-              {saving && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-              {editingBOM ? 'Save Changes' : 'Create BOM Record'}
-            </button>
-          </div>
+          <Checkbox
+            id="bom-is-active"
+            label="Active BOM line"
+            checked={formData.is_active}
+            onChange={(e) => setFormData({ ...formData, is_active: e.target.checked })}
+          />
         </form>
       </div>
-    </div>
+    </Dialog>
   );
 };

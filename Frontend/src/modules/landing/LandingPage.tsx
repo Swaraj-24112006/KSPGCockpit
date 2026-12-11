@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ArrowRight, BarChart3, Boxes, QrCode, ShieldCheck, type LucideIcon } from 'lucide-react';
+import { ArrowRight, BarChart3, Boxes, FileSpreadsheet, QrCode, ShieldCheck, type LucideIcon } from 'lucide-react';
 import { logout as authLogout, type AuthUser } from '../../lib/auth';
 import { getRoleBadge, hasModuleAccess, type RoleCategory } from '../../lib/rbac';
 import { Badge, Banner, Button, Card, PageHeader, Stat } from '../../ui';
@@ -12,6 +12,7 @@ interface LandingPageProps {
   onLaunchDWM: () => void;
   onLaunchMPS: () => void;
   onLaunchFord?: () => void;
+  onLaunchDailyMd?: () => void;
   onLogout?: () => void;
   onNavigateToSuperadmin?: () => void;
 }
@@ -35,6 +36,7 @@ export default function LandingPage({
   onLaunchDWM,
   onLaunchMPS,
   onLaunchFord,
+  onLaunchDailyMd,
   onLogout,
   onNavigateToSuperadmin,
 }: LandingPageProps) {
@@ -59,6 +61,7 @@ export default function LandingPage({
   const dwmPermitted = isSuperadmin || !currentUser || hasModuleAccess(currentUser, 'checklist');
   const mpsPermitted = isSuperadmin || !currentUser || hasModuleAccess(currentUser, 'mps');
   const fordPermitted = true;
+  const dailyMdPermitted = isSuperadmin || !currentUser || hasModuleAccess(currentUser, 'daily_md');
 
   const handleLaunchSFC = () => {
     if (!sfcPermitted) {
@@ -82,6 +85,14 @@ export default function LandingPage({
       return;
     }
     onLaunchMPS();
+  };
+
+  const handleLaunchDailyMd = () => {
+    if (!dailyMdPermitted) {
+      setDeniedModule('Daily MD Report & Executive MIS');
+      return;
+    }
+    onLaunchDailyMd?.();
   };
 
   const handleLogout = async () => {
@@ -143,6 +154,18 @@ export default function LandingPage({
       permitted: fordPermitted,
       onOpen: () => onLaunchFord?.(),
     },
+    {
+      key: 'daily-md',
+      buttonId: 'launch-daily-md-btn',
+      name: 'Daily MD Report',
+      description: 'Executive Production Summary II, CRM weekly rollover, RMPM monitoring, 4M escalations, and manpower attendance.',
+      countLabel: '8 views',
+      toolsSummary: 'Executive summary · 4M register · RMPM · CRM · Manpower',
+      actionLabel: 'Open Daily MD Report',
+      icon: FileSpreadsheet,
+      permitted: dailyMdPermitted,
+      onOpen: handleLaunchDailyMd,
+    },
   ];
 
   const permittedCount = workspaces.filter((w) => w.permitted).length;
@@ -157,6 +180,7 @@ export default function LandingPage({
         onLaunchDWM={handleLaunchDWM}
         onLaunchMPS={handleLaunchMPS}
         onLaunchFord={onLaunchFord}
+        onLaunchDailyMd={handleLaunchDailyMd}
         onShowStagedNotice={showModuleNotice}
         onNavigateToSuperadmin={onNavigateToSuperadmin}
         onOpenNotifications={() => setShowNotifications(true)}
@@ -190,7 +214,7 @@ export default function LandingPage({
             tone={permittedCount === workspaces.length ? 'ok' : 'neutral'}
             hint={roleBadge.label}
           />
-          <Stat label="Integrated plant tools" value={18} hint="Applications, workflows, and stations" />
+          <Stat label="Integrated plant tools" value={26} hint="Applications, workflows, stations, and MIS views" />
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">

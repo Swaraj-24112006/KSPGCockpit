@@ -1,6 +1,7 @@
 import React from 'react';
 import { ArrowRight, Bell, ChevronUp } from 'lucide-react';
-import { UserRole, USER_ROLES } from '../../types';
+import { Badge, Button, Card } from '../../../../ui';
+import { USER_ROLES, UserRole } from '../../types';
 import { RoleTaskItem } from './mondayReviewModels';
 
 interface MondayReviewRoleRadarProps {
@@ -20,112 +21,100 @@ export const MondayReviewRoleRadar: React.FC<MondayReviewRoleRadarProps> = ({
   onSelectRole,
   onClose
 }) => {
+  const priorityTone = (
+    color: RoleTaskItem['priorityColor']
+  ): 'danger' | 'warn' | 'ok' | 'info' => {
+    if (color === 'rose') return 'danger';
+    if (color === 'amber') return 'warn';
+    if (color === 'emerald') return 'ok';
+    return 'info';
+  };
+
   return (
-    <div className="bg-gradient-to-r from-slate-900 via-slate-800 to-indigo-950 text-white rounded-lg p-3 border border-slate-700 shadow-md animate-in fade-in duration-200">
-      {/* Radar Section Header */}
-      <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-slate-700/60">
+    <Card stripe="warn" className="bg-sunken p-3 space-y-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-line">
         <div className="flex items-center gap-2.5">
-          <div className="w-7 h-7 rounded-full bg-amber-400/20 border border-amber-400/40 flex items-center justify-center text-amber-300">
-            <Bell className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
+          <div className="w-7 h-7 rounded-full bg-warn-tint flex items-center justify-center text-warn-ink shrink-0">
+            <Bell className="w-3.5 h-3.5" />
           </div>
           <div>
-            <div className="flex items-center gap-2">
-              <h4 className="font-bold text-xs tracking-wide text-white uppercase">
-                {currentRoleLabel} Attention Radar
+            <div className="flex flex-wrap items-center gap-2">
+              <h4 className="font-semibold text-xs text-ink">
+                {currentRoleLabel} attention radar
               </h4>
-              <span className="px-1.5 py-0.5 rounded-full text-xs font-bold bg-rose-500/30 text-rose-300 border border-rose-400/40">
-                {roleTasks.length} Urgent Action Items
-              </span>
+              <Badge tone="danger">
+                <span className="tabular-nums">{roleTasks.length} urgent action items</span>
+              </Badge>
             </div>
-            <p className="text-xs text-slate-300 mt-0.5">
-              Immediate high-priority tasks requiring your review, execution, or sign-off for Week {weekNo}.
+            <p className="text-xs text-ink-muted mt-0.5 tabular-nums">
+              Immediate high-priority tasks requiring your review, execution, or sign-off for Week{' '}
+              {weekNo}.
             </p>
           </div>
         </div>
 
-        {/* Quick Role Switch Tabs & Collapse Button */}
-        <div className="flex items-center gap-1 bg-slate-800/80 p-1 rounded-md border border-slate-700 text-xs">
-          <span className="text-slate-400 px-1 font-medium">Switch Role:</span>
+        <div className="flex items-center gap-1 bg-surface p-1 rounded-lg border border-line text-xs">
+          <span className="text-ink-muted px-1 font-medium">Switch role:</span>
           {USER_ROLES.map((r) => (
-            <button
+            <Button
               key={r.id}
+              type="button"
+              variant={currentRole === r.id ? 'primary' : 'ghost'}
+              size="sm"
               onClick={() => onSelectRole && onSelectRole(r.id)}
-              className={`px-2 py-0.5 rounded transition-all cursor-pointer font-medium ${
-                currentRole === r.id
-                  ? 'bg-amber-400 text-slate-950 font-bold shadow-xs'
-                  : 'text-slate-300 hover:text-white hover:bg-slate-700/50'
-              }`}
             >
               {r.shortLabel}
-            </button>
+            </Button>
           ))}
-          <button
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
             onClick={onClose}
-            className="ml-1 p-1 text-slate-400 hover:text-white rounded hover:bg-slate-700/50 cursor-pointer"
-            title="Collapse Notification Section"
+            title="Collapse notification section"
+            aria-label="Collapse notification section"
           >
             <ChevronUp className="w-3.5 h-3.5" />
-          </button>
+          </Button>
         </div>
       </div>
 
-      {/* 3 Prominent Action Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5 pt-2.5">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
         {roleTasks.map((task) => {
           const TaskIcon = task.icon;
+          const tone = priorityTone(task.priorityColor);
           return (
-            <div
-              key={task.id}
-              className="bg-slate-800/90 hover:bg-slate-800 rounded-lg p-2.5 border border-slate-700 flex flex-col justify-between transition-all hover:border-slate-500 shadow-xs"
-            >
+            <Card key={task.id} className="p-2.5 flex flex-col justify-between">
               <div>
                 <div className="flex items-center justify-between gap-1 mb-1.5">
-                  <span
-                    className={`px-1.5 py-0.5 rounded text-xs font-bold tracking-wider uppercase border ${
-                      task.priorityColor === 'rose'
-                        ? 'bg-rose-950/70 text-rose-300 border-rose-800'
-                        : task.priorityColor === 'amber'
-                        ? 'bg-amber-950/70 text-amber-300 border-amber-800'
-                        : task.priorityColor === 'emerald'
-                        ? 'bg-emerald-950/70 text-emerald-300 border-emerald-800'
-                        : task.priorityColor === 'purple'
-                        ? 'bg-purple-950/70 text-purple-300 border-purple-800'
-                        : 'bg-blue-950/70 text-blue-300 border-blue-800'
-                    }`}
-                  >
-                    {task.priority}
-                  </span>
-                  <span className="font-mono text-xs font-bold text-amber-300">
+                  <Badge tone={tone}>{task.priority}</Badge>
+                  <span className="tabular-nums text-xs font-semibold text-brand-ink">
                     {task.metric}
                   </span>
                 </div>
-                <h5 className="font-bold text-xs text-white flex items-center gap-1.5">
-                  <TaskIcon className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                <h5 className="font-semibold text-xs text-ink flex items-center gap-1.5">
+                  <TaskIcon className="w-3.5 h-3.5 text-brand shrink-0" />
                   <span>{task.title}</span>
                 </h5>
-                <p className="text-xs text-slate-300 mt-1 leading-snug">
-                  {task.description}
-                </p>
+                <p className="text-xs text-ink-muted mt-1 leading-snug">{task.description}</p>
               </div>
 
-              <div className="mt-2.5 pt-2 border-t border-slate-700/60 flex items-center justify-end">
-                <button
+              <div className="mt-2.5 pt-2 border-t border-line flex items-center justify-end">
+                <Button
+                  type="button"
+                  variant={task.actionDisabled ? 'secondary' : 'primary'}
+                  size="sm"
                   onClick={task.onAction}
                   disabled={task.actionDisabled}
-                  className={`flex items-center gap-1 px-2.5 py-1 rounded text-xs font-bold transition-all cursor-pointer ${
-                    task.actionDisabled
-                      ? 'bg-slate-700 text-slate-400 cursor-not-allowed'
-                      : 'bg-amber-400 hover:bg-amber-300 text-slate-950 shadow-xs active:scale-98'
-                  }`}
                 >
                   <span>{task.actionLabel}</span>
                   <ArrowRight className="w-3 h-3" />
-                </button>
+                </Button>
               </div>
-            </div>
+            </Card>
           );
         })}
       </div>
-    </div>
+    </Card>
   );
 };

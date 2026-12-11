@@ -12,3 +12,4 @@ modules/kaizen
 modules/ppsr
 modules/checklist
 modules/ford
+modules/mps

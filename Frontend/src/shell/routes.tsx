@@ -11,6 +11,7 @@ const DwmDashboard = lazy(() => import('../modules/dwm/DwmDashboard'));
 const ChecklistModule = lazy(() => import('../modules/checklist/ChecklistModule'));
 const MpsModule = lazy(() => import('../modules/mps/MpsModule'));
 const FordModule = lazy(() => import('../modules/ford/FordModule'));
+const DailyMdReportModule = lazy(() => import('../modules/daily-md-report/DailyMdReportModule'));
 const App = lazy(() => import('../App'));
 
 const Fallback = () => (
@@ -45,6 +46,7 @@ function LandingRoute() {
       onLaunchDWM={() => navigate('/dwm')}
       onLaunchMPS={() => navigate('/mps')}
       onLaunchFord={() => navigate('/ford')}
+      onLaunchDailyMd={() => navigate('/daily-md')}
       onLogout={handleLogout}
       onNavigateToSuperadmin={() => navigate('/admin')}
     />
@@ -67,6 +69,7 @@ function AdminRoute() {
         onNavigateToMps={() => navigate('/mps')}
         onNavigateToChecklist={() => navigate('/checklist')}
         onNavigateToFord={() => navigate('/ford')}
+        onNavigateToDailyMd={() => navigate('/daily-md')}
       />
     </ModuleGuard>
   );
@@ -143,6 +146,24 @@ function FordRoute() {
   );
 }
 
+function DailyMdRoute() {
+  const navigate = useNavigate();
+  const handleLogout = async () => {
+    await authLogout();
+    navigate('/login', { replace: true });
+  };
+  return (
+    <ModuleGuard module="daily_md" label="Daily MD Report & Executive MIS">
+      <DailyMdReportModule
+        currentUser={getUser()}
+        onBackToLanding={() => navigate('/')}
+        onLogout={handleLogout}
+        onNavigateToSuperadmin={() => navigate('/admin')}
+      />
+    </ModuleGuard>
+  );
+}
+
 const wrap = (el: ReactNode) => <Suspense fallback={<Fallback />}>{el}</Suspense>;
 
 export const router = createHashRouter([
@@ -156,6 +177,7 @@ export const router = createHashRouter([
       { path: '/checklist', element: wrap(<ChecklistRoute />) },
       { path: '/mps', element: wrap(<MpsRoute />) },
       { path: '/ford', element: wrap(<FordRoute />) },
+      { path: '/daily-md', element: wrap(<DailyMdRoute />) },
       { path: '/sfc', element: <Navigate to="/sfc/global-dashboard" replace /> },
       { path: '/sfc/:module', element: wrap(<App />) },
       { path: '/sfc/:module/:tab', element: wrap(<App />) },
