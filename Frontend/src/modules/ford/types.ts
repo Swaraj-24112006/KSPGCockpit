@@ -155,6 +155,7 @@ export const BOX_STATUS_CONFIG: Record<
     labelEn: string;
     labelDe: string;
     shortLabel: string;
+    tone: 'ok' | 'info' | 'warn';
     badgeBg: string;
     badgeText: string;
     badgeBorder: string;
@@ -168,10 +169,11 @@ export const BOX_STATUS_CONFIG: Record<
     labelEn: 'In Warehouse',
     labelDe: 'Im Werk-Lager',
     shortLabel: 'In Warehouse',
-    badgeBg: 'bg-emerald-50',
-    badgeText: 'text-emerald-800',
-    badgeBorder: 'border-emerald-200',
-    badgeClass: 'bg-emerald-50 text-emerald-800 border-emerald-200',
+    tone: 'ok',
+    badgeBg: 'bg-ok-tint',
+    badgeText: 'text-ok-ink',
+    badgeBorder: 'border-ok/30',
+    badgeClass: 'bg-ok-tint text-ok-ink border-ok/30',
     stageIndex: 1,
     stageDescription: '1st Status: Scanned & stored in Factory Warehouse'
   },
@@ -180,10 +182,11 @@ export const BOX_STATUS_CONFIG: Record<
     labelEn: 'In Transit / Delivered to Customer',
     labelDe: 'Im Transit / An OEM-Kunden geliefert',
     shortLabel: 'In Transit / Delivered',
-    badgeBg: 'bg-blue-50',
-    badgeText: 'text-blue-800',
-    badgeBorder: 'border-blue-200',
-    badgeClass: 'bg-blue-50 text-blue-800 border-blue-200',
+    tone: 'info',
+    badgeBg: 'bg-brand-tint',
+    badgeText: 'text-brand-ink',
+    badgeBorder: 'border-brand/30',
+    badgeClass: 'bg-brand-tint text-brand-ink border-brand/30',
     stageIndex: 2,
     stageDescription: '2nd Status (Direct Sale): Dispatched directly to OEM customer'
   },
@@ -192,10 +195,11 @@ export const BOX_STATUS_CONFIG: Record<
     labelEn: 'Intransit / Sister Concern Warehouse',
     labelDe: 'Im Transit / Lager Schwestergesellschaft',
     shortLabel: 'Intransit / Sister Concern',
-    badgeBg: 'bg-amber-50',
-    badgeText: 'text-amber-800',
-    badgeBorder: 'border-amber-200',
-    badgeClass: 'bg-amber-50 text-amber-800 border-amber-200',
+    tone: 'warn',
+    badgeBg: 'bg-warn-tint',
+    badgeText: 'text-warn-ink',
+    badgeBorder: 'border-warn/30',
+    badgeClass: 'bg-warn-tint text-warn-ink border-warn/30',
     stageIndex: 2,
     stageDescription: 'Intercompany: Dispatched from Pune ➔ Intransit / Sister Concern Warehouse (Ready for Customer Dispatch)'
   },
@@ -204,10 +208,11 @@ export const BOX_STATUS_CONFIG: Record<
     labelEn: 'Intransit / Sister Concern Warehouse',
     labelDe: 'Im Transit / Lager Schwestergesellschaft',
     shortLabel: 'Intransit / Sister Concern',
-    badgeBg: 'bg-amber-50',
-    badgeText: 'text-amber-800',
-    badgeBorder: 'border-amber-200',
-    badgeClass: 'bg-amber-50 text-amber-800 border-amber-200',
+    tone: 'warn',
+    badgeBg: 'bg-warn-tint',
+    badgeText: 'text-warn-ink',
+    badgeBorder: 'border-warn/30',
+    badgeClass: 'bg-warn-tint text-warn-ink border-warn/30',
     stageIndex: 2,
     stageDescription: 'Intercompany: Intransit / Sister Concern Warehouse (Ready for Customer Dispatch)'
   },
@@ -216,10 +221,11 @@ export const BOX_STATUS_CONFIG: Record<
     labelEn: 'In Transit / Delivered to Customer',
     labelDe: 'Im Transit / Geliefert an Endkunden',
     shortLabel: 'In Transit / Delivered',
-    badgeBg: 'bg-indigo-50',
-    badgeText: 'text-indigo-800',
-    badgeBorder: 'border-indigo-200',
-    badgeClass: 'bg-indigo-50 text-indigo-800 border-indigo-200',
+    tone: 'info',
+    badgeBg: 'bg-brand-tint',
+    badgeText: 'text-brand-ink',
+    badgeBorder: 'border-brand/30',
+    badgeClass: 'bg-brand-tint text-brand-ink border-brand/30',
     stageIndex: 3,
     stageDescription: 'Intercompany Stage 2: Dispatched from Sister Concern to Final Customer'
   }

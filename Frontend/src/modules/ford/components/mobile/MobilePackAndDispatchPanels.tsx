@@ -1,12 +1,21 @@
 import React from 'react';
 import {
   ArrowRight,
-  CheckCircle2,
+  ListChecks,
   Plus,
   Scan,
-  Sparkles,
-  Trash2
+  Trash2,
+  X
 } from 'lucide-react';
+import {
+  Badge,
+  Banner,
+  Button,
+  Card,
+  EmptyState,
+  Field,
+  Select
+} from '../../../../ui';
 import { CustomerMaster, DispatchBatch, MotherBox, ProductMaster } from '../../types';
 import { playScanBeep } from '../../utils/qrUtils';
 import { TerminalMode } from './mobileTypes';
@@ -41,81 +50,76 @@ export const MobilePackPanel: React.FC<MobilePackPanelProps> = ({
   packCapacity
 }) => (
   <div className="space-y-4">
-    {/* Workflow Guidance Banner when box is packed */}
     {lastPackedBox && (
-      <div className="p-3.5 bg-emerald-950/80 border border-emerald-500/60 rounded-2xl space-y-2 animate-fadeIn shadow-lg">
-        <div className="flex items-center gap-2 text-emerald-300 text-xs font-bold">
-          <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-          <span>{isGerman ? `Kiste ${lastPackedBox.id} versiegelt!` : `Mother Box ${lastPackedBox.id} Sealed!`}</span>
-        </div>
-        <p className="text-xs text-slate-300">
-          {isGerman
-            ? 'Status: Im Lager Pune. Wechseln Sie zu Schritt 2 für den Werks-Versand.'
-            : 'Status: In Pune Warehouse Stock. Continue directly to Step 2 (Factory Dispatch) to link with SAP Invoice.'}
-        </p>
-        <button
-          type="button"
-          onClick={() => {
-            setDispatchBoxIds((prev) => Array.from(new Set([...prev, lastPackedBox.id])));
-            setTerminalMode('dispatch');
-            setLastPackedBox(null);
-          }}
-          className="w-full py-2.5 px-3 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 shadow-md transition-all"
-        >
-          <span>{isGerman ? 'Weiter zu 2. Werks-Versand' : 'Proceed to Step 2: Factory Dispatch'}</span>
-          <ArrowRight className="w-3.5 h-3.5" />
-        </button>
-      </div>
+      <Banner
+        tone="ok"
+        title={isGerman ? `Kiste ${lastPackedBox.id} versiegelt` : `Mother box ${lastPackedBox.id} sealed`}
+        action={
+          <Button
+            variant="primary"
+            size="md"
+            onClick={() => {
+              setDispatchBoxIds((prev) => Array.from(new Set([...prev, lastPackedBox.id])));
+              setTerminalMode('dispatch');
+              setLastPackedBox(null);
+            }}
+            className="min-h-[44px]"
+          >
+            <span>{isGerman ? 'Weiter zu 2. Werks-Versand' : 'Proceed to Step 2: Factory dispatch'}</span>
+            <ArrowRight className="w-4 h-4" />
+          </Button>
+        }
+      >
+        {isGerman
+          ? 'Status: Im Lager Pune. Wechseln Sie zu Schritt 2 für den Werks-Versand.'
+          : 'Status: In Pune warehouse stock. Continue to Step 2 (Factory dispatch) to link with SAP invoice.'}
+      </Banner>
     )}
 
-    <div className="bg-slate-800/60 border border-slate-700/70 rounded-2xl p-3.5 space-y-3">
-      <div className="space-y-1">
-        <label className="text-xs text-slate-400 font-semibold block">
-          {isGerman ? 'Produkt für Kiste wählen:' : 'Select Product for Box:'}
-        </label>
-        <select
+    <Card className="space-y-3">
+      <Field label={isGerman ? 'Produkt für Kiste wählen' : 'Select product for box'}>
+        <Select
           value={packProductId}
           onChange={(e) => {
             setPackProductId(e.target.value);
             setPackSerials([]);
           }}
-          className="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-xl text-xs font-medium text-white focus:ring-2 focus:ring-blue-500 focus:outline-hidden"
         >
           {products.map((p) => (
             <option key={p.id} value={p.id}>
-              {p.name} ({p.partNumber}) · Std Pack: {p.boxCapacity} pcs
+              {p.name} ({p.partNumber}) · Std pack: {p.boxCapacity} pcs
             </option>
           ))}
-        </select>
-      </div>
+        </Select>
+      </Field>
 
-      {/* Progress towards capacity */}
       <div className="space-y-1.5">
-        <div className="flex justify-between text-xs font-bold">
-          <span className="text-slate-300">
-            {isGerman ? 'Gescannte Teile:' : 'Scanned Parts:'}
+        <div className="flex justify-between text-xs font-semibold">
+          <span className="text-ink-muted">
+            {isGerman ? 'Gescannte Teile' : 'Scanned parts'}
           </span>
-          <span className="font-mono text-blue-400">
+          <span className="font-code text-brand-ink tabular-nums">
             {packSerials.length} / {packCapacity}
           </span>
         </div>
-        <div className="w-full bg-slate-950 rounded-full h-2.5 overflow-hidden border border-slate-800">
+        <div className="w-full bg-sunken rounded-full h-2.5 overflow-hidden border border-line">
           <div
-            className="bg-blue-500 h-full transition-all duration-300"
+            className="bg-brand h-full transition-all duration-300"
             style={{ width: `${Math.min(100, (packSerials.length / packCapacity) * 100)}%` }}
           />
         </div>
       </div>
-    </div>
+    </Card>
 
-    {/* Scanned Serial list */}
     <div className="space-y-2">
-      <div className="flex items-center justify-between">
-        <span className="text-xs font-bold text-slate-300">
-          {isGerman ? 'Seriennummern in Kiste:' : 'Serials in Current Box:'}
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-xs font-semibold text-ink">
+          {isGerman ? 'Seriennummern in Kiste' : 'Serials in current box'}
         </span>
-        <button
-          type="button"
+        <Button
+          variant="secondary"
+          size="sm"
+          icon={ListChecks}
           onClick={() => {
             const dateCode = new Date().toISOString().slice(2, 10).replace(/-/g, '');
             const generated: string[] = [];
@@ -125,35 +129,37 @@ export const MobilePackPanel: React.FC<MobilePackPanelProps> = ({
             setPackSerials(generated);
             playScanBeep(true);
           }}
-          className="px-2.5 py-1 bg-indigo-900/60 hover:bg-indigo-900 text-indigo-300 border border-indigo-700 rounded-lg text-xs font-bold flex items-center gap-1"
         >
-          <Sparkles className="w-3 h-3 text-indigo-400" />
-          <span>{isGerman ? 'Auto-Füllen' : 'Simulate Fill'}</span>
-        </button>
+          {isGerman ? 'Auto-Füllen' : 'Simulate fill'}
+        </Button>
       </div>
 
       {packSerials.length === 0 ? (
-        <div className="p-6 text-center border-2 border-dashed border-slate-800 rounded-2xl text-slate-500">
-          <p className="text-xs">
-            {isGerman
-              ? 'Scannen Sie Teile-Etiketten, um die Kiste zu füllen'
-              : 'Scan individual finished part QR codes to fill the box'}
-          </p>
-        </div>
+        <Card>
+          <EmptyState
+            title={isGerman ? 'Keine Seriennummern gescannt' : 'No parts scanned yet'}
+            body={
+              isGerman
+                ? 'Scannen Sie Teile-Etiketten, um die Kiste zu füllen.'
+                : 'Scan individual finished part QR codes to fill the box.'
+            }
+          />
+        </Card>
       ) : (
-        <div className="max-h-48 overflow-y-auto border border-slate-800 rounded-xl p-2 bg-slate-950 flex flex-wrap gap-1.5">
+        <div className="max-h-48 overflow-y-auto border border-line rounded-lg p-2 bg-sunken flex flex-wrap gap-1.5">
           {packSerials.map((s, idx) => (
             <span
               key={`${s}-${idx}`}
-              className="px-2 py-0.5 bg-slate-800 border border-slate-700 rounded-md font-mono text-xs text-slate-200 flex items-center gap-1"
+              className="px-2 py-1 bg-surface border border-line rounded-md font-code text-xs text-ink flex items-center gap-1.5"
             >
               <span>{idx + 1}. {s}</span>
               <button
                 type="button"
+                aria-label={`Remove ${s}`}
                 onClick={() => setPackSerials((prev) => prev.filter((_, i) => i !== idx))}
-                className="text-slate-400 hover:text-red-400 font-bold ml-1"
+                className="text-ink-muted hover:text-danger-ink p-0.5 rounded"
               >
-                ×
+                <X className="w-3.5 h-3.5" />
               </button>
             </span>
           ))}
@@ -195,157 +201,145 @@ export const MobileDispatchPanel: React.FC<MobileDispatchPanelProps> = ({
   onOpenQuickPack
 }) => (
   <div className="space-y-4">
-    {/* Workflow Guidance Banner when dispatch completed */}
     {lastDispatchedBatch && (
-      <div className="p-3.5 bg-indigo-950/80 border border-indigo-500/60 rounded-2xl space-y-2 animate-fadeIn shadow-lg">
-        <div className="flex items-center gap-2 text-indigo-300 text-xs font-bold">
-          <CheckCircle2 className="w-4 h-4 text-indigo-400 shrink-0" />
-          <span>
-            {isGerman
-              ? `Sendung ${lastDispatchedBatch.invoiceNumber} abgeschlossen!`
-              : `Factory Dispatch ${lastDispatchedBatch.invoiceNumber} Completed!`}
-          </span>
-        </div>
-        {lastDispatchedBatch.dispatchType === 'SISTER_CONCERN' ? (
-          <>
-            <p className="text-xs text-slate-300">
-              {isGerman
-                ? 'Status: Intransit / Schwestergesellschaft Lager. Jetzt am Tor der Schwestergesellschaft erfassen.'
-                : 'Status: Intransit / Sister Concern Warehouse. Next, switch to Sister Concern to receive truck at dock.'}
-            </p>
-            <button
-              type="button"
+      <Banner
+        tone="ok"
+        title={
+          isGerman
+            ? `Sendung ${lastDispatchedBatch.invoiceNumber} abgeschlossen`
+            : `Factory dispatch ${lastDispatchedBatch.invoiceNumber} completed`
+        }
+        action={
+          lastDispatchedBatch.dispatchType === 'SISTER_CONCERN' ? (
+            <Button
+              variant="primary"
+              size="md"
               onClick={() => {
                 setTerminalMode('sister');
                 setSisterSubMode('inward');
                 setLastDispatchedBatch(null);
               }}
-              className="w-full py-2.5 px-3 bg-purple-600 hover:bg-purple-500 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 shadow-md transition-all"
+              className="min-h-[44px]"
             >
-              <span>{isGerman ? 'Weiter zu 3. Schwester-Dock (Wareneingang)' : 'Proceed to Step 3: Sister Concern Intake'}</span>
-              <ArrowRight className="w-3.5 h-3.5" />
-            </button>
-          </>
-        ) : (
-          <>
-            <p className="text-xs text-slate-300">
-              {isGerman
-                ? 'Direkt an OEM geliefert. Weiter zur Audit-Rückverfolgung.'
-                : 'Direct OEM dispatch completed. Proceed to Step 4 for full genealogy and pedigree audit.'}
-            </p>
-            <button
-              type="button"
+              <span>{isGerman ? 'Weiter zu 3. Schwester-Dock' : 'Proceed to Step 3: Sister concern intake'}</span>
+              <ArrowRight className="w-4 h-4" />
+            </Button>
+          ) : (
+            <Button
+              variant="primary"
+              size="md"
               onClick={() => {
                 setTerminalMode('audit');
                 setLastDispatchedBatch(null);
               }}
-              className="w-full py-2.5 px-3 bg-amber-600 hover:bg-amber-500 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 shadow-md transition-all"
+              className="min-h-[44px]"
             >
-              <span>{isGerman ? 'Weiter zu 4. Schnell-Audit' : 'Proceed to Step 4: QA Audit Trace'}</span>
-              <ArrowRight className="w-3.5 h-3.5" />
-            </button>
-          </>
-        )}
-      </div>
+              <span>{isGerman ? 'Weiter zu 4. Schnell-Audit' : 'Proceed to Step 4: QA audit trace'}</span>
+              <ArrowRight className="w-4 h-4" />
+            </Button>
+          )
+        }
+      >
+        {lastDispatchedBatch.dispatchType === 'SISTER_CONCERN'
+          ? isGerman
+            ? 'Status: Intransit / Schwestergesellschaft Lager. Jetzt am Tor der Schwestergesellschaft erfassen.'
+            : 'Status: In transit to sister concern warehouse. Switch to Sister concern to receive truck at dock.'
+          : isGerman
+            ? 'Direkt an OEM geliefert. Weiter zur Audit-Rückverfolgung.'
+            : 'Direct OEM dispatch completed. Proceed to Step 4 for full genealogy and pedigree audit.'}
+      </Banner>
     )}
 
-    <div className="bg-slate-800/60 border border-slate-700/70 rounded-2xl p-3.5 space-y-3">
-      <div className="flex items-center justify-between">
-        <span className="text-xs font-bold text-slate-300">
-          {isGerman ? 'Versand-Parameter' : 'Dispatch Parameters'}
+    <Card className="space-y-3">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-xs font-semibold text-ink">
+          {isGerman ? 'Versand-Parameter' : 'Dispatch parameters'}
         </span>
-        <span className="text-xs font-mono text-indigo-400">{dispatchInvoice}</span>
+        <Badge tone="info" className="font-code">{dispatchInvoice}</Badge>
       </div>
 
-      {/* Customer Selection */}
-      <div className="space-y-1">
-        <label className="text-xs text-slate-400 font-semibold block">
-          {isGerman ? 'Empfänger auswählen:' : 'Select Recipient:'}
-        </label>
-        <select
+      <Field label={isGerman ? 'Empfänger auswählen' : 'Select recipient'}>
+        <Select
           value={dispatchCustomerId}
           onChange={(e) => setDispatchCustomerId(e.target.value)}
-          className="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-xl text-xs font-medium text-white focus:ring-2 focus:ring-indigo-500 focus:outline-hidden"
         >
           {customers.map((c) => (
             <option key={c.id} value={c.id}>
               {c.name} {c.isSisterConcern ? '(Sister Concern)' : '(Direct OEM)'}
             </option>
           ))}
-        </select>
-      </div>
-    </div>
+        </Select>
+      </Field>
+    </Card>
 
-    {/* Scanned Boxes Batch List */}
     <div className="space-y-2">
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <span className="text-xs font-bold text-slate-200">
-            {isGerman ? 'Gescannte Kisten:' : 'Scanned Boxes for Customer:'}
+          <span className="text-xs font-semibold text-ink">
+            {isGerman ? 'Gescannte Kisten' : 'Scanned boxes for customer'}
           </span>
-          <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-indigo-600 text-white">
-            {dispatchBoxIds.length}
-          </span>
+          <Badge tone="info">{dispatchBoxIds.length}</Badge>
         </div>
 
-        {/* Quick Pack & Add New Box on Mobile */}
-        <button
-          type="button"
+        <Button
+          variant="secondary"
+          size="sm"
+          icon={Plus}
           onClick={onOpenQuickPack}
-          className="px-2.5 py-1.5 bg-blue-600/80 hover:bg-blue-600 text-white rounded-lg text-xs font-bold flex items-center gap-1 transition-colors"
+          className="min-h-[40px]"
         >
-          <Plus className="w-3.5 h-3.5" />
-          <span>{isGerman ? '+ Neue Kiste' : '+ New Box'}</span>
-        </button>
+          {isGerman ? 'Neue Kiste' : 'New box'}
+        </Button>
       </div>
 
       {dispatchBoxIds.length === 0 ? (
-        <div className="p-8 text-center border-2 border-dashed border-slate-800 rounded-2xl text-slate-500 space-y-2">
-          <Scan className="w-8 h-8 mx-auto text-slate-600" />
-          <p className="text-xs font-semibold text-slate-400">
-            {isGerman
-              ? 'Halten Sie Kisten-QR-Codes nacheinander vor die Kamera'
-              : 'Scan multiple mother boxes in sequence'}
-          </p>
-          <p className="text-xs text-slate-500">
-            {isGerman
-              ? 'Jeder Scan wird sofort mit Signalton hinzugefügt'
-              : 'Each box is verified & added with sound and haptics'}
-          </p>
-        </div>
+        <Card>
+          <div className="text-center space-y-1 py-2">
+            <Scan className="w-7 h-7 mx-auto text-ink-muted" />
+            <p className="text-xs font-semibold text-ink">
+              {isGerman
+                ? 'Halten Sie Kisten-QR-Codes nacheinander vor die Kamera'
+                : 'Scan multiple mother boxes in sequence'}
+            </p>
+            <p className="text-xs text-ink-muted">
+              {isGerman
+                ? 'Jeder Scan wird sofort mit Signalton hinzugefügt'
+                : 'Each box is verified and added with sound and haptics'}
+            </p>
+          </div>
+        </Card>
       ) : (
-        <div className="space-y-2 max-h-52 overflow-y-auto">
+        <Card padding="none" className="max-h-52 overflow-y-auto divide-y divide-line">
           {dispatchBoxIds.map((boxId, index) => {
             const box = boxes.find((b) => b.id === boxId);
             return (
               <div
                 key={`${boxId}-${index}`}
-                className="bg-slate-800/80 border border-slate-700/80 rounded-xl p-2.5 flex items-center justify-between"
+                className="p-2.5 flex items-center justify-between gap-2 bg-surface"
               >
-                <div className="flex items-center gap-2.5">
-                  <span className="w-5 h-5 rounded-full bg-indigo-900 text-indigo-200 text-xs font-bold flex items-center justify-center">
-                    {index + 1}
-                  </span>
-                  <div>
-                    <span className="font-mono font-bold text-xs text-white block">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <Badge tone="info">{index + 1}</Badge>
+                  <div className="min-w-0">
+                    <span className="font-code font-semibold text-xs text-ink block truncate">
                       {boxId}
                     </span>
-                    <span className="text-xs text-slate-400">
+                    <span className="text-xs text-ink-muted block truncate">
                       {box?.productName || 'FG Parts'} · {box?.itemSerials.length || 0} pcs
                     </span>
                   </div>
                 </div>
-                <button
-                  type="button"
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  icon={Trash2}
+                  aria-label={`Remove box ${boxId}`}
                   onClick={() => setDispatchBoxIds((prev) => prev.filter((id) => id !== boxId))}
-                  className="p-1.5 text-slate-400 hover:text-red-400 transition-colors"
-                >
-                  <Trash2 className="w-4 h-4" />
-                </button>
+                  className="text-ink-muted hover:text-danger-ink shrink-0"
+                />
               </div>
             );
           })}
-        </div>
+        </Card>
       )}
     </div>
   </div>

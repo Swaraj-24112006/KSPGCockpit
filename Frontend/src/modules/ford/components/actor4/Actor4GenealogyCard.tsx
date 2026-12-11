@@ -1,6 +1,7 @@
 import React from 'react';
 import { Box, Building, Truck } from 'lucide-react';
 import { FGProduct, MotherBox } from '../../types';
+import { Card } from '../../../../ui';
 
 interface Actor4GenealogyCardProps {
   item: FGProduct;
@@ -9,88 +10,84 @@ interface Actor4GenealogyCardProps {
 
 export const Actor4GenealogyCard: React.FC<Actor4GenealogyCardProps> = ({ item, boxMap }) => {
   const parentBox = item.boxId ? boxMap.get(item.boxId) : null;
-  const finalCustomer = parentBox?.finalCustomerName || parentBox?.initialRecipientName || 'Pending Dispatch';
+  const finalCustomer = parentBox?.finalCustomerName || parentBox?.initialRecipientName || 'Pending dispatch';
   const isIntercompany = parentBox?.dispatchType === 'SISTER_CONCERN';
 
   return (
-    <div className="bg-white rounded-xl p-5 border border-red-200 shadow-xs space-y-3">
-      <div className="flex items-center justify-between border-b border-red-100 pb-2">
+    <Card stripe="danger" className="space-y-3">
+      <div className="flex items-center justify-between border-b border-line pb-2">
         <div className="flex items-center gap-2">
-          <span className="w-2 h-2 rounded-full bg-red-600 animate-ping" />
-          <h3 className="text-xs font-bold uppercase tracking-wider text-red-950">
-            Complete End-to-End Product Pedigree & Genealogy
+          <span className="w-2 h-2 rounded-full bg-danger shrink-0" aria-hidden="true" />
+          <h3 className="text-sm font-semibold text-ink">
+            Complete end-to-end product pedigree &amp; genealogy
           </h3>
         </div>
-        <span className="text-xs font-mono font-bold text-slate-700">
+        <span className="text-xs font-code font-semibold text-ink">
           Serial: {item.serialNumber}
         </span>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4 text-xs pt-1">
-        {/* 1. Production */}
-        <div className="p-3 bg-slate-50 rounded-lg border border-slate-200 space-y-1">
-          <div className="flex items-center gap-1.5 text-blue-700 font-bold text-xs uppercase">
-            <Box className="w-3.5 h-3.5" /> 1. Production Line
+        <Card padding="none" className="p-3 bg-sunken space-y-1">
+          <div className="flex items-center gap-1.5 text-brand-ink font-semibold text-xs">
+            <Box className="w-3.5 h-3.5" /> 1. Production line
           </div>
-          <p className="font-bold text-slate-900">{item.productName}</p>
-          <p className="font-mono text-xs text-slate-600">{item.partNumber}</p>
-          <div className="pt-1 border-t border-slate-200 text-xs text-slate-500">
-            <span>Prod Date: <strong>{item.productionDate}</strong></span>
+          <p className="font-semibold text-ink">{item.productName}</p>
+          <p className="font-code text-xs text-ink-muted">{item.partNumber}</p>
+          <div className="pt-1 border-t border-line text-ink-muted">
+            <span>Prod date: <strong className="font-semibold text-ink">{item.productionDate}</strong></span>
             <span className="block">Shift: {item.productionShift}</span>
           </div>
-        </div>
+        </Card>
 
-        {/* 2. Box Packaging */}
-        <div className="p-3 bg-slate-50 rounded-lg border border-slate-200 space-y-1">
-          <div className="flex items-center gap-1.5 text-indigo-700 font-bold text-xs uppercase">
-            <Box className="w-3.5 h-3.5" /> 2. Mother Box
+        <Card padding="none" className="p-3 bg-sunken space-y-1">
+          <div className="flex items-center gap-1.5 text-brand-ink font-semibold text-xs">
+            <Box className="w-3.5 h-3.5" /> 2. Mother box
           </div>
-          <p className="font-mono font-bold text-indigo-900">{item.boxId || 'Not Boxed'}</p>
-          <p className="text-xs text-slate-600">
+          <p className="font-code font-semibold text-ink">{item.boxId || 'Not boxed'}</p>
+          <p className="text-ink-muted tabular-nums">
             Capacity: {parentBox?.boxCapacity || 0} pcs ({parentBox?.itemSerials.length || 0} packed)
           </p>
-          <div className="pt-1 border-t border-slate-200 text-xs text-slate-500">
+          <div className="pt-1 border-t border-line text-ink-muted">
             <span>Packed on: {parentBox?.packedAt || 'N/A'}</span>
             <span className="block">By: {parentBox?.packedBy || 'N/A'}</span>
           </div>
-        </div>
+        </Card>
 
-        {/* 3. Factory Dispatch */}
-        <div className="p-3 bg-slate-50 rounded-lg border border-slate-200 space-y-1">
-          <div className="flex items-center gap-1.5 text-purple-700 font-bold text-xs uppercase">
-            <Truck className="w-3.5 h-3.5" /> 3. Factory Dispatch
+        <Card padding="none" className="p-3 bg-sunken space-y-1">
+          <div className="flex items-center gap-1.5 text-brand-ink font-semibold text-xs">
+            <Truck className="w-3.5 h-3.5" /> 3. Factory dispatch
           </div>
-          <p className="font-mono font-bold text-slate-900">
-            {parentBox?.factoryInvoiceNumber || 'Not Dispatched Yet'}
+          <p className="font-code font-semibold text-ink">
+            {parentBox?.factoryInvoiceNumber || 'Not dispatched yet'}
           </p>
-          <p className="text-xs font-semibold text-slate-700 truncate">
-            To: {parentBox?.initialRecipientName || 'In Stock'}
+          <p className="font-medium text-ink truncate">
+            To: {parentBox?.initialRecipientName || 'In stock'}
           </p>
-          <div className="pt-1 border-t border-slate-200 text-xs text-slate-500">
-            <span>Nature: {parentBox?.dispatchType === 'SISTER_CONCERN' ? 'Sister Concern Hub' : 'Direct OEM'}</span>
-            <span className="block">Dispatch Date: {parentBox?.factoryDispatchDate || 'N/A'}</span>
+          <div className="pt-1 border-t border-line text-ink-muted">
+            <span>Nature: {parentBox?.dispatchType === 'SISTER_CONCERN' ? 'Sister concern hub' : 'Direct OEM'}</span>
+            <span className="block">Dispatch date: {parentBox?.factoryDispatchDate || 'N/A'}</span>
           </div>
-        </div>
+        </Card>
 
-        {/* 4. Final Customer / Sister Concern */}
-        <div className="p-3 bg-red-50/60 rounded-lg border border-red-200 space-y-1">
-          <div className="flex items-center gap-1.5 text-red-700 font-bold text-xs uppercase">
-            <Building className="w-3.5 h-3.5" /> 4. Customer Marriage
+        <Card padding="none" className="p-3 bg-danger-tint/40 border-danger/30 space-y-1">
+          <div className="flex items-center gap-1.5 text-danger-ink font-semibold text-xs">
+            <Building className="w-3.5 h-3.5" /> 4. Customer marriage
           </div>
-          <p className="font-bold text-red-950 truncate">{finalCustomer}</p>
+          <p className="font-semibold text-ink truncate">{finalCustomer}</p>
           {isIntercompany && parentBox?.sisterConcernInvoiceNumber && (
-            <p className="font-mono text-xs text-purple-800">
+            <p className="font-code text-xs text-brand-ink">
               SC Inv: {parentBox.sisterConcernInvoiceNumber}
             </p>
           )}
-          <div className="pt-1 border-t border-red-200 text-xs text-slate-600">
-            <span>Current Status: <strong>{item.status.replace(/_/g, ' ')}</strong></span>
+          <div className="pt-1 border-t border-danger/20 text-ink-muted">
+            <span>Status: <strong className="font-semibold text-ink">{item.status.replace(/_/g, ' ')}</strong></span>
             {parentBox?.finalCustomerEmail && (
-              <span className="block font-mono truncate">Email: {parentBox.finalCustomerEmail}</span>
+              <span className="block font-code truncate">Email: {parentBox.finalCustomerEmail}</span>
             )}
           </div>
-        </div>
+        </Card>
       </div>
-    </div>
+    </Card>
   );
 };

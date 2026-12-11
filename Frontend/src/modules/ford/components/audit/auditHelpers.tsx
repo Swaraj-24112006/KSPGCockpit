@@ -8,6 +8,7 @@ import {
   Truck
 } from 'lucide-react';
 import { AuditActionType, AuditLogEntry } from '../../types';
+import type { BadgeTone } from '../../../../ui';
 
 export function exportAuditLogsCsv(processedLogs: AuditLogEntry[]) {
   const headers = [
@@ -47,63 +48,31 @@ export function exportAuditLogsCsv(processedLogs: AuditLogEntry[]) {
   document.body.removeChild(link);
 }
 
-export function getActionBadge(actionType: AuditActionType) {
+export function getActionBadge(actionType: AuditActionType): { icon: React.ReactNode; tone: BadgeTone } {
   switch (actionType) {
     case 'BOX_PACKED':
-      return {
-        icon: <Box className="w-3 h-3 text-emerald-600" />,
-        bg: 'bg-emerald-50 text-emerald-800 border-emerald-200'
-      };
+      return { icon: <Box className="w-3 h-3" />, tone: 'ok' };
     case 'ITEM_SCANNED':
-      return {
-        icon: <Tag className="w-3 h-3 text-teal-600" />,
-        bg: 'bg-teal-50 text-teal-800 border-teal-200'
-      };
+      return { icon: <Tag className="w-3 h-3" />, tone: 'info' };
     case 'FACTORY_DISPATCH_DIRECT':
-      return {
-        icon: <Truck className="w-3 h-3 text-blue-600" />,
-        bg: 'bg-blue-50 text-blue-800 border-blue-200'
-      };
+      return { icon: <Truck className="w-3 h-3" />, tone: 'info' };
     case 'FACTORY_DISPATCH_INTERCOMPANY':
-      return {
-        icon: <Truck className="w-3 h-3 text-amber-600" />,
-        bg: 'bg-amber-50 text-amber-800 border-amber-200'
-      };
+      return { icon: <Truck className="w-3 h-3" />, tone: 'warn' };
     case 'SISTER_CONCERN_RECEIVED':
-      return {
-        icon: <Building2 className="w-3 h-3 text-purple-600" />,
-        bg: 'bg-purple-50 text-purple-800 border-purple-200'
-      };
+      return { icon: <Building2 className="w-3 h-3" />, tone: 'warn' };
     case 'SISTER_CONCERN_DISPATCH':
-      return {
-        icon: <Truck className="w-3 h-3 text-indigo-600" />,
-        bg: 'bg-indigo-50 text-indigo-800 border-indigo-200'
-      };
+      return { icon: <Truck className="w-3 h-3" />, tone: 'info' };
     case 'QA_CONTAINMENT_ISSUED':
-      return {
-        icon: <AlertTriangle className="w-3 h-3 text-rose-600" />,
-        bg: 'bg-rose-50 text-rose-800 border-rose-200'
-      };
+      return { icon: <AlertTriangle className="w-3 h-3" />, tone: 'danger' };
     default:
-      return {
-        icon: <Database className="w-3 h-3 text-slate-600" />,
-        bg: 'bg-slate-100 text-slate-700 border-slate-200'
-      };
+      return { icon: <Database className="w-3 h-3" />, tone: 'neutral' };
   }
 }
 
-export function getStatusAfterBadge(status: string) {
-  if (status.includes('In Warehouse of Sister Concern')) {
-    return 'bg-purple-50 text-purple-800 border-purple-200';
-  }
-  if (status.includes('In Warehouse')) {
-    return 'bg-emerald-50 text-emerald-800 border-emerald-200';
-  }
-  if (status.includes('In Transit') || status.includes('Delivered')) {
-    return 'bg-blue-50 text-blue-800 border-blue-200';
-  }
-  if (status.includes('Quarantined')) {
-    return 'bg-rose-50 text-rose-800 border-rose-200';
-  }
-  return 'bg-slate-100 text-slate-700 border-slate-200';
+export function getStatusAfterTone(status: string): BadgeTone {
+  if (status.includes('Quarantined')) return 'danger';
+  if (status.includes('Sister Concern')) return 'warn';
+  if (status.includes('In Warehouse')) return 'ok';
+  if (status.includes('In Transit') || status.includes('Delivered')) return 'info';
+  return 'neutral';
 }

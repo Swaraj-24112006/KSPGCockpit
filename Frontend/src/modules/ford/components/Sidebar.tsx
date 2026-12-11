@@ -1,9 +1,9 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { useTraceability } from '../context/TraceabilityContext';
 import { useLanguage } from '../context/LanguageContext';
 import { ActiveActor } from '../types';
-import { COMPANY_INFO } from '../constants/company';
-import { SidebarInventorySummary, SidebarLanguageSelector } from './sidebar/SidebarSections';
+import { Badge, Button } from '../../../ui';
+import { cx } from '../../../lib/cx';
 import {
   Package,
   Truck,
@@ -13,21 +13,14 @@ import {
   ChevronLeft,
   ChevronRight,
   Barcode,
-  Globe,
   Pin,
   PinOff,
-  Layers,
-  CheckCircle2,
-  Menu,
   X,
-  Sparkles,
-  Info,
   FileText,
-  MapPin,
-  ClipboardList,
   Smartphone,
   LayoutDashboard
 } from 'lucide-react';
+import { SidebarInventorySummary, SidebarLanguageSelector } from './sidebar/SidebarSections';
 
 interface SidebarProps {
   onOpenMasterData: (tab?: 'products' | 'customers' | 'logs') => void;
@@ -52,7 +45,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
   const { language, setLanguage, t, isGerman } = useLanguage();
 
-  // Auto-collapsible sidebar: defaults to auto-collapsed (collapsed = true, expands on hover)
   const [isCollapsed, setIsCollapsed] = useState<boolean>(() => {
     try {
       const saved = localStorage.getItem('trace_sidebar_collapsed') || localStorage.getItem('autotrace_sidebar_collapsed');
@@ -62,11 +54,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
     }
   });
 
-  // Auto-collapse mode: when true, hovering temporarily expands the sidebar
   const [autoCollapseOnHover, setAutoCollapseOnHover] = useState<boolean>(true);
   const [isHovered, setIsHovered] = useState<boolean>(false);
 
-  // When auto-collapse mode is active and sidebar is collapsed, hovering expands it
   const isExpanded = !isCollapsed || (autoCollapseOnHover && isHovered);
 
   const toggleCollapse = () => {
@@ -78,8 +68,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
   };
 
   const packedReadyBoxes = boxes.filter((b) => b.status === 'PACKED_IN_STOCK').length;
-  const sisterConcernBoxes = boxes.filter((b) => b.status === 'IN_TRANSIT_SISTER_CONCERN' || b.status === 'AT_SISTER_CONCERN').length;
-  const dispatchedBoxes = boxes.filter((b) => b.status === 'DISPATCHED_DIRECT' || b.status === 'DISPATCHED_FINAL_CUSTOMER').length;
+  const sisterConcernBoxes = boxes.filter(
+    (b) => b.status === 'IN_TRANSIT_SISTER_CONCERN' || b.status === 'AT_SISTER_CONCERN'
+  ).length;
+  const dispatchedBoxes = boxes.filter(
+    (b) => b.status === 'DISPATCHED_DIRECT' || b.status === 'DISPATCHED_FINAL_CUSTOMER'
+  ).length;
 
   const navItems: {
     id: ActiveActor;
@@ -87,7 +81,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
     actorNum: string;
     role: string;
     icon: React.ReactNode;
-    color: string;
     badge?: number;
     description: string;
   }[] = [
@@ -96,194 +89,154 @@ export const Sidebar: React.FC<SidebarProps> = ({
       label: t.actor1Label,
       actorNum: '1',
       role: t.actor1Role,
-      icon: <Package className="w-5 h-5" />,
-      color: 'blue',
+      icon: <Package className="w-4 h-4 shrink-0" />,
       badge: packedReadyBoxes > 0 ? packedReadyBoxes : undefined,
-      description: isGerman ? 'FG-Serienscan & Kisten-Aggregation' : 'FG QR Scan & Box Aggregation'
+      description: isGerman ? 'FG-Serienscan & Kisten-Aggregation' : 'FG QR scan & box aggregation'
     },
     {
       id: 'actor2',
       label: t.actor2Label,
       actorNum: '2',
       role: t.actor2Role,
-      icon: <Truck className="w-5 h-5" />,
-      color: 'indigo',
+      icon: <Truck className="w-4 h-4 shrink-0" />,
       badge: packedReadyBoxes > 0 ? packedReadyBoxes : undefined,
-      description: isGerman ? 'SAP-Rechnung & Warenausgang' : 'SAP Invoice & Customer Marriage'
+      description: isGerman ? 'SAP-Rechnung & Warenausgang' : 'SAP invoice & customer marriage'
     },
     {
       id: 'actor3',
       label: t.actor3Label,
       actorNum: '3',
       role: t.actor3Role,
-      icon: <Building2 className="w-5 h-5" />,
-      color: 'purple',
+      icon: <Building2 className="w-4 h-4 shrink-0" />,
       badge: sisterConcernBoxes > 0 ? sisterConcernBoxes : undefined,
-      description: isGerman ? 'Konzernintern & DE-Regionalhub' : 'Intercompany Hub (DE-Stuttgart)'
+      description: isGerman ? 'Konzernintern & DE-Regionalhub' : 'Intercompany hub (DE-Stuttgart)'
     },
     {
       id: 'actor4',
       label: t.actor4Label,
       actorNum: '4',
       role: t.actor4Role,
-      icon: <ShieldAlert className="w-5 h-5" />,
-      color: 'red',
+      icon: <ShieldAlert className="w-4 h-4 shrink-0" />,
       badge: containmentNotices.length > 0 ? containmentNotices.length : undefined,
-      description: isGerman ? 'Rückverfolgung & Quarantäne' : 'Genealogy & Containment'
+      description: isGerman ? 'Rückverfolgung & Quarantäne' : 'Genealogy & containment'
     },
     {
       id: 'dashboard',
-      label: isGerman ? 'Dashboard' : 'Dashboard',
+      label: 'Dashboard',
       actorNum: '0',
       role: 'KPI',
-      icon: <LayoutDashboard className="w-5 h-5" />,
-      color: 'slate',
-      description: isGerman ? 'KPI-Übersicht' : 'Key Performance Indicators'
+      icon: <LayoutDashboard className="w-4 h-4 shrink-0" />,
+      description: isGerman ? 'KPI-Übersicht' : 'Key performance indicators'
     }
   ];
 
   return (
     <>
-      {/* Mobile Backdrop */}
       {isMobileOpen && (
         <div
           onClick={() => setIsMobileOpen(false)}
-          className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-40 lg:hidden transition-opacity"
+          className="fixed inset-0 bg-ink/40 z-40 lg:hidden"
         />
       )}
 
-      {/* Main Left-Hand Sidebar Container */}
       <aside
         onMouseEnter={() => {
-          if (isCollapsed && autoCollapseOnHover) {
-            setIsHovered(true);
-          }
+          if (isCollapsed && autoCollapseOnHover) setIsHovered(true);
         }}
         onMouseLeave={() => {
-          if (isCollapsed && autoCollapseOnHover) {
-            setIsHovered(false);
-          }
+          if (isCollapsed && autoCollapseOnHover) setIsHovered(false);
         }}
-        className={`fixed top-0 bottom-0 left-0 z-40 bg-slate-900 text-slate-100 flex flex-col border-r border-slate-800 transition-all duration-300 ease-in-out shadow-xl lg:static lg:shadow-none ${
-          isMobileOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
-        } ${
-          isExpanded ? 'w-72' : 'w-[72px]'
-        }`}
+        className={cx(
+          'fixed top-0 bottom-0 left-0 z-40 bg-surface text-ink flex flex-col border-r border-line transition-all duration-200 lg:static',
+          isMobileOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0',
+          isExpanded ? 'w-64' : 'w-14'
+        )}
       >
-        {/* Top Brand Header */}
-        <div className="h-16 flex items-center justify-between px-3.5 border-b border-slate-800 shrink-0 bg-slate-950/60">
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-600 flex items-center justify-center text-white shadow-md shrink-0">
-              <Barcode className="w-6 h-6" />
+        <div className="h-14 flex items-center justify-between px-2.5 border-b border-line shrink-0">
+          <div className="flex items-center gap-2 min-w-0">
+            <div className="w-8 h-8 rounded-md bg-brand-tint text-brand-ink flex items-center justify-center shrink-0">
+              <Barcode className="w-4 h-4" />
             </div>
 
             {isExpanded && (
-              <div className="min-w-0 animate-in fade-in duration-200">
+              <div className="min-w-0">
                 <div className="flex items-center gap-1.5">
-                  <span className="font-extrabold text-sm tracking-tight text-white uppercase truncate">
-                    {t.appTitle}
-                  </span>
-                  <span className="px-1.5 py-0.5 rounded text-xs font-bold bg-blue-500/20 text-blue-300 border border-blue-500/30">
-                    VDA / IATF
-                  </span>
+                  <span className="font-semibold text-sm text-ink truncate">{t.appTitle}</span>
+                  <Badge tone="neutral">VDA</Badge>
                 </div>
-                <p className="text-xs text-slate-400 truncate">
-                  {isGerman ? 'Automobil Rückverfolgung' : 'FG Traceability System'}
+                <p className="text-xs text-ink-muted truncate">
+                  {isGerman ? 'Automobil Rückverfolgung' : 'FG Traceability'}
                 </p>
               </div>
             )}
           </div>
 
-          {/* Desktop Collapse / Expand Toggle Button */}
-          <div className="hidden lg:flex items-center gap-1">
-            <button
+          <div className="hidden lg:flex items-center">
+            <Button
+              variant="ghost"
+              size="sm"
+              icon={isCollapsed ? ChevronRight : ChevronLeft}
               onClick={toggleCollapse}
-              title={isCollapsed ? (isGerman ? 'Seitenleiste fixieren / erweitern' : 'Expand sidebar') : (isGerman ? 'Seitenleiste minimieren' : 'Collapse sidebar')}
-              className="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white flex items-center justify-center transition-colors border border-slate-700/60 shadow-xs"
-            >
-              {isCollapsed ? <ChevronRight className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
-            </button>
+              title={isCollapsed ? (isGerman ? 'Erweitern' : 'Expand sidebar') : (isGerman ? 'Minimieren' : 'Collapse sidebar')}
+              aria-label="Toggle sidebar"
+            />
           </div>
 
-          {/* Mobile Close Button */}
-          <button
+          <Button
+            variant="ghost"
+            size="sm"
+            icon={X}
             onClick={() => setIsMobileOpen(false)}
-            className="lg:hidden w-8 h-8 rounded-lg bg-slate-800 text-slate-300 flex items-center justify-center"
-          >
-            <X className="w-4 h-4" />
-          </button>
+            className="lg:hidden"
+            aria-label="Close sidebar"
+          />
         </div>
 
-        {/* Scrollable Nav Area */}
-        <div className="flex-1 overflow-y-auto overflow-x-hidden py-4 px-2 space-y-6 scrollbar-thin scrollbar-thumb-slate-700">
-          
-          {/* Main Actors Section */}
-          <div className="space-y-1.5">
+        <div className="flex-1 overflow-y-auto overflow-x-hidden py-3 px-2 space-y-4">
+          <div className="space-y-1">
             {isExpanded && (
-              <div className="px-3 pb-1 flex items-center justify-between">
-                <span className="text-xs font-bold uppercase tracking-wider text-slate-400">
-                  {isGerman ? 'Arbeitsstationen / Akteure' : 'Traceability Actors'}
+              <div className="px-2 pb-1 flex items-center justify-between text-xs text-ink-muted">
+                <span className="font-medium">
+                  {isGerman ? 'Arbeitsstationen' : 'Stations'}
                 </span>
-                <span className="text-xs font-mono text-slate-500">
-                  4 Stages
-                </span>
+                <span className="tabular-nums">4 stages</span>
               </div>
             )}
 
-            <nav className="space-y-1" aria-label="Workflow Stations">
+            <nav className="space-y-1" aria-label="Workflow stations">
               {navItems.map((item) => {
                 const isActive = activeActor === item.id;
                 return (
                   <button
                     key={item.id}
+                    type="button"
                     onClick={() => {
                       setActiveActor(item.id);
                       setIsMobileOpen(false);
                     }}
                     title={`${item.label} (${item.role})`}
-                    className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-left transition-all relative group ${
-                      isActive
-                        ? 'bg-blue-600 text-white font-semibold shadow-md shadow-blue-600/20'
-                        : 'text-slate-300 hover:text-white hover:bg-slate-800/90'
-                    }`}
+                    className={cx(
+                      'w-full flex items-center gap-2.5 px-2.5 py-2 rounded-md text-left transition-colors relative cursor-pointer',
+                      isActive ? 'bg-brand-tint text-brand-ink font-semibold' : 'text-ink-muted hover:text-ink hover:bg-sunken'
+                    )}
                   >
-                    {/* Icon with colored badge */}
-                    <div
-                      className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105 ${
-                        isActive
-                          ? 'bg-white/20 text-white shadow-xs'
-                          : 'bg-slate-800/90 text-slate-300 group-hover:bg-slate-700'
-                      }`}
-                    >
-                      {item.icon}
-                    </div>
-
-                    {/* Actor Details (when expanded) */}
+                    {item.icon}
                     {isExpanded ? (
                       <div className="min-w-0 flex-1 leading-tight">
                         <div className="flex items-center justify-between gap-1">
-                          <span className="text-xs uppercase font-bold tracking-wider opacity-80">
+                          <span className="text-xs text-ink-muted">
                             {isGerman ? `Station ${item.actorNum}` : `Actor ${item.actorNum}`}
                           </span>
                           {typeof item.badge === 'number' && (
-                            <span
-                              className={`px-1.5 py-0.5 rounded-full text-xs font-bold ${
-                                isActive
-                                  ? 'bg-white text-blue-700'
-                                  : 'bg-slate-800 text-blue-400 border border-slate-700'
-                              }`}
-                            >
-                              {item.badge}
-                            </span>
+                            <Badge tone={isActive ? 'info' : 'neutral'}>{item.badge}</Badge>
                           )}
                         </div>
-                        <p className="text-xs font-bold truncate mt-0.5">{item.label}</p>
-                        <p className="text-xs opacity-70 truncate">{item.description}</p>
+                        <p className="text-xs font-semibold text-ink truncate mt-0.5">{item.label}</p>
+                        <p className="text-xs text-ink-muted truncate">{item.description}</p>
                       </div>
                     ) : (
-                      /* Badge overlay when collapsed */
                       typeof item.badge === 'number' && (
-                        <span className="absolute top-1.5 right-1.5 w-4 h-4 rounded-full bg-blue-500 text-white flex items-center justify-center text-xs font-bold shadow-xs">
+                        <span className="absolute top-1 right-1 w-4 h-4 rounded-full bg-brand text-white flex items-center justify-center text-xs font-semibold tabular-nums">
                           {item.badge}
                         </span>
                       )
@@ -294,33 +247,28 @@ export const Sidebar: React.FC<SidebarProps> = ({
             </nav>
           </div>
 
-          {/* Handheld Scanner / Mobile Terminal */}
           {onOpenMobileTerminal && (
-            <div className="pt-2 border-t border-slate-800/80">
+            <div className="pt-2 border-t border-line">
               <button
+                type="button"
                 onClick={() => {
                   onOpenMobileTerminal();
                   setIsMobileOpen(false);
                 }}
-                title={isGerman ? 'Handheld / Tablet Barcode-Terminal öffnen' : 'Open Handheld / Tablet Scanner Terminal'}
-                className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-left bg-emerald-950/40 hover:bg-emerald-900/60 border border-emerald-500/30 text-emerald-300 hover:text-emerald-100 transition-colors group relative"
+                title={isGerman ? 'Handheld Barcode-Terminal öffnen' : 'Open handheld scanner terminal'}
+                className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-md text-left bg-sunken hover:bg-brand-tint text-ink hover:text-brand-ink border border-line transition-colors cursor-pointer"
               >
-                <div className="w-9 h-9 rounded-lg bg-emerald-600/30 border border-emerald-500/50 text-emerald-300 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
-                  <Smartphone className="w-5 h-5 text-emerald-400" />
-                </div>
-
+                <Smartphone className="w-4 h-4 shrink-0 text-brand" />
                 {isExpanded && (
                   <div className="min-w-0 flex-1 leading-tight">
                     <div className="flex items-center justify-between gap-1">
-                      <p className="text-xs font-bold text-emerald-200 group-hover:text-white">
-                        {isGerman ? '📱 Mobil-Terminal' : '📱 Mobile / Tab Mode'}
+                      <p className="text-xs font-semibold truncate">
+                        {isGerman ? 'Mobil-Terminal' : 'Mobile / Tab mode'}
                       </p>
-                      <span className="px-1.5 py-0.2 rounded text-xs font-bold bg-emerald-500/30 text-emerald-300 border border-emerald-400/40">
-                        SCAN
-                      </span>
+                      <Badge tone="ok">Scan</Badge>
                     </div>
-                    <p className="text-xs text-emerald-300/80 truncate">
-                      {isGerman ? 'Direkter Barcode-Scan vor Ort' : 'Touchscreen direct scanning'}
+                    <p className="text-xs text-ink-muted truncate">
+                      {isGerman ? 'Direkter Barcode-Scan' : 'Touchscreen scanning'}
                     </p>
                   </div>
                 )}
@@ -328,70 +276,60 @@ export const Sidebar: React.FC<SidebarProps> = ({
             </div>
           )}
 
-          {/* Master Data Administration Menu */}
-          <div className="space-y-1.5 pt-2 border-t border-slate-800/80">
+          <div className="space-y-1 pt-2 border-t border-line">
             {isExpanded && (
-              <div className="px-3 pb-1">
-                <span className="text-xs font-bold uppercase tracking-wider text-slate-400">
-                  {isGerman ? 'Stammdaten & Konfiguration' : 'Master Data & Specs'}
+              <div className="px-2 pb-1">
+                <span className="text-xs font-medium text-ink-muted">
+                  {isGerman ? 'Stammdaten' : 'Master data'}
                 </span>
               </div>
             )}
 
             <button
+              type="button"
               onClick={() => {
                 onOpenMasterData('products');
                 setIsMobileOpen(false);
               }}
               title={t.masterDataBtn}
-              className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-left text-slate-300 hover:text-white hover:bg-slate-800/90 transition-colors group"
+              className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-md text-left text-ink-muted hover:text-ink hover:bg-sunken transition-colors cursor-pointer"
             >
-              <div className="w-9 h-9 rounded-lg bg-indigo-950/60 border border-indigo-500/30 text-indigo-400 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
-                <Database className="w-5 h-5" />
-              </div>
-
+              <Database className="w-4 h-4 shrink-0" />
               {isExpanded && (
                 <div className="min-w-0 flex-1 leading-tight">
-                  <p className="text-xs font-bold text-slate-200 group-hover:text-white">
-                    {t.masterDataBtn}
-                  </p>
-                  <p className="text-xs text-slate-400 truncate">
-                    {isGerman ? 'Kistenkapazität & Kundenstamm' : 'Box Capacities & OEM Master'}
+                  <p className="text-xs font-semibold text-ink truncate">{t.masterDataBtn}</p>
+                  <p className="text-xs text-ink-muted truncate">
+                    {isGerman ? 'Kistenkapazität & Kunden' : 'Box capacities & OEMs'}
                   </p>
                 </div>
               )}
             </button>
 
-            {/* Direct System Logs / Audit Trail Menu */}
             <button
+              type="button"
               onClick={() => {
                 onOpenMasterData('logs');
                 setIsMobileOpen(false);
               }}
-              title="System Logs & Traceability Audit Trail"
-              className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-left text-slate-300 hover:text-white hover:bg-slate-800/90 transition-colors group relative"
+              title="System logs & traceability audit trail"
+              className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-md text-left text-ink-muted hover:text-ink hover:bg-sunken transition-colors relative cursor-pointer"
             >
-              <div className="w-9 h-9 rounded-lg bg-emerald-950/60 border border-emerald-500/30 text-emerald-400 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
-                <FileText className="w-5 h-5" />
-              </div>
-
+              <FileText className="w-4 h-4 shrink-0" />
               {isExpanded ? (
                 <div className="min-w-0 flex-1 leading-tight">
                   <div className="flex items-center justify-between gap-1">
-                    <p className="text-xs font-bold text-slate-200 group-hover:text-white">
-                      {isGerman ? 'System-Protokolle' : 'System Logs & Audit'}
+                    <p className="text-xs font-semibold text-ink truncate">
+                      {isGerman ? 'System-Protokolle' : 'System logs'}
                     </p>
-                    <span className="px-1.5 py-0.5 rounded text-xs font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
-                      {auditLogs.length}
-                    </span>
+                    <Badge tone="neutral">{auditLogs.length}</Badge>
                   </div>
-                  <p className="text-xs text-slate-400 truncate">
-                    {isGerman ? 'Audit-Trail nach VDA/IATF' : 'Chronological Action Trail'}
+                  <p className="text-xs text-ink-muted truncate">
+                    {isGerman ? 'Audit-Trail nach VDA/IATF' : 'Chronological action trail'}
                   </p>
                 </div>
               ) : (
                 auditLogs.length > 0 && (
-                  <span className="absolute top-1.5 right-1.5 w-4 h-4 rounded-full bg-emerald-600 text-white flex items-center justify-center text-xs font-bold shadow-xs">
+                  <span className="absolute top-1 right-1 w-4 h-4 rounded-full bg-brand text-white flex items-center justify-center text-xs font-semibold tabular-nums">
                     {auditLogs.length > 99 ? '99+' : auditLogs.length}
                   </span>
                 )
@@ -399,7 +337,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
             </button>
           </div>
 
-          {/* Language Selector Menu */}
           <SidebarLanguageSelector
             language={language}
             setLanguage={setLanguage}
@@ -407,7 +344,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
             isGerman={isGerman}
           />
 
-          {/* Tabular Live Inventory Summary Strip in Sidebar */}
           {isExpanded && (
             <SidebarInventorySummary
               isGerman={isGerman}
@@ -418,38 +354,31 @@ export const Sidebar: React.FC<SidebarProps> = ({
           )}
         </div>
 
-        {/* Bottom Pin & Status Bar */}
-        <div className="p-3 border-t border-slate-800 bg-slate-950/80 flex items-center justify-between text-xs text-slate-400 shrink-0">
+        <div className="p-2.5 border-t border-line bg-sunken flex items-center justify-between text-xs text-ink-muted shrink-0">
           {isExpanded ? (
             <>
-              <div className="flex items-center gap-2 min-w-0 text-xs">
-                <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
+              <div className="flex items-center gap-1.5 min-w-0">
+                <span className="w-2 h-2 rounded-full bg-ok shrink-0" aria-hidden="true" />
                 <span className="truncate">IATF 16949 / VDA</span>
               </div>
 
-              {/* Pin / Auto-collapse toggle button */}
-              <button
+              <Button
+                variant={autoCollapseOnHover ? 'secondary' : 'ghost'}
+                size="sm"
+                icon={autoCollapseOnHover ? Pin : PinOff}
                 onClick={() => setAutoCollapseOnHover(!autoCollapseOnHover)}
                 title={
                   autoCollapseOnHover
-                    ? (isGerman ? 'Auto-Einklappen: Aktiviert (Erweitert bei Maus-Hover)' : 'Auto-collapse on hover: ON')
-                    : (isGerman ? 'Auto-Einklappen: Deaktiviert' : 'Auto-collapse on hover: OFF')
+                    ? (isGerman ? 'Auto-Einklappen: Aktiviert' : 'Auto-collapse on hover: On')
+                    : (isGerman ? 'Auto-Einklappen: Deaktiviert' : 'Auto-collapse on hover: Off')
                 }
-                className={`p-1.5 rounded-lg border text-xs flex items-center gap-1 transition-colors ${
-                  autoCollapseOnHover
-                    ? 'bg-blue-950/80 border-blue-500/50 text-blue-300'
-                    : 'bg-slate-800 border-slate-700 text-slate-400'
-                }`}
               >
-                {autoCollapseOnHover ? <Pin className="w-3 h-3" /> : <PinOff className="w-3 h-3" />}
-                <span className="text-xs hidden sm:inline">
-                  {autoCollapseOnHover ? (isGerman ? 'Auto-Klapp' : 'Auto') : (isGerman ? 'Fixiert' : 'Pinned')}
-                </span>
-              </button>
+                {autoCollapseOnHover ? (isGerman ? 'Auto' : 'Auto') : (isGerman ? 'Fix' : 'Pinned')}
+              </Button>
             </>
           ) : (
             <div className="w-full flex justify-center">
-              <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" title="System Online & Certified" />
+              <span className="w-2.5 h-2.5 rounded-full bg-ok" title="System online & certified" />
             </div>
           )}
         </div>

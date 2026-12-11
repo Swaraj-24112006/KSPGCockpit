@@ -1,12 +1,8 @@
 import React from 'react';
-import {
-  AlertCircle,
-  Building,
-  FileCheck,
-  Scan,
-  Truck
-} from 'lucide-react';
+import { Building, FileCheck, Truck } from 'lucide-react';
 import { CustomerMaster, MotherBox } from '../../types';
+import { Banner, Button, Card, Field, Input, Select, Table, Td, Th, Tr } from '../../../../ui';
+import { cx } from '../../../../lib/cx';
 
 interface Actor2DispatchFormProps {
   t: Record<string, any>;
@@ -58,156 +54,122 @@ export const Actor2DispatchForm: React.FC<Actor2DispatchFormProps> = ({
   onSubmit
 }) => (
   <div className="lg:col-span-2 space-y-6">
-    <form onSubmit={onSubmit} className="bg-white rounded-xl p-5 border border-slate-200 shadow-xs space-y-5">
-      {/* 1. Dispatch Nature Selector */}
-      <div>
-        <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">
-          1. {t.actor2DispatchType}
-        </label>
-        <div className="grid grid-cols-2 gap-3">
-          <button
-            type="button"
-            onClick={() => {
-              setDispatchType('DIRECT_SALE');
-              const directCust = customers.find((c) => !c.isSisterConcern);
-              if (directCust) setSelectedCustomerId(directCust.id);
-            }}
-            className={`p-3 rounded-lg border text-left flex items-start gap-3 transition-all ${
-              dispatchType === 'DIRECT_SALE'
-                ? 'border-indigo-600 bg-indigo-50/70 ring-2 ring-indigo-500/20'
-                : 'border-slate-200 hover:border-slate-300'
-            }`}
-          >
-            <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
-              dispatchType === 'DIRECT_SALE' ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-600'
-            }`}>
-              <Building className="w-4 h-4" />
-            </div>
-            <div>
-              <span className="text-xs font-bold text-slate-900 block">
-                {t.actor2TypeDirect}
-              </span>
-              <span className="text-xs text-slate-500">
-                Dispatched directly to OEM / Customer. Traceability lifecycle completes here.
-              </span>
-            </div>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              setDispatchType('SISTER_CONCERN');
-              const scCust = customers.find((c) => c.isSisterConcern);
-              if (scCust) setSelectedCustomerId(scCust.id);
-            }}
-            className={`p-3 rounded-lg border text-left flex items-start gap-3 transition-all ${
-              dispatchType === 'SISTER_CONCERN'
-                ? 'border-indigo-600 bg-indigo-50/70 ring-2 ring-indigo-500/20'
-                : 'border-slate-200 hover:border-slate-300'
-            }`}
-          >
-            <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
-              dispatchType === 'SISTER_CONCERN' ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-600'
-            }`}>
-              <Truck className="w-4 h-4" />
-            </div>
-            <div>
-              <span className="text-xs font-bold text-slate-900 block">
-                {t.actor2TypeSister}
-              </span>
-              <span className="text-xs text-slate-500">
-                Transfer to German Sister Hub (Horizon Auto Sister Concern GmbH) for regional customer distribution.
-              </span>
-            </div>
-          </button>
-        </div>
-      </div>
-
-      {/* Marriage Fields: Customer & SAP Invoice */}
-      <div className="space-y-3 pt-3 border-t border-slate-100">
-        <label className="block text-xs font-bold uppercase tracking-wider text-slate-500">
-          2. Customer & Invoicing Data
-        </label>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
-          <div>
-            <label className="block font-semibold text-slate-700 mb-1">
-              {dispatchType === 'DIRECT_SALE' ? 'Direct OEM Customer *' : 'Sister Concern Unit / Plant *'}
-            </label>
-            <select
-              value={selectedCustomerId}
-              onChange={(e) => setSelectedCustomerId(e.target.value)}
-              className="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-xs font-medium text-slate-900 focus:bg-white focus:ring-2 focus:ring-indigo-500 focus:outline-hidden"
-            >
-              {availableRecipients.length > 0 ? (
-                availableRecipients.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name} ({c.city})
-                  </option>
-                ))
-              ) : (
-                <option value="">No matching recipients found in master</option>
+    <Card>
+      <form onSubmit={onSubmit} className="space-y-5">
+        <div className="space-y-2">
+          <h3 className="text-sm font-semibold text-ink">1. {t.actor2DispatchType}</h3>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <button
+              type="button"
+              onClick={() => {
+                setDispatchType('DIRECT_SALE');
+                const directCust = customers.find((c) => !c.isSisterConcern);
+                if (directCust) setSelectedCustomerId(directCust.id);
+              }}
+              className={cx(
+                'p-3 rounded-lg border text-left flex items-start gap-3 transition-colors cursor-pointer',
+                dispatchType === 'DIRECT_SALE'
+                  ? 'border-brand bg-brand-tint/50'
+                  : 'border-line bg-surface hover:bg-sunken'
               )}
-            </select>
-          </div>
+            >
+              <div className={cx('w-8 h-8 rounded-md flex items-center justify-center shrink-0', dispatchType === 'DIRECT_SALE' ? 'bg-brand text-white' : 'bg-sunken text-ink-muted')}>
+                <Building className="w-4 h-4" />
+              </div>
+              <div>
+                <span className="text-xs font-semibold text-ink block">{t.actor2TypeDirect}</span>
+                <span className="text-xs text-ink-muted">
+                  Dispatched directly to OEM / customer. Traceability lifecycle completes here.
+                </span>
+              </div>
+            </button>
 
-          <div>
-            <label className="block font-semibold text-slate-700 mb-1">
-              SAP Invoice Number *
-            </label>
-            <input
-              type="text"
-              required
-              value={invoiceNumber}
-              onChange={(e) => setInvoiceNumber(e.target.value)}
-              placeholder="e.g. SAP-INV-99042"
-              className="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-xs font-mono font-bold text-slate-900 focus:bg-white focus:ring-2 focus:ring-indigo-500 focus:outline-hidden"
-            />
+            <button
+              type="button"
+              onClick={() => {
+                setDispatchType('SISTER_CONCERN');
+                const scCust = customers.find((c) => c.isSisterConcern);
+                if (scCust) setSelectedCustomerId(scCust.id);
+              }}
+              className={cx(
+                'p-3 rounded-lg border text-left flex items-start gap-3 transition-colors cursor-pointer',
+                dispatchType === 'SISTER_CONCERN'
+                  ? 'border-brand bg-brand-tint/50'
+                  : 'border-line bg-surface hover:bg-sunken'
+              )}
+            >
+              <div className={cx('w-8 h-8 rounded-md flex items-center justify-center shrink-0', dispatchType === 'SISTER_CONCERN' ? 'bg-brand text-white' : 'bg-sunken text-ink-muted')}>
+                <Truck className="w-4 h-4" />
+              </div>
+              <div>
+                <span className="text-xs font-semibold text-ink block">{t.actor2TypeSister}</span>
+                <span className="text-xs text-ink-muted">
+                  Transfer to German sister hub for regional customer distribution.
+                </span>
+              </div>
+            </button>
+          </div>
+        </div>
+
+        <div className="space-y-3 pt-3 border-t border-line">
+          <h3 className="text-sm font-semibold text-ink">2. Customer &amp; invoicing data</h3>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <Field label={dispatchType === 'DIRECT_SALE' ? 'Direct OEM customer' : 'Sister concern unit / plant'} required>
+              <Select value={selectedCustomerId} onChange={(e) => setSelectedCustomerId(e.target.value)}>
+                {availableRecipients.length > 0 ? (
+                  availableRecipients.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name} ({c.city})
+                    </option>
+                  ))
+                ) : (
+                  <option value="">No matching recipients found in master</option>
+                )}
+              </Select>
+            </Field>
+
+            <Field label="SAP invoice number" required>
+              <Input
+                type="text"
+                required
+                value={invoiceNumber}
+                onChange={(e) => setInvoiceNumber(e.target.value)}
+                placeholder="e.g. SAP-INV-99042"
+                className="font-code"
+              />
+            </Field>
+
+            <Field label="Dispatch date">
+              <Input
+                type="date"
+                value={dispatchDate}
+                onChange={(e) => setDispatchDate(e.target.value)}
+              />
+            </Field>
+
+            <Field label="Vehicle number / transporter">
+              <Input
+                type="text"
+                value={vehicleNumber}
+                onChange={(e) => setVehicleNumber(e.target.value)}
+                placeholder="e.g. MH-12-RN-8822"
+                className="font-code"
+              />
+            </Field>
           </div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
-          <div>
-            <label className="block font-semibold text-slate-700 mb-1">
-              Dispatch Date
-            </label>
-            <input
-              type="date"
-              value={dispatchDate}
-              onChange={(e) => setDispatchDate(e.target.value)}
-              className="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-xs font-medium text-slate-900 focus:bg-white focus:ring-2 focus:ring-indigo-500 focus:outline-hidden"
-            />
+        <div className="space-y-3 pt-3 border-t border-line">
+          <div className="flex justify-between items-center text-xs">
+            <h3 className="text-sm font-semibold text-ink">3. Scan mother boxes for this invoice</h3>
+            <span className="font-semibold text-brand-ink tabular-nums">
+              {selectedBoxIds.length} boxes selected ({totalUnitsInDispatch} total FG units)
+            </span>
           </div>
 
-          <div>
-            <label className="block font-semibold text-slate-700 mb-1">
-              Vehicle Number / Transporter
-            </label>
-            <input
-              type="text"
-              value={vehicleNumber}
-              onChange={(e) => setVehicleNumber(e.target.value)}
-              placeholder="e.g. MH-12-RN-8822"
-              className="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-xs font-mono text-slate-900 focus:bg-white focus:ring-2 focus:ring-indigo-500 focus:outline-hidden"
-            />
-          </div>
-        </div>
-      </div>
-
-      {/* Mother Box Scanning Buffer */}
-      <div className="space-y-3 pt-3 border-t border-slate-100">
-        <div className="flex justify-between items-center">
-          <label className="block text-xs font-bold uppercase tracking-wider text-slate-500">
-            3. Scan Mother Boxes for this Invoice
-          </label>
-          <span className="text-xs font-mono font-bold text-indigo-700">
-            {selectedBoxIds.length} Boxes Selected ({totalUnitsInDispatch} Total FG Units)
-          </span>
-        </div>
-
-        <div className="flex gap-2">
-          <div className="relative flex-1">
-            <input
+          <div className="flex gap-2">
+            <Input
               type="text"
               data-datalogic-scanner-input="true"
               value={boxScanInput}
@@ -219,93 +181,78 @@ export const Actor2DispatchForm: React.FC<Actor2DispatchFormProps> = ({
                 }
               }}
               placeholder="Scan Mother Box QR (e.g. BOX-20260908-ALT-004) and press Enter..."
-              className="w-full pl-3 pr-10 py-2.5 text-xs bg-slate-50 border border-slate-300 rounded-lg focus:bg-white focus:ring-2 focus:ring-indigo-500 font-mono text-slate-900"
+              className="font-code"
             />
-            <Scan className="w-4 h-4 text-slate-400 absolute right-3 top-3" />
+            <Button variant="primary" size="md" onClick={() => onScanBox(boxScanInput)}>
+              Add box
+            </Button>
           </div>
-          <button
-            type="button"
-            onClick={() => onScanBox(boxScanInput)}
-            className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-bold transition-colors shrink-0"
-          >
-            Add Box
-          </button>
+
+          {errorMessage && <Banner tone="danger">{errorMessage}</Banner>}
+
+          {selectedBoxes.length > 0 ? (
+            <Card padding="none" className="p-3 bg-sunken space-y-2">
+              <div className="flex items-center justify-between text-xs">
+                <span className="font-semibold text-ink">
+                  Boxes assigned to current dispatch ({selectedBoxes.length})
+                </span>
+                <span className="font-semibold text-brand-ink tabular-nums">
+                  {totalUnitsInDispatch} total FG units
+                </span>
+              </div>
+              <div className="max-h-56 overflow-y-auto rounded-lg border border-line">
+                <Table>
+                  <thead>
+                    <tr>
+                      <Th className="w-10 text-center">#</Th>
+                      <Th>Mother box ID</Th>
+                      <Th>Product name &amp; part no</Th>
+                      <Th className="text-center">Qty (pcs)</Th>
+                      <Th>Production date</Th>
+                      <Th numeric>Action</Th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {selectedBoxes.map((box, index) => (
+                      <Tr key={box.id}>
+                        <Td className="text-center text-ink-muted tabular-nums">{index + 1}</Td>
+                        <Td className="font-code font-semibold text-ink">{box.id}</Td>
+                        <Td>
+                          <span className="font-medium text-ink">{box.productName}</span>
+                          <span className="text-xs text-ink-muted font-code ml-1.5">({box.partNumber})</span>
+                        </Td>
+                        <Td className="text-center font-semibold text-brand-ink tabular-nums">{box.itemSerials.length}</Td>
+                        <Td className="text-ink-muted">{box.productionDate}</Td>
+                        <Td numeric>
+                          <Button variant="ghost" size="sm" onClick={() => onToggleBoxSelection(box.id)}>
+                            Remove
+                          </Button>
+                        </Td>
+                      </Tr>
+                    ))}
+                  </tbody>
+                </Table>
+              </div>
+            </Card>
+          ) : (
+            <p className="text-xs text-ink-muted">
+              No boxes added yet. Scan a Mother QR above or select boxes from available factory stock.
+            </p>
+          )}
         </div>
 
-        {errorMessage && (
-          <div className="p-2.5 bg-red-50 border border-red-200 rounded-lg flex items-center gap-2 text-xs text-red-800">
-            <AlertCircle className="w-4 h-4 text-red-600 shrink-0" />
-            <span>{errorMessage}</span>
-          </div>
-        )}
-
-        {/* Selected boxes table for this dispatch - Tabular Format */}
-        {selectedBoxes.length > 0 ? (
-          <div className="border border-indigo-200 rounded-lg overflow-hidden space-y-2 bg-indigo-50/20 p-3">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-indigo-950 uppercase">
-                Boxes Married to Current Dispatch ({selectedBoxes.length}):
-              </span>
-              <span className="text-xs font-mono text-indigo-700 font-bold">
-                {totalUnitsInDispatch} Total FG Units
-              </span>
-            </div>
-            <div className="border border-indigo-200 rounded-lg overflow-x-auto bg-white max-h-56 overflow-y-auto">
-              <table className="w-full text-left text-xs border-collapse min-w-[500px]">
-                <thead className="bg-indigo-50/70 text-indigo-900 font-semibold border-b border-indigo-200 sticky top-0 z-10">
-                  <tr>
-                    <th className="py-2 px-3 w-10 text-center">#</th>
-                    <th className="py-2 px-3 font-mono">Mother Box ID</th>
-                    <th className="py-2 px-3">Product Name & Part No</th>
-                    <th className="py-2 px-3 text-center">Qty (Pcs)</th>
-                    <th className="py-2 px-3">Production Date</th>
-                    <th className="py-2 px-3 text-right">Action</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-indigo-100">
-                  {selectedBoxes.map((box, index) => (
-                    <tr key={box.id} className="hover:bg-indigo-50/40 transition-colors">
-                      <td className="py-2 px-3 text-center font-bold text-slate-500">{index + 1}</td>
-                      <td className="py-2 px-3 font-mono font-bold text-indigo-950">{box.id}</td>
-                      <td className="py-2 px-3">
-                        <span className="font-semibold text-slate-800">{box.productName}</span>
-                        <span className="text-xs text-slate-500 font-mono ml-1.5">({box.partNumber})</span>
-                      </td>
-                      <td className="py-2 px-3 text-center font-bold text-indigo-800">{box.itemSerials.length}</td>
-                      <td className="py-2 px-3 text-slate-600">{box.productionDate}</td>
-                      <td className="py-2 px-3 text-right">
-                        <button
-                          type="button"
-                          onClick={() => onToggleBoxSelection(box.id)}
-                          className="text-xs text-red-600 hover:text-red-800 font-semibold hover:underline"
-                        >
-                          Remove
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        ) : (
-          <p className="text-xs text-slate-500 italic">
-            No boxes added yet. Scan Mother QR above or check boxes from the available inventory table below.
-          </p>
-        )}
-      </div>
-
-      {/* Submission */}
-      <div className="pt-3 border-t border-slate-100 flex justify-end">
-        <button
-          type="submit"
-          disabled={selectedBoxIds.length === 0}
-          className="px-6 py-3 bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-300 text-white rounded-lg text-xs font-bold shadow-md flex items-center gap-2 transition-colors"
-        >
-          <FileCheck className="w-4 h-4" />
-          <span>Complete Marriage & Generate Auto Packing List PDF</span>
-        </button>
-      </div>
-    </form>
+        <div className="pt-3 border-t border-line flex justify-end">
+          <Button
+            variant="primary"
+            size="md"
+            type="submit"
+            icon={FileCheck}
+            disabled={selectedBoxIds.length === 0}
+          >
+            Complete marriage &amp; generate packing list PDF
+          </Button>
+        </div>
+      </form>
+    </Card>
   </div>
 );

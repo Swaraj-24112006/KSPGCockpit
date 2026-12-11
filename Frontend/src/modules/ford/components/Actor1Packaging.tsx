@@ -3,6 +3,7 @@ import { SafeCameraScanner } from '../utils/safeCameraScanner';
 import { useTraceability } from '../context/TraceabilityContext';
 import { useLanguage } from '../context/LanguageContext';
 import { MotherBox, BOX_STATUS_CONFIG } from '../types';
+import { Badge } from '../../../ui';
 import { ScannerModal } from './ScannerModal';
 import { MotherQRLabelModal } from './MotherQRLabelModal';
 import { QuickPackBoxModal } from './QuickPackBoxModal';
@@ -363,13 +364,7 @@ export const Actor1Packaging: React.FC = () => {
 
   const renderStatusBadge = (status: MotherBox['status']) => {
     const config = BOX_STATUS_CONFIG[status];
-    return (
-      <span
-        className={`inline-flex items-center px-2 py-0.5 rounded-md text-xs font-semibold border ${config.badgeClass}`}
-      >
-        {config.label}
-      </span>
-    );
+    return <Badge tone={config.tone}>{config.label}</Badge>;
   };
 
   return (

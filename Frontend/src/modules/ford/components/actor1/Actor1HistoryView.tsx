@@ -2,14 +2,14 @@ import React from 'react';
 import {
   Building2,
   CheckCircle2,
-  Package,
   Plus,
   Printer,
-  Search,
   Tag,
   Warehouse
 } from 'lucide-react';
 import { BoxStatus, MotherBox } from '../../types';
+import { Button, Card, EmptyState, Input, Table, TableEmpty, Td, Th, Tr } from '../../../../ui';
+import { cx } from '../../../../lib/cx';
 
 interface Actor1HistoryViewProps {
   boxes: MotherBox[];
@@ -40,188 +40,153 @@ export const Actor1HistoryView: React.FC<Actor1HistoryViewProps> = ({
   onNewPack,
   onOpenLabels,
   renderStatusBadge
-}) => (
-  <div className="space-y-4">
-    {/* Status Tabs Bar */}
-    <div className="bg-white rounded-xl p-4 border border-slate-200 shadow-xs space-y-4">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3">
-        <div>
-          <h3 className="text-sm font-bold text-slate-900">
-            Master Box Inventory & Lifecycle Register (Tabular View)
+}) => {
+  const filterBtn = (
+    id: 'ALL' | 'IN_WAREHOUSE' | 'SISTER_CONCERN' | 'DELIVERED',
+    label: string,
+    icon?: React.ReactNode
+  ) => (
+    <button
+      type="button"
+      onClick={() => setStatusFilter(id)}
+      className={cx(
+        'px-3 py-1.5 rounded-md text-xs font-medium inline-flex items-center gap-1.5 border transition-colors cursor-pointer',
+        statusFilter === id
+          ? 'bg-brand-tint border-brand/30 text-brand-ink font-semibold'
+          : 'bg-surface border-line text-ink-muted hover:bg-sunken hover:text-ink'
+      )}
+    >
+      {icon}
+      <span>{label}</span>
+    </button>
+  );
+
+  return (
+    <div className="space-y-4">
+      <Card className="space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-line pb-3">
+          <h3 className="text-sm font-semibold text-ink">
+            Master box inventory &amp; lifecycle register
           </h3>
+
+          <Button variant="primary" size="sm" icon={Plus} onClick={onNewPack}>
+            Pack new box
+          </Button>
         </div>
 
-        <button
-          onClick={onNewPack}
-          className="flex items-center gap-1.5 px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-lg shadow-xs transition-colors self-start sm:self-auto"
-        >
-          <Plus className="w-3.5 h-3.5" />
-          <span>Pack New Box</span>
-        </button>
-      </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {filterBtn('ALL', `All boxes (${statusCounts.all})`)}
+          {filterBtn('IN_WAREHOUSE', `In warehouse (${statusCounts.inWarehouse})`, <Warehouse className="w-3.5 h-3.5" />)}
+          {filterBtn('SISTER_CONCERN', `Intransit / Sister concern (${statusCounts.sisterConcern})`, <Building2 className="w-3.5 h-3.5" />)}
+          {filterBtn('DELIVERED', `In transit / delivered (${statusCounts.delivered})`, <CheckCircle2 className="w-3.5 h-3.5" />)}
+        </div>
 
-      {/* Status Tabs */}
-      <div className="flex flex-wrap items-center gap-2">
-        <button
-          onClick={() => setStatusFilter('ALL')}
-          className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
-            statusFilter === 'ALL'
-              ? 'bg-slate-900 text-white shadow-xs'
-              : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-          }`}
-        >
-          All Boxes ({statusCounts.all})
-        </button>
-        <button
-          onClick={() => setStatusFilter('IN_WAREHOUSE')}
-          className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${
-            statusFilter === 'IN_WAREHOUSE'
-              ? 'bg-amber-600 text-white shadow-xs'
-              : 'bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100'
-          }`}
-        >
-          <Warehouse className="w-3.5 h-3.5" />
-          <span>In Warehouse ({statusCounts.inWarehouse})</span>
-        </button>
-        <button
-          onClick={() => setStatusFilter('SISTER_CONCERN')}
-          className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${
-            statusFilter === 'SISTER_CONCERN'
-              ? 'bg-purple-600 text-white shadow-xs'
-              : 'bg-purple-50 text-purple-800 border border-purple-200 hover:bg-purple-100'
-          }`}
-        >
-          <Building2 className="w-3.5 h-3.5" />
-          <span>Intransit / Sister Concern Warehouse ({statusCounts.sisterConcern})</span>
-        </button>
-        <button
-          onClick={() => setStatusFilter('DELIVERED')}
-          className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${
-            statusFilter === 'DELIVERED'
-              ? 'bg-emerald-600 text-white shadow-xs'
-              : 'bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100'
-          }`}
-        >
-          <CheckCircle2 className="w-3.5 h-3.5" />
-          <span>In Transit / Delivered to Customer ({statusCounts.delivered})</span>
-        </button>
-      </div>
-
-      {/* Search within tabular view */}
-      <div className="relative">
-        <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-        <input
+        <Input
           type="text"
           value={tableSearchTerm}
           onChange={(e) => setTableSearchTerm(e.target.value)}
-          placeholder="Search by Box ID, product name, part #, invoice #, or serial number..."
-          className="w-full pl-9 pr-3 py-1.5 text-xs bg-slate-50 border border-slate-300 rounded-lg focus:bg-white focus:ring-1 focus:ring-blue-500 focus:outline-hidden"
+          placeholder="Search by box ID, product name, part #, invoice #, or serial number..."
         />
-      </div>
-    </div>
+      </Card>
 
-    {/* Master Tabular View Table */}
-    <div className="border border-slate-200 rounded-xl overflow-hidden shadow-xs bg-white">
-      <div className="overflow-x-auto">
-        <table className="w-full text-left text-xs border-collapse min-w-[850px]">
-          <thead className="bg-slate-100/90 text-slate-700 font-bold border-b border-slate-200 uppercase tracking-wider text-xs">
-            <tr>
-              <th className="py-3 px-4 font-mono">Mother Box QR ID</th>
-              <th className="py-3 px-4">Product Name & Part No</th>
-              <th className="py-3 px-3 text-center">Packed Units</th>
-              <th className="py-3 px-3">Production Date</th>
-              <th className="py-3 px-3">Packaging Shift</th>
-              <th className="py-3 px-4 text-center">Workflow Status</th>
-              <th className="py-3 px-4">Recipient / Invoice</th>
-              <th className="py-3 px-4 text-right">Print Actions</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-200 bg-white">
-            {filteredBoxes.length === 0 ? (
-              <tr>
-                <td colSpan={8} className="py-12 text-center text-slate-400">
-                  <div className="flex flex-col items-center justify-center space-y-2">
-                    <Package className="w-8 h-8 text-slate-300" />
-                    <p className="font-semibold text-slate-500">No boxes found matching this status.</p>
-                  </div>
-                </td>
-              </tr>
-            ) : (
-              filteredBoxes.map((box) => (
-                <tr key={box.id} className="hover:bg-slate-50/80 transition-colors">
-                  <td className="py-3 px-4 font-mono font-bold text-blue-900 whitespace-nowrap">
-                    {box.id}
-                  </td>
-                  <td className="py-3 px-4">
-                    <div className="font-semibold text-slate-800">{box.productName}</div>
-                    <div className="text-xs text-slate-500 font-mono">{box.partNumber}</div>
-                  </td>
-                  <td className="py-3 px-3 text-center whitespace-nowrap">
-                    <span className="font-extrabold text-slate-900">{box.itemSerials.length}</span>
-                    <span className="text-slate-400"> / {box.boxCapacity} pcs</span>
-                  </td>
-                  <td className="py-3 px-3 text-slate-700 whitespace-nowrap">
-                    {box.productionDate}
-                  </td>
-                  <td className="py-3 px-3 text-slate-600 whitespace-nowrap">
-                    <div>{box.packedBy || 'Line Operator'}</div>
-                    <div className="text-xs text-slate-400 font-mono">Shift {box.productionShift}</div>
-                  </td>
-                  <td className="py-3 px-4 text-center whitespace-nowrap">
-                    {renderStatusBadge(box.status)}
-                  </td>
-                  <td className="py-3 px-4 text-slate-600 whitespace-nowrap">
-                    {box.initialRecipientName ? (
-                      <div>
-                        <div className="font-semibold text-slate-800 truncate max-w-[150px]">
-                          {box.initialRecipientName}
-                        </div>
-                        <div className="text-xs font-mono text-blue-600">
-                          {box.factoryInvoiceNumber || 'Direct Transfer'}
-                        </div>
+      <Table>
+        <thead>
+          <tr>
+            <Th>Mother box QR ID</Th>
+            <Th>Product name &amp; part no</Th>
+            <Th className="text-center">Packed units</Th>
+            <Th>Production date</Th>
+            <Th>Packaging shift</Th>
+            <Th className="text-center">Workflow status</Th>
+            <Th>Recipient / invoice</Th>
+            <Th numeric>Print actions</Th>
+          </tr>
+        </thead>
+        <tbody>
+          {filteredBoxes.length === 0 ? (
+            <TableEmpty colSpan={8}>
+              <EmptyState title="No boxes found matching this status" action={<Button size="sm" variant="primary" onClick={onNewPack}>Pack new box</Button>} />
+            </TableEmpty>
+          ) : (
+            filteredBoxes.map((box) => (
+              <Tr
+                key={box.id}
+                status={
+                  box.status === 'PACKED_IN_STOCK'
+                    ? 'ok'
+                    : box.status === 'IN_TRANSIT_SISTER_CONCERN' || box.status === 'AT_SISTER_CONCERN'
+                    ? 'warn'
+                    : undefined
+                }
+              >
+                <Td className="font-code font-semibold text-brand-ink whitespace-nowrap">
+                  {box.id}
+                </Td>
+                <Td>
+                  <div className="font-semibold text-ink">{box.productName}</div>
+                  <div className="text-xs text-ink-muted font-code">{box.partNumber}</div>
+                </Td>
+                <Td className="text-center whitespace-nowrap tabular-nums">
+                  <span className="font-semibold text-ink">{box.itemSerials.length}</span>
+                  <span className="text-ink-muted"> / {box.boxCapacity} pcs</span>
+                </Td>
+                <Td className="text-ink whitespace-nowrap">{box.productionDate}</Td>
+                <Td className="text-ink-muted whitespace-nowrap">
+                  <div>{box.packedBy || 'Line Operator'}</div>
+                  <div className="text-xs text-ink-muted">{box.productionShift}</div>
+                </Td>
+                <Td className="text-center whitespace-nowrap">
+                  {renderStatusBadge(box.status)}
+                </Td>
+                <Td className="text-ink-muted whitespace-nowrap">
+                  {box.initialRecipientName ? (
+                    <div>
+                      <div className="font-medium text-ink truncate max-w-[150px]">
+                        {box.initialRecipientName}
                       </div>
-                    ) : (
-                      <span className="text-slate-400 italic">In Factory Stock</span>
-                    )}
-                  </td>
-                  <td className="py-3 px-4 text-right whitespace-nowrap">
-                    <div className="flex items-center justify-end gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => onOpenLabels(box, 'serials')}
-                        className="px-2 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded text-xs font-semibold flex items-center gap-1 transition-colors"
-                        title="Print individual unit serial stickers"
-                      >
-                        <Tag className="w-3 h-3 text-slate-500" />
-                        <span>Serials</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => onOpenLabels(box, 'mother')}
-                        className="px-2.5 py-1 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 rounded text-xs font-bold flex items-center gap-1 transition-colors"
-                        title="Print carton exterior & interior labels"
-                      >
-                        <Printer className="w-3 h-3 text-blue-600" />
-                        <span>Mother Label</span>
-                      </button>
+                      <div className="text-xs font-code text-brand-ink">
+                        {box.factoryInvoiceNumber || 'Direct transfer'}
+                      </div>
                     </div>
-                  </td>
-                </tr>
-              ))
-            )}
-          </tbody>
-        </table>
-      </div>
+                  ) : (
+                    <span className="text-ink-muted">In factory stock</span>
+                  )}
+                </Td>
+                <Td numeric className="whitespace-nowrap">
+                  <div className="flex items-center justify-end gap-1.5">
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      icon={Tag}
+                      onClick={() => onOpenLabels(box, 'serials')}
+                      title="Print individual unit serial stickers"
+                    >
+                      Serials
+                    </Button>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      icon={Printer}
+                      onClick={() => onOpenLabels(box, 'mother')}
+                      title="Print carton exterior & interior labels"
+                    >
+                      Mother label
+                    </Button>
+                  </div>
+                </Td>
+              </Tr>
+            ))
+          )}
+        </tbody>
+      </Table>
 
-      <div className="px-4 py-2.5 bg-slate-50 border-t border-slate-200 flex items-center justify-between text-xs text-slate-500">
+      <div className="px-3 py-2 bg-sunken border border-line rounded-md flex items-center justify-between text-xs text-ink-muted">
         <span>
-          Showing <strong>{filteredBoxes.length}</strong> of <strong>{boxes.length}</strong> total mother boxes
+          Showing <strong className="font-semibold text-ink">{filteredBoxes.length}</strong> of{' '}
+          <strong className="font-semibold text-ink">{boxes.length}</strong> total mother boxes
         </span>
-        <span className="text-xs text-slate-400">
-          Takwe Plant Packaging Bay 1
-        </span>
+        <span>Takwe Plant Packaging Bay 1</span>
       </div>
     </div>
-  </div>
-);
+  );
+};

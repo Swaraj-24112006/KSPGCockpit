@@ -1,6 +1,8 @@
 import React from 'react';
 import { PackagePlus, PlusCircle, Printer } from 'lucide-react';
 import { DispatchBatch, MotherBox } from '../../types';
+import { Badge, Button, Card, Checkbox, EmptyState, Table, Td, Th, Tr } from '../../../../ui';
+import { cx } from '../../../../lib/cx';
 
 interface Actor2StockAndDispatchesProps {
   readyBoxes: MotherBox[];
@@ -26,216 +28,169 @@ export const Actor2StockAndDispatches: React.FC<Actor2StockAndDispatchesProps> =
   onOpenPackingList
 }) => (
   <div className="space-y-6">
-    {/* Factory In-Stock Mother Boxes Table */}
-    <div className="bg-white rounded-xl p-5 border border-slate-200 shadow-xs space-y-3">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
-        <div>
-          <h3 className="text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center gap-2">
-            <span>Ready in Factory Stock</span>
-            <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800">
-              {readyBoxes.length} Available
-            </span>
-          </h3>
+    <Card className="space-y-3">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-line pb-3">
+        <div className="flex items-center gap-2">
+          <h3 className="text-sm font-semibold text-ink">Ready in factory stock</h3>
+          <Badge tone="warn">{readyBoxes.length} available</Badge>
         </div>
 
         <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={onOpenQuickPack}
-            className="px-2.5 py-1 bg-blue-600 hover:bg-blue-700 text-white rounded text-xs font-semibold flex items-center gap-1 transition-colors shadow-2xs"
-            title="Pack a new mother box on the fly"
-          >
-            <PackagePlus className="w-3.5 h-3.5" />
-            <span>+ Quick Pack Box</span>
-          </button>
+          <Button variant="primary" size="sm" icon={PackagePlus} onClick={onOpenQuickPack} title="Pack a new mother box on the fly">
+            Quick pack box
+          </Button>
 
           {readyBoxes.length > 0 && (
-            <button
-              type="button"
+            <Button
+              variant="secondary"
+              size="sm"
               onClick={() => {
-                if (selectedBoxIds.length === readyBoxes.length) {
-                  setSelectedBoxIds([]);
-                } else {
-                  setSelectedBoxIds(readyBoxes.map((b) => b.id));
-                }
+                if (selectedBoxIds.length === readyBoxes.length) setSelectedBoxIds([]);
+                else setSelectedBoxIds(readyBoxes.map((b) => b.id));
               }}
-              className="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded text-xs font-semibold transition-colors"
             >
-              {selectedBoxIds.length === readyBoxes.length ? 'Deselect All' : `Select All (${readyBoxes.length})`}
-            </button>
+              {selectedBoxIds.length === readyBoxes.length ? 'Deselect all' : `Select all (${readyBoxes.length})`}
+            </Button>
           )}
         </div>
       </div>
 
       {readyBoxes.length === 0 ? (
-        <div className="p-8 border-2 border-dashed border-slate-200 rounded-lg text-center text-xs text-slate-400 space-y-2">
-          <p className="font-semibold text-slate-600">No boxes currently in factory stock</p>
-          <p>Pack new finished goods boxes right now without switching tabs:</p>
-          <button
-            type="button"
-            onClick={onOpenQuickPack}
-            className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-bold inline-flex items-center gap-1.5 shadow-xs"
-          >
-            <PackagePlus className="w-3.5 h-3.5" />
-            <span>Pack New Mother Box Now</span>
-          </button>
-        </div>
+        <EmptyState
+          title="No boxes currently in factory stock"
+          body="Pack a new finished goods box now without switching stations."
+          action={
+            <Button variant="primary" size="sm" icon={PackagePlus} onClick={onOpenQuickPack}>
+              Pack new mother box
+            </Button>
+          }
+        />
       ) : (
-        <div className="border border-slate-200 rounded-lg overflow-x-auto max-h-72 overflow-y-auto">
-          <table className="w-full text-left text-xs border-collapse min-w-[550px]">
-            <thead className="bg-slate-100 text-slate-700 font-semibold border-b border-slate-200 sticky top-0 z-10">
+        <div className="max-h-72 overflow-y-auto rounded-lg border border-line">
+          <Table>
+            <thead>
               <tr>
-                <th className="py-2.5 px-3 w-10 text-center">Select</th>
-                <th className="py-2.5 px-3 font-mono">Mother Box QR ID</th>
-                <th className="py-2.5 px-3">Product Name & Part No</th>
-                <th className="py-2.5 px-3 text-center">Qty</th>
-                <th className="py-2.5 px-3">Packed Date</th>
-                <th className="py-2.5 px-3 text-right">Action</th>
+                <Th className="w-10 text-center">Select</Th>
+                <Th>Mother box QR ID</Th>
+                <Th>Product name &amp; part no</Th>
+                <Th className="text-center">Qty</Th>
+                <Th>Packed date</Th>
+                <Th numeric>Action</Th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-200 bg-white">
+            <tbody>
               {readyBoxes.map((box) => {
                 const isSelected = selectedBoxIds.includes(box.id);
                 return (
-                  <tr
+                  <Tr
                     key={box.id}
                     onClick={() => onToggleBoxSelection(box.id)}
-                    className={`cursor-pointer transition-colors ${
-                      isSelected ? 'bg-indigo-50/80 hover:bg-indigo-50 font-medium' : 'hover:bg-slate-50'
-                    }`}
+                    className={cx('cursor-pointer', isSelected && 'bg-brand-tint/40')}
                   >
-                    <td className="py-2.5 px-3 text-center">
-                      <input
-                        type="checkbox"
+                    <Td className="text-center" onClick={(e) => e.stopPropagation()}>
+                      <Checkbox
                         checked={isSelected}
-                        onChange={() => {}}
-                        className="w-4 h-4 rounded text-indigo-600 pointer-events-none"
+                        onChange={() => onToggleBoxSelection(box.id)}
+                        aria-label={`Select ${box.id}`}
                       />
-                    </td>
-                    <td className="py-2.5 px-3 font-mono font-bold text-slate-900 whitespace-nowrap">
-                      {box.id}
-                    </td>
-                    <td className="py-2.5 px-3">
-                      <div className="font-semibold text-slate-800">{box.productName}</div>
-                      <div className="text-xs text-slate-400 font-mono">{box.partNumber}</div>
-                    </td>
-                    <td className="py-2.5 px-3 text-center font-bold text-slate-800 whitespace-nowrap">
+                    </Td>
+                    <Td className="font-code font-semibold text-ink whitespace-nowrap">{box.id}</Td>
+                    <Td>
+                      <div className="font-medium text-ink">{box.productName}</div>
+                      <div className="text-xs text-ink-muted font-code">{box.partNumber}</div>
+                    </Td>
+                    <Td className="text-center font-semibold text-ink whitespace-nowrap tabular-nums">
                       {box.itemSerials.length} pcs
-                    </td>
-                    <td className="py-2.5 px-3 text-slate-600 whitespace-nowrap">
-                      {box.productionDate}
-                    </td>
-                    <td className="py-2.5 px-3 text-right whitespace-nowrap">
-                      <span
-                        className={`text-xs font-bold ${
-                          isSelected ? 'text-red-600 hover:text-red-800' : 'text-indigo-600 hover:text-indigo-800'
-                        }`}
-                      >
-                        {isSelected ? 'Remove' : '+ Add Box'}
+                    </Td>
+                    <Td className="text-ink-muted whitespace-nowrap">{box.productionDate}</Td>
+                    <Td numeric className="whitespace-nowrap">
+                      <span className={cx('text-xs font-semibold', isSelected ? 'text-danger-ink' : 'text-brand-ink')}>
+                        {isSelected ? 'Remove' : 'Add box'}
                       </span>
-                    </td>
-                  </tr>
+                    </Td>
+                  </Tr>
                 );
               })}
             </tbody>
-          </table>
+          </Table>
         </div>
       )}
-    </div>
+    </Card>
 
-    {/* Recent Factory Dispatches Log - Tabular Format */}
-    <div className="bg-white rounded-xl p-5 border border-slate-200 shadow-xs space-y-3">
-      <div className="flex items-center justify-between border-b border-slate-100 pb-2">
-        <h3 className="text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center gap-2">
-          <span>Recent Factory Dispatches</span>
-          <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-indigo-100 text-indigo-800">
-            {dispatches.length} Logs
-          </span>
-        </h3>
+    <Card className="space-y-3">
+      <div className="flex items-center justify-between border-b border-line pb-2">
+        <div className="flex items-center gap-2">
+          <h3 className="text-sm font-semibold text-ink">Recent factory dispatches</h3>
+          <Badge tone="info">{dispatches.length} logs</Badge>
+        </div>
       </div>
 
       {dispatches.length === 0 ? (
-        <p className="text-xs text-slate-400 italic text-center py-4">
-          No factory dispatches created yet.
-        </p>
+        <EmptyState title="No factory dispatches created yet" />
       ) : (
-        <div className="border border-slate-200 rounded-lg overflow-x-auto">
-          <table className="w-full text-left text-xs border-collapse min-w-[620px]">
-            <thead className="bg-slate-100 text-slate-700 font-semibold border-b border-slate-200">
-              <tr>
-                <th className="py-2.5 px-3 font-mono">Invoice / Challan #</th>
-                <th className="py-2.5 px-3">Customer / Consignee</th>
-                <th className="py-2.5 px-3">Dispatch Nature</th>
-                <th className="py-2.5 px-3 text-center">Boxes</th>
-                <th className="py-2.5 px-3 text-center">Total Units</th>
-                <th className="py-2.5 px-3">Date</th>
-                <th className="py-2.5 px-3">Vehicle #</th>
-                <th className="py-2.5 px-3 text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-200 bg-white">
-              {dispatches.map((disp) => (
-                <tr key={disp.id} className="hover:bg-slate-50 transition-colors">
-                  <td className="py-2.5 px-3 font-mono font-bold text-indigo-950 whitespace-nowrap">
-                    {disp.invoiceNumber}
-                  </td>
-                  <td className="py-2.5 px-3 font-semibold text-slate-800">
-                    {disp.customerName}
-                  </td>
-                  <td className="py-2.5 px-3 whitespace-nowrap">
-                    <span
-                      className={`px-2 py-0.5 rounded-full text-xs font-semibold ${
-                        disp.dispatchType === 'DIRECT_SALE'
-                          ? 'bg-emerald-100 text-emerald-800'
-                          : 'bg-purple-100 text-purple-800'
-                      }`}
+        <Table>
+          <thead>
+            <tr>
+              <Th>Invoice / challan #</Th>
+              <Th>Customer / consignee</Th>
+              <Th>Dispatch nature</Th>
+              <Th className="text-center">Boxes</Th>
+              <Th className="text-center">Total units</Th>
+              <Th>Date</Th>
+              <Th>Vehicle #</Th>
+              <Th numeric>Actions</Th>
+            </tr>
+          </thead>
+          <tbody>
+            {dispatches.map((disp) => (
+              <Tr key={disp.id}>
+                <Td className="font-code font-semibold text-ink whitespace-nowrap">{disp.invoiceNumber}</Td>
+                <Td className="font-medium text-ink">{disp.customerName}</Td>
+                <Td className="whitespace-nowrap">
+                  <Badge tone={disp.dispatchType === 'DIRECT_SALE' ? 'ok' : 'warn'}>
+                    {disp.dispatchType === 'DIRECT_SALE' ? 'Direct OEM sale' : 'Sister concern hub'}
+                  </Badge>
+                </Td>
+                <Td className="text-center font-semibold text-ink whitespace-nowrap tabular-nums">
+                  {disp.boxIds.length} bxs
+                </Td>
+                <Td className="text-center font-semibold text-brand-ink whitespace-nowrap tabular-nums">
+                  {disp.boxIds.reduce((acc, id) => {
+                    const b = boxes.find((bx) => bx.id === id);
+                    return acc + (b ? b.itemSerials.length : 0);
+                  }, 0)}{' '}
+                  pcs
+                </Td>
+                <Td className="text-ink-muted whitespace-nowrap">{disp.dispatchDate}</Td>
+                <Td className="font-code text-xs text-ink-muted whitespace-nowrap">
+                  {disp.vehicleNumber || 'Standard freight'}
+                </Td>
+                <Td numeric className="whitespace-nowrap">
+                  <div className="flex items-center justify-end gap-1.5">
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      icon={PlusCircle}
+                      onClick={() => onSelectAppendDispatch(disp)}
+                      title="Append additional boxes to this dispatch invoice"
                     >
-                      {disp.dispatchType === 'DIRECT_SALE' ? 'Direct OEM Sale' : 'Sister Concern Hub'}
-                    </span>
-                  </td>
-                  <td className="py-2.5 px-3 text-center font-bold text-slate-800 whitespace-nowrap">
-                    {disp.boxIds.length} bxs
-                  </td>
-                  <td className="py-2.5 px-3 text-center font-bold text-indigo-700 whitespace-nowrap">
-                    {disp.boxIds.reduce((acc, id) => {
-                      const b = boxes.find((bx) => bx.id === id);
-                      return acc + (b ? b.itemSerials.length : 0);
-                    }, 0)}{' '}
-                    pcs
-                  </td>
-                  <td className="py-2.5 px-3 text-slate-600 whitespace-nowrap">
-                    {disp.dispatchDate}
-                  </td>
-                  <td className="py-2.5 px-3 font-mono text-xs text-slate-500 whitespace-nowrap">
-                    {disp.vehicleNumber || 'Standard Freight'}
-                  </td>
-                  <td className="py-2.5 px-3 text-right whitespace-nowrap">
-                    <div className="flex items-center justify-end gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => onSelectAppendDispatch(disp)}
-                        className="px-2 py-1 bg-slate-100 hover:bg-indigo-50 text-slate-700 hover:text-indigo-700 border border-slate-200 rounded text-xs font-bold flex items-center gap-1 transition-colors"
-                        title="Append additional boxes to this dispatch invoice"
-                      >
-                        <PlusCircle className="w-3 h-3 text-indigo-600" />
-                        <span>+ Add Boxes</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => onOpenPackingList(disp)}
-                        className="px-2.5 py-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded text-xs font-bold flex items-center gap-1 transition-colors"
-                      >
-                        <Printer className="w-3 h-3 text-indigo-600" />
-                        <span>Packing List</span>
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+                      Add boxes
+                    </Button>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      icon={Printer}
+                      onClick={() => onOpenPackingList(disp)}
+                    >
+                      Packing list
+                    </Button>
+                  </div>
+                </Td>
+              </Tr>
+            ))}
+          </tbody>
+        </Table>
       )}
-    </div>
+    </Card>
   </div>
 );

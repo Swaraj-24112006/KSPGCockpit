@@ -20,8 +20,8 @@ export async function generateQRDataUrl(text: string, options?: QROptions): Prom
       width: options?.width ?? 280,
       margin: options?.margin ?? 1,
       color: {
-        dark: options?.color?.dark ?? '#0f172a',
-        light: options?.color?.light ?? '#ffffff'
+        dark: options?.color?.dark ?? '#0f172a', // design-guard-allow qrcode canvas requires literal hex colors
+        light: options?.color?.light ?? '#ffffff' // design-guard-allow qrcode canvas requires literal hex colors
       },
       errorCorrectionLevel: options?.errorCorrectionLevel ?? 'M'
     });

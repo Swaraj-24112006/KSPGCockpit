@@ -2,6 +2,8 @@ import React, { useState } from 'react';
 import { useTraceability } from '../context/TraceabilityContext';
 import { useLanguage } from '../context/LanguageContext';
 import { MotherBox, DispatchBatch, BOX_STATUS_CONFIG, BoxStatus } from '../types';
+import { Badge, Button, Card } from '../../../ui';
+import { cx } from '../../../lib/cx';
 import { ScannerModal } from './ScannerModal';
 import { PackingListModal } from './PackingListModal';
 import { QuickPackBoxModal } from './QuickPackBoxModal';
@@ -221,78 +223,69 @@ export const Actor2Dispatch: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      {/* Station Header with View Mode Switcher */}
-      <div className="bg-white rounded-xl p-5 border border-slate-200 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div className="flex items-start gap-3.5">
-          <div className="w-12 h-12 rounded-xl bg-indigo-600 text-white flex items-center justify-center shrink-0 shadow-xs">
-            <Truck className="w-6 h-6" />
+      <Card className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div className="flex items-start gap-3">
+          <div className="w-10 h-10 rounded-md bg-brand-tint text-brand-ink flex items-center justify-center shrink-0">
+            <Truck className="w-5 h-5" />
           </div>
           <div>
-            <div className="flex items-center gap-2">
-              <span className="px-2 py-0.5 rounded text-xs font-bold bg-indigo-100 text-indigo-800">
-                {t.actor2Badge}
-              </span>
-              <h2 className="text-lg font-bold text-slate-900">
-                {t.actor2Title}
-              </h2>
+            <div className="flex items-center gap-2 flex-wrap">
+              <Badge tone="info">{t.actor2Badge}</Badge>
+              <h2 className="text-base font-semibold text-ink">{t.actor2Title}</h2>
             </div>
-            <p className="text-xs text-slate-500 mt-0.5">
-              {t.actor2Subtitle}
-            </p>
+            <p className="text-xs text-ink-muted mt-0.5">{t.actor2Subtitle}</p>
           </div>
         </div>
 
-        {/* View Mode Toggle: Creation vs Tabular History */}
         <div className="flex items-center gap-2 flex-wrap">
-          <div className="bg-slate-100 p-1 rounded-xl border border-slate-200 flex items-center gap-1">
+          <div className="bg-sunken p-1 rounded-md border border-line flex items-center gap-1">
             <button
+              type="button"
               onClick={() => setViewMode('creation')}
-              className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
-                viewMode === 'creation'
-                  ? 'bg-white text-indigo-700 shadow-xs border border-slate-200'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
+              className={cx(
+                'flex items-center gap-1.5 px-3 py-1.5 rounded-sm text-xs font-medium transition-colors cursor-pointer',
+                viewMode === 'creation' ? 'bg-brand-tint text-brand-ink font-semibold' : 'text-ink-muted hover:text-ink'
+              )}
             >
               <Send className="w-3.5 h-3.5" />
-              <span>{isGerman ? 'Versand erstellen' : 'Create Dispatch'}</span>
+              <span>{isGerman ? 'Versand erstellen' : 'Create dispatch'}</span>
             </button>
             <button
+              type="button"
               onClick={() => setViewMode('history')}
-              className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
-                viewMode === 'history'
-                  ? 'bg-white text-indigo-700 shadow-xs border border-slate-200'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
+              className={cx(
+                'flex items-center gap-1.5 px-3 py-1.5 rounded-sm text-xs font-medium transition-colors cursor-pointer',
+                viewMode === 'history' ? 'bg-brand-tint text-brand-ink font-semibold' : 'text-ink-muted hover:text-ink'
+              )}
             >
               <Table className="w-3.5 h-3.5" />
-              <span>{isGerman ? 'Status-Tabelle & Historie' : 'Status Tabular View'}</span>
-              <span className="px-1.5 py-0.5 rounded-full text-xs bg-indigo-100 text-indigo-800">
-                {boxes.length}
-              </span>
+              <span>{isGerman ? 'Status-Tabelle & Historie' : 'Status tabular view'}</span>
+              <Badge tone="neutral">{boxes.length}</Badge>
             </button>
           </div>
 
-          <button
-            type="button"
+          <Button
+            variant="secondary"
+            size="sm"
+            icon={Smartphone}
             onClick={() => setIsMobileTerminalOpen(true)}
-            className="px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 border border-emerald-300 text-emerald-800 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-colors shadow-2xs"
             title="Handheld mobile scanner terminal"
           >
-            <Smartphone className="w-4 h-4 text-emerald-600" />
-            <span>📱 Mobile / Tab Mode</span>
-          </button>
+            Mobile / Tab mode
+          </Button>
 
           {viewMode === 'creation' && (
-            <button
+            <Button
+              variant="primary"
+              size="sm"
+              icon={Scan}
               onClick={() => setIsScannerOpen(true)}
-              className="flex items-center gap-2 px-3.5 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-bold shadow-xs transition-colors"
             >
-              <Scan className="w-4 h-4" />
-              <span>Connect / Scan Mother Box</span>
-            </button>
+              Connect / scan mother box
+            </Button>
           )}
         </div>
-      </div>
+      </Card>
 
       {viewMode === 'creation' && (
         <div className="space-y-6">

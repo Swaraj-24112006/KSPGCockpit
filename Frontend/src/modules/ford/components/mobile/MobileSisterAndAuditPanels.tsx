@@ -1,11 +1,21 @@
 import React from 'react';
 import {
   ArrowRight,
-  CheckCircle2,
   Search,
   ShieldCheck,
+  Trash2,
   Truck
 } from 'lucide-react';
+import {
+  Badge,
+  Banner,
+  Button,
+  Card,
+  EmptyState,
+  Field,
+  Select,
+  Tabs
+} from '../../../../ui';
 import { CustomerMaster, SisterConcernDispatchBatch } from '../../types';
 import { AuditResult, TerminalMode } from './mobileTypes';
 
@@ -37,112 +47,94 @@ export const MobileSisterPanel: React.FC<MobileSisterPanelProps> = ({
   setSisterScannedBoxIds
 }) => (
   <div className="space-y-4">
-    {/* Workflow Guidance Banner when Sister Concern outward dispatch completed */}
     {lastSisterDispatchedBatch && (
-      <div className="p-3.5 bg-purple-950/80 border border-purple-500/60 rounded-2xl space-y-2 animate-fadeIn shadow-lg">
-        <div className="flex items-center gap-2 text-purple-300 text-xs font-bold">
-          <CheckCircle2 className="w-4 h-4 text-purple-400 shrink-0" />
-          <span>
-            {isGerman
-              ? `Warenausgang ${lastSisterDispatchedBatch.scInvoiceNumber} erfolgreich!`
-              : `Delivery Note ${lastSisterDispatchedBatch.scInvoiceNumber} Dispatched to OEM!`}
-          </span>
-        </div>
-        <p className="text-xs text-slate-300">
-          {isGerman
-            ? 'Ware ist an Endkunden geliefert. Weiter zu 4. Schnell-Audit zur Überprüfung.'
-            : 'Parts are delivered to European OEM customer. Proceed to Step 4 to audit full multi-tier chain.'}
-        </p>
-        <button
-          type="button"
-          onClick={() => {
-            setTerminalMode('audit');
-            setLastSisterDispatchedBatch(null);
-          }}
-          className="w-full py-2.5 px-3 bg-amber-600 hover:bg-amber-500 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 shadow-md transition-all"
-        >
-          <span>{isGerman ? 'Weiter zu 4. Schnell-Audit' : 'Proceed to Step 4: QA Audit Trace'}</span>
-          <ArrowRight className="w-3.5 h-3.5" />
-        </button>
-      </div>
+      <Banner
+        tone="ok"
+        title={
+          isGerman
+            ? `Warenausgang ${lastSisterDispatchedBatch.scInvoiceNumber} erfolgreich`
+            : `Delivery note ${lastSisterDispatchedBatch.scInvoiceNumber} dispatched to OEM`
+        }
+        action={
+          <Button
+            variant="primary"
+            size="md"
+            onClick={() => {
+              setTerminalMode('audit');
+              setLastSisterDispatchedBatch(null);
+            }}
+            className="min-h-[44px]"
+          >
+            <span>{isGerman ? 'Weiter zu 4. Schnell-Audit' : 'Proceed to Step 4: QA audit trace'}</span>
+            <ArrowRight className="w-4 h-4" />
+          </Button>
+        }
+      >
+        {isGerman
+          ? 'Ware ist an Endkunden geliefert. Weiter zu 4. Schnell-Audit zur Überprüfung.'
+          : 'Parts are delivered to European OEM customer. Proceed to Step 4 to audit full multi-tier chain.'}
+      </Banner>
     )}
 
-    {/* Sub-mode toggle: Inward vs Outward */}
-    <div className="flex bg-slate-950 p-1 rounded-xl border border-slate-800">
-      <button
-        type="button"
-        onClick={() => setSisterSubMode('inward')}
-        className={`flex-1 py-2 rounded-lg text-xs font-bold transition-colors ${
-          sisterSubMode === 'inward'
-            ? 'bg-purple-600 text-white'
-            : 'text-slate-400 hover:text-white'
-        }`}
-      >
-        {isGerman ? 'Wareneingang (LKW)' : '1. Inward Truck Intake'}
-      </button>
-      <button
-        type="button"
-        onClick={() => setSisterSubMode('outward')}
-        className={`flex-1 py-2 rounded-lg text-xs font-bold transition-colors ${
-          sisterSubMode === 'outward'
-            ? 'bg-purple-600 text-white'
-            : 'text-slate-400 hover:text-white'
-        }`}
-      >
-        {isGerman ? 'Warenausgang (Endkunde)' : '2. Outward OEM Dispatch'}
-      </button>
-    </div>
+    <Tabs
+      value={sisterSubMode}
+      onChange={(v) => setSisterSubMode(v as 'inward' | 'outward')}
+      tabs={[
+        { id: 'inward', label: isGerman ? '1. Wareneingang (LKW)' : '1. Inward truck intake' },
+        { id: 'outward', label: isGerman ? '2. Warenausgang (Endkunde)' : '2. Outward OEM dispatch', count: sisterScannedBoxIds.length }
+      ]}
+    />
 
     {sisterSubMode === 'inward' ? (
-      <div className="bg-slate-800/60 border border-slate-700/70 rounded-2xl p-4 text-center space-y-2">
-        <Truck className="w-8 h-8 mx-auto text-purple-400" />
-        <h3 className="text-xs font-bold text-white">
-          {isGerman ? 'Transit-Kisten am Tor scannen' : 'Scan Arriving Transit Boxes at Dock'}
+      <Card className="text-center space-y-2">
+        <Truck className="w-7 h-7 mx-auto text-brand-ink" />
+        <h3 className="text-xs font-semibold text-ink">
+          {isGerman ? 'Transit-Kisten am Tor scannen' : 'Scan arriving transit boxes at dock'}
         </h3>
-        <p className="text-xs text-slate-400">
+        <p className="text-xs text-ink-muted">
           {isGerman
             ? 'Jeder Scan bucht die Mutterkiste sofort automatisch in das Lager der Schwestergesellschaft um.'
-            : 'Each scan automatically updates status from In Transit to In Warehouse of Sister Concern.'}
+            : 'Each scan automatically updates status from In transit to In warehouse of sister concern.'}
         </p>
-      </div>
+      </Card>
     ) : (
       <div className="space-y-3">
-        <div className="space-y-1">
-          <label className="text-xs text-slate-400 font-semibold block">
-            {isGerman ? 'Endkunden wählen:' : 'Final OEM Customer:'}
-          </label>
-          <select
+        <Field label={isGerman ? 'Endkunden wählen' : 'Final OEM customer'}>
+          <Select
             value={sisterCustomerId}
             onChange={(e) => setSisterCustomerId(e.target.value)}
-            className="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-xl text-xs font-medium text-white focus:ring-2 focus:ring-purple-500 focus:outline-hidden"
           >
             {customers.filter((c) => !c.isSisterConcern).map((c) => (
               <option key={c.id} value={c.id}>
                 {c.name}
               </option>
             ))}
-          </select>
-        </div>
+          </Select>
+        </Field>
 
         <div className="space-y-2">
-          <span className="text-xs font-bold text-slate-300">
-            {isGerman ? 'Gescannte Kisten für Endkunden:' : 'Scanned Boxes for Final Customer:'} ({sisterScannedBoxIds.length})
-          </span>
+          <div className="flex items-center gap-2">
+            <span className="text-xs font-semibold text-ink">
+              {isGerman ? 'Gescannte Kisten für Endkunden' : 'Scanned boxes for final customer'}
+            </span>
+            <Badge tone="info">{sisterScannedBoxIds.length}</Badge>
+          </div>
           {sisterScannedBoxIds.length > 0 && (
-            <div className="space-y-1.5 max-h-36 overflow-y-auto">
+            <Card padding="none" className="max-h-40 overflow-y-auto divide-y divide-line">
               {sisterScannedBoxIds.map((id, idx) => (
-                <div key={`${id}-${idx}`} className="p-2 bg-slate-800 rounded-lg text-xs font-mono flex justify-between">
-                  <span>{id}</span>
-                  <button
-                    type="button"
+                <div key={`${id}-${idx}`} className="p-2.5 flex items-center justify-between gap-2 bg-surface">
+                  <span className="text-xs font-code text-ink truncate">{id}</span>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    icon={Trash2}
+                    aria-label={`Remove ${id}`}
                     onClick={() => setSisterScannedBoxIds((prev) => prev.filter((b) => b !== id))}
-                    className="text-red-400 font-bold"
-                  >
-                    ×
-                  </button>
+                    className="text-ink-muted hover:text-danger-ink shrink-0"
+                  />
                 </div>
               ))}
-            </div>
+            </Card>
           )}
         </div>
       </div>
@@ -163,58 +155,62 @@ export const MobileAuditPanel: React.FC<MobileAuditPanelProps> = ({
 }) => (
   <div className="space-y-4">
     {!auditResult ? (
-      <div className="p-8 text-center border-2 border-dashed border-slate-800 rounded-2xl text-slate-500 space-y-2">
-        <Search className="w-8 h-8 mx-auto text-slate-600" />
-        <p className="text-xs font-semibold text-slate-300">
-          {isGerman ? 'Teile- oder Kisten-QR scannen' : 'Scan Any Part or Box QR Code'}
-        </p>
-        <p className="text-xs text-slate-500">
-          {isGerman
-            ? 'Sofortige 4-Stufen-Rückverfolgung, Lieferschein und Chargenprüfung'
-            : 'Instant 4-stage genealogy, dispatch note, and containment status verification'}
-        </p>
-      </div>
+      <Card>
+        <div className="py-2 text-center space-y-2">
+          <Search className="w-7 h-7 mx-auto text-ink-muted" />
+          <EmptyState
+            title={isGerman ? 'Teile- oder Kisten-QR scannen' : 'Scan any part or box QR code'}
+            body={
+              isGerman
+                ? 'Sofortige 4-Stufen-Rückverfolgung, Lieferschein und Chargenprüfung.'
+                : 'Instant 4-stage genealogy, dispatch note, and containment status verification.'
+            }
+          />
+        </div>
+      </Card>
     ) : (
-      <div className="bg-slate-800/80 border border-slate-700 rounded-2xl p-4 space-y-3">
-        <div className="flex items-center justify-between border-b border-slate-700 pb-2">
-          <span className="text-xs font-bold text-emerald-400 flex items-center gap-1.5">
+      <Card stripe="ok" className="space-y-3">
+        <div className="flex items-center justify-between border-b border-line pb-2">
+          <span className="text-xs font-semibold text-ok-ink flex items-center gap-1.5">
             <ShieldCheck className="w-4 h-4" />
-            <span>{isGerman ? 'Verifiziertes Ergebnis' : 'Verified Trace Result'}</span>
+            <span>{isGerman ? 'Verifiziertes Ergebnis' : 'Verified trace result'}</span>
           </span>
-          <button
-            type="button"
+          <Button
+            variant="ghost"
+            size="sm"
             onClick={() => setAuditResult(null)}
-            className="text-xs text-slate-400 hover:text-white underline"
           >
             {isGerman ? 'Neuer Scan' : 'Clear'}
-          </button>
+          </Button>
         </div>
 
         {auditResult.type === 'BOX' && (
           <div className="space-y-2 text-xs">
             <div>
-              <span className="text-slate-400 text-xs">Mutterkiste:</span>
-              <div className="font-mono font-bold text-white text-sm">{auditResult.data.id}</div>
+              <span className="text-ink-muted block">Mutterkiste</span>
+              <div className="font-code font-semibold text-ink text-sm">{auditResult.data.id}</div>
             </div>
             <div>
-              <span className="text-slate-400 text-xs">Produkt:</span>
-              <div className="font-bold text-slate-200">
+              <span className="text-ink-muted block">Produkt</span>
+              <div className="font-semibold text-ink">
                 {auditResult.data.productName} ({auditResult.data.partNumber})
               </div>
             </div>
             <div>
-              <span className="text-slate-400 text-xs">Status:</span>
-              <div className="font-semibold text-amber-300">{auditResult.data.status}</div>
+              <span className="text-ink-muted block mb-1">Status</span>
+              <Badge tone="info">{auditResult.data.status}</Badge>
             </div>
             <div>
-              <span className="text-slate-400 text-xs">SAP Rechnung:</span>
-              <div className="font-mono text-slate-200">
+              <span className="text-ink-muted block">SAP Rechnung</span>
+              <div className="font-code text-ink">
                 {auditResult.data.factoryInvoiceNumber || '—'}
               </div>
             </div>
             <div>
-              <span className="text-slate-400 text-xs">Enthaltene Teile ({auditResult.data.itemSerials.length} Stk.):</span>
-              <div className="max-h-24 overflow-y-auto font-mono text-xs text-slate-300 bg-slate-950 p-2 rounded-lg">
+              <span className="text-ink-muted block mb-1">
+                Enthaltene Teile ({auditResult.data.itemSerials.length} Stk.)
+              </span>
+              <div className="max-h-24 overflow-y-auto font-code text-xs text-ink bg-sunken border border-line p-2 rounded-lg">
                 {auditResult.data.itemSerials.join(', ')}
               </div>
             </div>
@@ -224,24 +220,24 @@ export const MobileAuditPanel: React.FC<MobileAuditPanelProps> = ({
         {auditResult.type === 'SERIAL' && (
           <div className="space-y-2 text-xs">
             <div>
-              <span className="text-slate-400 text-xs">Teile-Seriennummer:</span>
-              <div className="font-mono font-bold text-emerald-300 text-sm">{auditResult.serial}</div>
+              <span className="text-ink-muted block">Teile-Seriennummer</span>
+              <div className="font-code font-semibold text-ok-ink text-sm">{auditResult.serial}</div>
             </div>
             <div>
-              <span className="text-slate-400 text-xs">Zugeordnete Mutterkiste:</span>
-              <div className="font-mono font-bold text-white">{auditResult.parentBox.id}</div>
+              <span className="text-ink-muted block">Zugeordnete Mutterkiste</span>
+              <div className="font-code font-semibold text-ink">{auditResult.parentBox.id}</div>
             </div>
             <div>
-              <span className="text-slate-400 text-xs">Produkt:</span>
-              <div className="font-bold text-slate-200">{auditResult.parentBox.productName}</div>
+              <span className="text-ink-muted block">Produkt</span>
+              <div className="font-semibold text-ink">{auditResult.parentBox.productName}</div>
             </div>
             <div>
-              <span className="text-slate-400 text-xs">Aktueller Kistenstatus:</span>
-              <div className="font-semibold text-amber-300">{auditResult.parentBox.status}</div>
+              <span className="text-ink-muted block mb-1">Aktueller Kistenstatus</span>
+              <Badge tone="info">{auditResult.parentBox.status}</Badge>
             </div>
           </div>
         )}
-      </div>
+      </Card>
     )}
   </div>
 );

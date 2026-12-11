@@ -1,7 +1,9 @@
 import React, { useState } from 'react';
 import { useTraceability } from '../context/TraceabilityContext';
 import { useLanguage } from '../context/LanguageContext';
-import { MotherBox, SisterConcernDispatchBatch, BOX_STATUS_CONFIG } from '../types';
+import { BOX_STATUS_CONFIG, MotherBox, SisterConcernDispatchBatch } from '../types';
+import { Badge, Button, Card } from '../../../ui';
+import { cx } from '../../../lib/cx';
 import { ScannerModal } from './ScannerModal';
 import { PackingListModal } from './PackingListModal';
 import { AddBoxesToDispatchModal } from './AddBoxesToDispatchModal';
@@ -241,148 +243,124 @@ export const Actor3SisterConcern: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      {/* Station Header with German / Sister Concern Focus */}
-      <div className="bg-white rounded-xl p-5 border border-slate-200 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div className="flex items-start gap-3.5">
-          <div className="w-12 h-12 rounded-xl bg-purple-600 text-white flex items-center justify-center shrink-0 shadow-xs">
-            <Building2 className="w-6 h-6" />
+      <Card className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div className="flex items-start gap-3">
+          <div className="w-10 h-10 rounded-md bg-brand-tint text-brand-ink flex items-center justify-center shrink-0">
+            <Building2 className="w-5 h-5" />
           </div>
           <div>
-            <div className="flex items-center gap-2">
-              <span className="px-2 py-0.5 rounded text-xs font-bold bg-purple-100 text-purple-800">
-                {t.actor3Badge}
-              </span>
-              <span className="px-2 py-0.5 rounded text-xs font-semibold bg-amber-100 text-amber-900 border border-amber-300 flex items-center gap-1">
-                <span>🇩🇪</span>
-                <span>DE-Hub / Schwestergesellschaft</span>
-              </span>
-              <h2 className="text-lg font-bold text-slate-900">
-                {t.actor3Title}
-              </h2>
+            <div className="flex items-center gap-2 flex-wrap">
+              <Badge tone="info">{t.actor3Badge}</Badge>
+              <Badge tone="warn">DE-Hub / Schwestergesellschaft</Badge>
+              <h2 className="text-base font-semibold text-ink">{t.actor3Title}</h2>
             </div>
-            <p className="text-xs text-slate-500 mt-0.5">
-              {t.actor3Subtitle}
-            </p>
+            <p className="text-xs text-ink-muted mt-0.5">{t.actor3Subtitle}</p>
           </div>
         </div>
 
-        <div className="flex items-center gap-2.5 flex-wrap">
-          {/* View Mode Toggle */}
-          <div className="bg-slate-100 p-1 rounded-xl border border-slate-200 flex items-center gap-1">
+        <div className="flex items-center gap-2 flex-wrap">
+          <div className="bg-sunken p-1 rounded-md border border-line flex items-center gap-1">
             <button
+              type="button"
               onClick={() => setViewMode('creation')}
-              className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
-                viewMode === 'creation'
-                  ? 'bg-white text-purple-700 shadow-xs border border-slate-200'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
+              className={cx(
+                'flex items-center gap-1.5 px-3 py-1.5 rounded-sm text-xs font-medium transition-colors cursor-pointer',
+                viewMode === 'creation' ? 'bg-brand-tint text-brand-ink font-semibold' : 'text-ink-muted hover:text-ink'
+              )}
             >
               <Send className="w-3.5 h-3.5" />
-              <span>{isGerman ? 'Versand erstellen' : 'Create Dispatch'}</span>
+              <span>{isGerman ? 'Versand erstellen' : 'Create dispatch'}</span>
             </button>
             <button
+              type="button"
               onClick={() => setViewMode('history')}
-              className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
-                viewMode === 'history'
-                  ? 'bg-white text-purple-700 shadow-xs border border-slate-200'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
+              className={cx(
+                'flex items-center gap-1.5 px-3 py-1.5 rounded-sm text-xs font-medium transition-colors cursor-pointer',
+                viewMode === 'history' ? 'bg-brand-tint text-brand-ink font-semibold' : 'text-ink-muted hover:text-ink'
+              )}
             >
               <Table className="w-3.5 h-3.5" />
-              <span>{isGerman ? 'Status-Tabelle' : 'Status Tabular View'}</span>
-              <span className="px-1.5 py-0.5 rounded-full text-xs bg-purple-100 text-purple-800">
-                {displayBoxes.length}
-              </span>
+              <span>{isGerman ? 'Status-Tabelle' : 'Status tabular view'}</span>
+              <Badge tone="neutral">{displayBoxes.length}</Badge>
             </button>
           </div>
 
-          {/* Quick Dual Language Toggle specifically highlighted for Sister Concern */}
-          <div className="flex items-center bg-purple-50 border border-purple-200 rounded-lg p-1 text-xs">
-            <span className="text-purple-900 font-semibold px-2 flex items-center gap-1 text-xs">
-              <Languages className="w-3.5 h-3.5 text-purple-700" />
-              <span className="hidden sm:inline">{t.actor3LangIndicator}</span>
+          <div className="flex items-center bg-sunken border border-line rounded-md p-0.5 text-xs">
+            <span className="text-ink-muted font-medium px-2 hidden sm:inline-flex items-center gap-1">
+              <Languages className="w-3.5 h-3.5" />
+              <span>{t.actor3LangIndicator}</span>
             </span>
             <button
+              type="button"
               onClick={() => setLanguage('de')}
-              className={`px-2.5 py-1 rounded text-xs font-bold transition-all flex items-center gap-1 ${
-                language === 'de'
-                  ? 'bg-purple-700 text-white shadow-xs'
-                  : 'text-purple-800 hover:bg-purple-100'
-              }`}
+              className={cx(
+                'px-2.5 py-1 rounded-sm font-medium transition-colors cursor-pointer',
+                language === 'de' ? 'bg-brand-tint text-brand-ink font-semibold' : 'text-ink-muted hover:text-ink'
+              )}
               title="Auf Deutsch umschalten (Speziell für Schwestergesellschaft)"
             >
-              <span>🇩🇪 Deutsch</span>
+              Deutsch
             </button>
             <button
+              type="button"
               onClick={() => setLanguage('en')}
-              className={`px-2.5 py-1 rounded text-xs font-bold transition-all flex items-center gap-1 ${
-                language === 'en'
-                  ? 'bg-purple-700 text-white shadow-xs'
-                  : 'text-purple-800 hover:bg-purple-100'
-              }`}
+              className={cx(
+                'px-2.5 py-1 rounded-sm font-medium transition-colors cursor-pointer',
+                language === 'en' ? 'bg-brand-tint text-brand-ink font-semibold' : 'text-ink-muted hover:text-ink'
+              )}
               title="Switch to English"
             >
-              <span>🇬🇧 English</span>
+              English
             </button>
           </div>
 
-          <button
-            type="button"
+          <Button
+            variant="secondary"
+            size="sm"
+            icon={Smartphone}
             onClick={() => setIsMobileTerminalOpen(true)}
-            className="px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 border border-emerald-300 text-emerald-800 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-colors shadow-2xs"
             title="Handheld mobile scanner terminal"
           >
-            <Smartphone className="w-4 h-4 text-emerald-600" />
-            <span>{isGerman ? '📱 Mobil / Tablet Modus' : '📱 Mobile / Tab Mode'}</span>
-          </button>
+            {isGerman ? 'Mobil / Tablet' : 'Mobile / Tab mode'}
+          </Button>
 
           {viewMode === 'creation' && (
-            <button
-              onClick={() => setIsScannerOpen(true)}
-              className="flex items-center gap-2 px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white rounded-lg text-xs font-bold shadow-xs transition-colors shrink-0"
-            >
-              <Scan className="w-4 h-4" />
-              <span>{t.actor3ConnectScanner}</span>
-            </button>
+            <Button variant="primary" size="sm" icon={Scan} onClick={() => setIsScannerOpen(true)}>
+              {t.actor3ConnectScanner}
+            </Button>
           )}
         </div>
-      </div>
+      </Card>
 
       {viewMode === 'creation' && (
         <div className="space-y-6">
-
-      {/* German Logistics Banner */}
-      <div className="bg-gradient-to-r from-purple-900 via-indigo-900 to-slate-900 text-white rounded-xl p-4 shadow-sm flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
-        <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-lg bg-white/10 flex items-center justify-center shrink-0 border border-white/20">
-            <ShieldCheck className="w-5 h-5 text-amber-400" />
-          </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="text-xs font-extrabold uppercase tracking-wide text-amber-300">
-                {isGerman ? 'Niederlassung Deutschland • Logistik- & Distributionszentrum' : 'Sister Concern Regional Hub (DE / European Logistics)'}
-              </span>
-              <span className="text-xs px-2 py-0.5 bg-emerald-500/20 text-emerald-300 rounded border border-emerald-500/30">
-                VDA 4913 / IATF 16949
-              </span>
+          <Card stripe="brand" className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+            <div className="flex items-center gap-3">
+              <div className="w-9 h-9 rounded-md bg-brand-tint text-brand-ink flex items-center justify-center shrink-0">
+                <ShieldCheck className="w-5 h-5" />
+              </div>
+              <div>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="text-xs font-semibold text-ink">
+                    {isGerman ? 'Niederlassung Deutschland · Logistik- & Distributionszentrum' : 'Sister concern regional hub (DE / European logistics)'}
+                  </span>
+                  <Badge tone="ok">VDA 4913 / IATF 16949</Badge>
+                </div>
+                <p className="text-xs text-ink-muted mt-0.5">
+                  {isGerman
+                    ? 'Lückenlose Rückverfolgbarkeit für Zwischenlagerung, Neu-Kommissionierung und Kundenauslieferung an Automobil-Erstausrüster (OEM).'
+                    : 'Automated intercompany store: inward factory reception, OEM consignment assignment, and German/English packing list generation.'}
+                </p>
+              </div>
             </div>
-            <p className="text-xs text-slate-300 mt-0.5">
-              {isGerman
-                ? 'Lückenlose Rückverfolgbarkeit für Zwischenlagerung, Neu-Kommissionierung und Kundenauslieferung an Automobil-Erstausrüster (OEM).'
-                : 'Automated intercompany store: Inward factory reception, OEM consignment assignment, and German/English packing list generation.'}
-            </p>
-          </div>
-        </div>
 
-        <div className="flex items-center gap-2 text-xs shrink-0 self-end sm:self-center">
-          <span className="text-slate-300 text-xs">
-            {isGerman ? 'Aktiver Bestand:' : 'Hub Stock:'}
-          </span>
-          <span className="px-2 py-1 bg-white/20 text-white font-mono font-bold rounded">
-            {availableSisterConcernBoxes.length} {isGerman ? 'Mutterkisten' : 'Boxes'}
-          </span>
-        </div>
-      </div>
+            <div className="flex items-center gap-2 text-xs shrink-0 self-end sm:self-center">
+              <span className="text-ink-muted">{isGerman ? 'Aktiver Bestand:' : 'Hub stock:'}</span>
+              <Badge tone="info" className="tabular-nums">
+                {availableSisterConcernBoxes.length} {isGerman ? 'Mutterkisten' : 'boxes'}
+              </Badge>
+            </div>
+          </Card>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Left 2 Cols: Sister Concern Customer Dispatch Form */}

@@ -13,26 +13,9 @@ import {
   exportContainmentRecallCSV,
   exportHistoricalContainmentNoticeCSV
 } from '../utils/csvExportUtils';
-import {
-  ShieldAlert,
-  Search,
-  Scan,
-  Calendar,
-  AlertTriangle,
-  CheckSquare,
-  Square,
-  Mail,
-  FileCheck,
-  Building,
-  Truck,
-  Box,
-  Clock,
-  Sparkles,
-  Info,
-  Download,
-  FileSpreadsheet,
-  Smartphone
-} from 'lucide-react';
+import { ShieldAlert, Search, Scan, Smartphone } from 'lucide-react';
+import { Badge, Button, Card, Field, Input, Select } from '../../../ui';
+import { cx } from '../../../lib/cx';
 
 export const Actor4QA: React.FC = () => {
   const {
@@ -173,71 +156,54 @@ export const Actor4QA: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      {/* Station Header */}
-      <div className="bg-white rounded-xl p-5 border border-slate-200 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div className="flex items-start gap-3.5">
-          <div className="w-12 h-12 rounded-xl bg-red-600 text-white flex items-center justify-center shrink-0 shadow-xs">
-            <ShieldAlert className="w-6 h-6" />
+      <Card stripe="danger" className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div className="flex items-start gap-3">
+          <div className="w-10 h-10 rounded-md bg-danger-tint text-danger-ink flex items-center justify-center shrink-0">
+            <ShieldAlert className="w-5 h-5" />
           </div>
           <div>
-            <div className="flex items-center gap-2">
-              <span className="px-2 py-0.5 rounded text-xs font-bold bg-red-100 text-red-800">
-                {t.actor4Badge}
-              </span>
-              <h2 className="text-lg font-bold text-slate-900">
-                {t.actor4Title}
-              </h2>
+            <div className="flex items-center gap-2 flex-wrap">
+              <Badge tone="danger">{t.actor4Badge}</Badge>
+              <h2 className="text-base font-semibold text-ink">{t.actor4Title}</h2>
             </div>
-            <p className="text-xs text-slate-500 mt-0.5">
-              {t.actor4Subtitle}
-            </p>
+            <p className="text-xs text-ink-muted mt-0.5">{t.actor4Subtitle}</p>
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
-          <button
-            onClick={() => setIsMobileTerminalOpen(true)}
-            className="flex items-center gap-2 px-3.5 py-2 bg-slate-800 hover:bg-slate-900 text-white rounded-lg text-xs font-bold shadow-xs transition-colors"
-          >
-            <Smartphone className="w-4 h-4 text-amber-400" />
-            <span>Mobile Audit Terminal</span>
-          </button>
-          <button
-            onClick={() => setIsScannerOpen(true)}
-            className="flex items-center gap-2 px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg text-xs font-bold shadow-xs transition-colors"
-          >
-            <Scan className="w-4 h-4" />
-            <span>Scan Defective FG QR</span>
-          </button>
+        <div className="flex items-center gap-2 flex-wrap">
+          <Button variant="secondary" size="sm" icon={Smartphone} onClick={() => setIsMobileTerminalOpen(true)}>
+            Mobile audit terminal
+          </Button>
+          <Button variant="danger" size="sm" icon={Scan} onClick={() => setIsScannerOpen(true)}>
+            Scan defective FG QR
+          </Button>
         </div>
-      </div>
+      </Card>
 
-      {/* Query Search Card */}
-      <div className="bg-white rounded-xl p-5 border border-slate-200 shadow-xs space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3">
-          <h3 className="text-xs font-bold uppercase tracking-wider text-slate-600">
-            Traceability Investigation Criteria
+      <Card className="space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-line pb-3">
+          <h3 className="text-sm font-semibold text-ink">
+            Traceability investigation criteria
           </h3>
 
-          {/* Switch Mode: By FG QR vs By Date Range */}
-          <div className="flex bg-slate-100 p-1 rounded-lg text-xs font-medium">
+          <div className="flex bg-sunken p-1 rounded-md border border-line text-xs font-medium">
             <button
+              type="button"
               onClick={() => setSearchMode('scan')}
-              className={`px-3 py-1.5 rounded-md transition-all ${
-                searchMode === 'scan'
-                  ? 'bg-white text-red-700 font-bold shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
+              className={cx(
+                'px-3 py-1 rounded-sm transition-colors cursor-pointer',
+                searchMode === 'scan' ? 'bg-brand-tint text-brand-ink font-semibold' : 'text-ink-muted hover:text-ink'
+              )}
             >
               {t.actor4SearchModeSerial}
             </button>
             <button
+              type="button"
               onClick={() => setSearchMode('daterange')}
-              className={`px-3 py-1.5 rounded-md transition-all ${
-                searchMode === 'daterange'
-                  ? 'bg-white text-red-700 font-bold shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
+              className={cx(
+                'px-3 py-1 rounded-sm transition-colors cursor-pointer',
+                searchMode === 'daterange' ? 'bg-brand-tint text-brand-ink font-semibold' : 'text-ink-muted hover:text-ink'
+              )}
             >
               {t.actor4SearchModeDate}
             </button>
@@ -247,100 +213,53 @@ export const Actor4QA: React.FC = () => {
         <form onSubmit={handleExecute} className="space-y-4">
           {searchMode === 'scan' ? (
             <div className="grid grid-cols-1 md:grid-cols-4 gap-3 items-end">
-              <div className="md:col-span-3">
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Finished Good Product QR Code / Serial Number *
-                </label>
-                <div className="relative">
-                  <input
+              <Field label="Finished good product QR code / serial number" required className="md:col-span-3">
+                <div className="flex gap-2">
+                  <Input
                     type="text"
                     data-datalogic-scanner-input="true"
                     required
                     value={fgQrSearchInput}
                     onChange={(e) => setFgQrSearchInput(e.target.value)}
                     placeholder="e.g. FG-BRK-20260901-001 or FG-FP-20260902-101"
-                    className="w-full pl-3 pr-28 py-2.5 bg-slate-50 border border-slate-300 rounded-lg text-xs font-mono font-bold text-slate-900 focus:bg-white focus:ring-2 focus:ring-red-500 focus:outline-hidden"
+                    className="font-code"
                   />
-                  <div className="absolute right-2 top-2 flex items-center gap-1">
-                    <button
-                      type="button"
-                      onClick={() => setIsScannerOpen(true)}
-                      className="px-2 py-1 bg-slate-200 hover:bg-slate-300 text-slate-700 rounded text-xs font-medium flex items-center gap-1"
-                    >
-                      <Scan className="w-3 h-3" />
-                      <span>Scan</span>
-                    </button>
-                  </div>
+                  <Button variant="secondary" size="md" icon={Scan} onClick={() => setIsScannerOpen(true)}>
+                    Scan
+                  </Button>
                 </div>
-              </div>
+              </Field>
 
-              <div>
-                <button
-                  type="submit"
-                  className="w-full py-2.5 bg-red-600 hover:bg-red-700 text-white rounded-lg text-xs font-bold shadow-sm flex items-center justify-center gap-2 transition-colors"
-                >
-                  <Search className="w-4 h-4" />
-                  <span>Execute Trace</span>
-                </button>
-              </div>
+              <Button variant="danger" size="md" type="submit" icon={Search} className="w-full">
+                Execute trace
+              </Button>
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-4 gap-3 items-end">
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  From Date *
-                </label>
-                <input
-                  type="date"
-                  value={startDate}
-                  onChange={(e) => setStartDate(e.target.value)}
-                  className="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-xs font-medium text-slate-900 focus:bg-white focus:ring-2 focus:ring-red-500 focus:outline-hidden"
-                />
-              </div>
+              <Field label="From date" required>
+                <Input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} />
+              </Field>
 
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  To Date *
-                </label>
-                <input
-                  type="date"
-                  value={endDate}
-                  onChange={(e) => setEndDate(e.target.value)}
-                  className="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-xs font-medium text-slate-900 focus:bg-white focus:ring-2 focus:ring-red-500 focus:outline-hidden"
-                />
-              </div>
+              <Field label="To date" required>
+                <Input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} />
+              </Field>
 
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Filter Product (Optional)
-                </label>
-                <select
-                  value={filterProductId}
-                  onChange={(e) => setFilterProductId(e.target.value)}
-                  className="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-xs font-medium text-slate-900 focus:bg-white focus:ring-2 focus:ring-red-500 focus:outline-hidden"
-                >
-                  <option value="ALL">All Automotive Parts</option>
+              <Field label="Filter product (optional)">
+                <Select value={filterProductId} onChange={(e) => setFilterProductId(e.target.value)}>
+                  <option value="ALL">All automotive parts</option>
                   {products.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.name}
-                    </option>
+                    <option key={p.id} value={p.id}>{p.name}</option>
                   ))}
-                </select>
-              </div>
+                </Select>
+              </Field>
 
-              <div>
-                <button
-                  type="submit"
-                  className="w-full py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg text-xs font-bold shadow-sm flex items-center justify-center gap-2 transition-colors"
-                >
-                  <Search className="w-4 h-4" />
-                  <span>Execute Range Search</span>
-                </button>
-              </div>
+              <Button variant="danger" size="md" type="submit" icon={Search} className="w-full">
+                Execute range search
+              </Button>
             </div>
           )}
         </form>
-      </div>
+      </Card>
 
       {/* Single Item Genealogy Spotlight Card (when 1 item found) */}
       {searchResults.length === 1 && (

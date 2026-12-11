@@ -4,17 +4,14 @@ import { useLanguage } from '../context/LanguageContext';
 import { DispatchBatch, SisterConcernDispatchBatch, MotherBox } from '../types';
 import { playScanBeep } from '../utils/qrUtils';
 import {
-  X,
-  PlusCircle,
   PackagePlus,
-  Truck,
   CheckCircle2,
-  AlertCircle,
   Scan,
-  Package,
   CheckSquare,
   Square
 } from 'lucide-react';
+import { Banner, Button, Card, Dialog, EmptyState, Input } from '../../../ui';
+import { cx } from '../../../lib/cx';
 import { QuickPackBoxModal } from './QuickPackBoxModal';
 import { ScannerModal } from './ScannerModal';
 import { useDatalogicScanHandler } from '../context/DatalogicScannerContext';
@@ -34,11 +31,7 @@ export const AddBoxesToDispatchModal: React.FC<AddBoxesToDispatchModalProps> = (
   scDispatch,
   onSuccess
 }) => {
-  const {
-    boxes,
-    addBoxesToDispatchBatch,
-    addBoxesToSisterConcernDispatch
-  } = useTraceability();
+  const { boxes, addBoxesToDispatchBatch, addBoxesToSisterConcernDispatch } = useTraceability();
   const { isGerman } = useLanguage();
 
   const [selectedBoxIds, setSelectedBoxIds] = useState<string[]>([]);
@@ -47,23 +40,16 @@ export const AddBoxesToDispatchModal: React.FC<AddBoxesToDispatchModalProps> = (
   const [isQuickPackOpen, setIsQuickPackOpen] = useState<boolean>(false);
   const [isScannerOpen, setIsScannerOpen] = useState<boolean>(false);
 
-  if (!isOpen || (!factoryDispatch && !scDispatch)) return null;
+  const hasTarget = Boolean(factoryDispatch || scDispatch);
+  const isFactory = Boolean(factoryDispatch);
+  const targetInvoice = isFactory ? factoryDispatch?.invoiceNumber ?? '' : scDispatch?.scInvoiceNumber ?? '';
+  const targetCustomer = isFactory ? factoryDispatch?.customerName ?? '' : scDispatch?.finalCustomerName ?? '';
+  const currentBoxIds = isFactory ? factoryDispatch?.boxIds ?? [] : scDispatch?.boxIds ?? [];
 
-  const isFactory = !!factoryDispatch;
-  const targetInvoice = isFactory ? factoryDispatch!.invoiceNumber : scDispatch!.scInvoiceNumber;
-  const targetCustomer = isFactory ? factoryDispatch!.customerName : scDispatch!.finalCustomerName;
-  const currentBoxIds = isFactory ? factoryDispatch!.boxIds : scDispatch!.boxIds;
-
-  // Available boxes that can be added
-  // For Factory: must be PACKED_IN_STOCK and not already in this dispatch
-  // For Sister Concern: must be in Sister Concern warehouse (IN_TRANSIT_SISTER_CONCERN or AT_SISTER_CONCERN) and not already in this dispatch
   const availableBoxes = boxes.filter((b) => {
     if (currentBoxIds.includes(b.id)) return false;
-    if (isFactory) {
-      return b.status === 'PACKED_IN_STOCK';
-    } else {
-      return b.status === 'IN_TRANSIT_SISTER_CONCERN' || b.status === 'AT_SISTER_CONCERN';
-    }
+    if (isFactory) return b.status === 'PACKED_IN_STOCK';
+    return b.status === 'IN_TRANSIT_SISTER_CONCERN' || b.status === 'AT_SISTER_CONCERN';
   });
 
   const selectedBoxes = boxes.filter((b) => selectedBoxIds.includes(b.id));
@@ -96,9 +82,7 @@ export const AddBoxesToDispatchModal: React.FC<AddBoxesToDispatchModalProps> = (
     if (selectedBoxIds.includes(boxId)) {
       playScanBeep(false);
       setErrorMessage(
-        isGerman
-          ? `Kiste "${boxId}" ist bereits ausgewählt.`
-          : `Box "${boxId}" is already selected.`
+        isGerman ? `Kiste "${boxId}" ist bereits ausgewählt.` : `Box "${boxId}" is already selected.`
       );
       return;
     }
@@ -107,9 +91,7 @@ export const AddBoxesToDispatchModal: React.FC<AddBoxesToDispatchModalProps> = (
     if (!box) {
       playScanBeep(false);
       setErrorMessage(
-        isGerman
-          ? `Kiste "${boxId}" im System nicht gefunden.`
-          : `Box "${boxId}" not found in system.`
+        isGerman ? `Kiste "${boxId}" im System nicht gefunden.` : `Box "${boxId}" not found in system.`
       );
       return;
     }
@@ -129,7 +111,7 @@ export const AddBoxesToDispatchModal: React.FC<AddBoxesToDispatchModalProps> = (
       setErrorMessage(
         isGerman
           ? `Kiste befindet sich nicht im Lager der Schwestergesellschaft (Status: ${box.status}).`
-          : `Box is not in Sister Concern warehouse (status: ${box.status}).`
+          : `Box is not in sister concern warehouse (status: ${box.status}).`
       );
       return;
     }
@@ -139,12 +121,10 @@ export const AddBoxesToDispatchModal: React.FC<AddBoxesToDispatchModalProps> = (
     setScanInput('');
   };
 
-  // Datalogic Gryphon 4500 Modal-level Integration (Priority 50)
   useDatalogicScanHandler(
     (scan) => {
-      if (!isOpen || isScannerOpen || isQuickPackOpen) return false;
-      const code = scan.cleanCode;
-      handleScanBox(code);
+      if (!isOpen || isScannerOpen || isQuickPackOpen || !hasTarget) return false;
+      handleScanBox(scan.cleanCode);
       return true;
     },
     50,
@@ -190,53 +170,48 @@ export const AddBoxesToDispatchModal: React.FC<AddBoxesToDispatchModalProps> = (
   };
 
   return (
-    <div
-      id="add-boxes-to-dispatch-modal"
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs overflow-y-auto"
-    >
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-xl max-w-2xl w-full my-6 overflow-hidden flex flex-col max-h-[90vh]">
-        {/* Header */}
-        <div className="bg-slate-900 text-white px-6 py-4 flex items-center justify-between shrink-0">
-          <div className="flex items-center gap-2.5">
-            <div className="p-2 bg-indigo-600 rounded-lg text-white">
-              <PlusCircle className="w-5 h-5" />
-            </div>
-            <div>
-              <h2 className="text-base font-bold">
-                {isGerman
-                  ? `Kisten zu Lieferschein ${targetInvoice} hinzufügen`
-                  : `Add More Boxes to Dispatch ${targetInvoice}`}
-              </h2>
-              <p className="text-xs text-slate-400">
-                {isGerman
-                  ? `Empfänger: ${targetCustomer} · Aktuell: ${currentBoxIds.length} Kisten`
-                  : `Customer: ${targetCustomer} · Current: ${currentBoxIds.length} boxes`}
-              </p>
-            </div>
+    <>
+      <Dialog
+        open={Boolean(isOpen && hasTarget)}
+        onClose={onClose}
+        title={
+          isGerman
+            ? `Kisten zu Lieferschein ${targetInvoice} hinzufügen`
+            : `Add boxes to dispatch ${targetInvoice}`
+        }
+        size="lg"
+        footer={
+          <div className="w-full flex items-center justify-between gap-2">
+            <Button id="cancel-add-boxes-btn" variant="secondary" size="md" onClick={onClose}>
+              {isGerman ? 'Abbrechen' : 'Cancel'}
+            </Button>
+            <Button
+              id="confirm-add-boxes-btn"
+              variant="primary"
+              size="md"
+              icon={CheckCircle2}
+              onClick={handleAppendConfirm}
+              disabled={selectedBoxIds.length === 0}
+            >
+              {isGerman
+                ? `${selectedBoxIds.length} Kiste(n) zu ${targetInvoice} hinzufügen`
+                : `Append ${selectedBoxIds.length} box(es) to ${targetInvoice}`}
+            </Button>
           </div>
-          <button
-            id="close-add-boxes-modal-btn"
-            type="button"
-            onClick={onClose}
-            className="p-1.5 text-slate-400 hover:text-white rounded-lg transition-colors"
-          >
-            <X className="w-5 h-5" />
-          </button>
-        </div>
+        }
+      >
+        <div className="max-h-[70vh] overflow-y-auto space-y-4">
+          <p className="text-xs text-ink-muted">
+            {isGerman
+              ? `Empfänger: ${targetCustomer} · Aktuell: ${currentBoxIds.length} Kisten`
+              : `Customer: ${targetCustomer} · Current: ${currentBoxIds.length} boxes`}
+          </p>
 
-        {/* Content Body */}
-        <div className="p-6 space-y-4 overflow-y-auto flex-1 text-xs">
-          {errorMessage && (
-            <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-red-700 flex items-center gap-2">
-              <AlertCircle className="w-4 h-4 shrink-0" />
-              <span>{errorMessage}</span>
-            </div>
-          )}
+          {errorMessage && <Banner tone="danger">{errorMessage}</Banner>}
 
-          {/* Quick Scan Input & Quick Pack Button */}
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
             <div className="flex-1 flex gap-1.5">
-              <input
+              <Input
                 id="add-boxes-scan-input"
                 type="text"
                 value={scanInput}
@@ -248,145 +223,111 @@ export const AddBoxesToDispatchModal: React.FC<AddBoxesToDispatchModalProps> = (
                   }
                 }}
                 placeholder={
-                  isGerman
-                    ? 'Kisten-ID scannen (z.B. BOX-2026...)...'
-                    : 'Scan or type Mother Box ID...'
+                  isGerman ? 'Kisten-ID scannen (z.B. BOX-2026...)...' : 'Scan or type mother box ID...'
                 }
-                className="flex-1 px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg font-mono text-xs focus:bg-white focus:ring-2 focus:ring-indigo-500 focus:outline-hidden"
+                className="font-code"
               />
-              <button
-                id="add-boxes-scan-btn"
-                type="button"
-                onClick={() => handleScanBox(scanInput)}
-                className="px-3 py-2 bg-slate-800 hover:bg-slate-900 text-white rounded-lg font-bold"
-              >
+              <Button id="add-boxes-scan-btn" variant="secondary" size="md" onClick={() => handleScanBox(scanInput)}>
                 {isGerman ? 'Scan' : 'Add'}
-              </button>
-              <button
+              </Button>
+              <Button
                 id="add-boxes-camera-btn"
-                type="button"
+                variant="secondary"
+                size="md"
+                icon={Scan}
                 onClick={() => setIsScannerOpen(true)}
-                className="px-3 py-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-lg font-bold flex items-center gap-1"
-                title="Open Camera Scanner"
+                title="Open camera scanner"
               >
-                <Scan className="w-3.5 h-3.5" />
                 <span className="hidden sm:inline">{isGerman ? 'Kamera' : 'Camera'}</span>
-              </button>
+              </Button>
             </div>
 
-            {/* If Factory, allow packing a brand new box on the fly! */}
             {isFactory && (
-              <button
+              <Button
                 id="open-quick-pack-from-append-btn"
-                type="button"
+                variant="primary"
+                size="md"
+                icon={PackagePlus}
                 onClick={() => setIsQuickPackOpen(true)}
-                className="px-3 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-bold flex items-center justify-center gap-1.5 shadow-2xs transition-colors shrink-0"
               >
-                <PackagePlus className="w-3.5 h-3.5" />
-                <span>{isGerman ? '+ Neue Kiste packen' : '+ Quick Pack New Box'}</span>
-              </button>
+                {isGerman ? '+ Neue Kiste packen' : 'Quick pack new box'}
+              </Button>
             )}
           </div>
 
-          {/* Current Selection summary */}
-          <div className="bg-indigo-50/70 border border-indigo-200 rounded-xl p-3 flex items-center justify-between">
+          <Card className="bg-brand-tint flex items-center justify-between">
             <div className="space-y-0.5">
-              <span className="font-bold text-indigo-950 block">
+              <span className="font-semibold text-brand-ink block text-xs">
                 {isGerman ? 'Neu hinzuzufügende Kisten:' : 'Boxes being appended:'} {selectedBoxIds.length}
               </span>
-              <span className="text-xs text-indigo-700">
-                {isGerman ? 'Zusätzliche Einheiten:' : 'Additional units:'} +{newUnitsCount} pcs
-                (Total nach Update: {currentBoxIds.length + selectedBoxIds.length} Kisten)
+              <span className="text-xs text-brand-ink tabular-nums">
+                {isGerman ? 'Zusätzliche Einheiten:' : 'Additional units:'} +{newUnitsCount} pcs (total:{' '}
+                {currentBoxIds.length + selectedBoxIds.length} boxes)
               </span>
             </div>
             {selectedBoxIds.length > 0 && (
-              <button
-                type="button"
-                onClick={() => setSelectedBoxIds([])}
-                className="text-xs text-indigo-700 hover:text-indigo-900 font-bold underline"
-              >
+              <Button variant="ghost" size="sm" onClick={() => setSelectedBoxIds([])}>
                 {isGerman ? 'Auswahl aufheben' : 'Clear selection'}
-              </button>
+              </Button>
             )}
-          </div>
+          </Card>
 
-          {/* Available Boxes Selection List */}
           <div className="space-y-2">
-            <div className="flex items-center justify-between text-slate-600">
-              <span className="font-bold text-slate-800">
-                {isGerman ? 'Verfügbare Kisten im Lager' : 'Available Warehouse Boxes'} ({availableBoxes.length})
+            <div className="flex items-center justify-between text-ink-muted text-xs">
+              <span className="font-semibold text-ink">
+                {isGerman ? 'Verfügbare Kisten im Lager' : 'Available warehouse boxes'} ({availableBoxes.length})
               </span>
               {availableBoxes.length > 0 && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    const allIds = availableBoxes.map((b) => b.id);
-                    setSelectedBoxIds(allIds);
-                  }}
-                  className="text-indigo-600 hover:underline font-semibold text-xs"
-                >
-                  {isGerman ? 'Alle verfügbaren auswählen' : 'Select All Available'}
-                </button>
+                <Button variant="ghost" size="sm" onClick={() => setSelectedBoxIds(availableBoxes.map((b) => b.id))}>
+                  {isGerman ? 'Alle verfügbaren auswählen' : 'Select all available'}
+                </Button>
               )}
             </div>
 
             {availableBoxes.length === 0 ? (
-              <div className="p-8 text-center bg-slate-50 border border-dashed border-slate-200 rounded-xl text-slate-400 space-y-2">
-                <Package className="w-8 h-8 mx-auto text-slate-300" />
-                <p className="font-semibold text-slate-600">
-                  {isGerman
+              <EmptyState
+                title={
+                  isGerman
                     ? 'Keine weiteren Kisten im Lager verfügbar.'
-                    : 'No additional boxes currently available in warehouse.'}
-                </p>
-                {isFactory && (
-                  <button
-                    type="button"
-                    onClick={() => setIsQuickPackOpen(true)}
-                    className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-bold inline-flex items-center gap-1 text-xs"
-                  >
-                    <PackagePlus className="w-3.5 h-3.5" />
-                    <span>{isGerman ? 'Jetzt neue Kiste verpacken' : 'Pack a New Box Now'}</span>
-                  </button>
-                )}
-              </div>
+                    : 'No additional boxes currently available in warehouse.'
+                }
+                action={
+                  isFactory ? (
+                    <Button variant="primary" size="sm" icon={PackagePlus} onClick={() => setIsQuickPackOpen(true)}>
+                      {isGerman ? 'Jetzt neue Kiste verpacken' : 'Pack a new box now'}
+                    </Button>
+                  ) : undefined
+                }
+              />
             ) : (
-              <div className="max-h-60 overflow-y-auto border border-slate-200 rounded-xl divide-y divide-slate-100 bg-white">
+              <div className="max-h-60 overflow-y-auto border border-line rounded-lg divide-y divide-line bg-surface">
                 {availableBoxes.map((box) => {
                   const isChecked = selectedBoxIds.includes(box.id);
                   return (
                     <div
                       key={box.id}
                       onClick={() => toggleSelectBox(box.id)}
-                      className={`p-3 flex items-center justify-between cursor-pointer transition-colors ${
-                        isChecked ? 'bg-indigo-50/50' : 'hover:bg-slate-50'
-                      }`}
+                      className={cx(
+                        'p-3 flex items-center justify-between cursor-pointer transition-colors',
+                        isChecked ? 'bg-brand-tint/40' : 'hover:bg-sunken'
+                      )}
                     >
                       <div className="flex items-center gap-3">
-                        <button
-                          type="button"
-                          className="text-indigo-600 focus:outline-hidden"
-                          aria-label="Toggle select box"
-                        >
-                          {isChecked ? (
-                            <CheckSquare className="w-4 h-4 text-indigo-600" />
-                          ) : (
-                            <Square className="w-4 h-4 text-slate-300" />
-                          )}
-                        </button>
+                        <span className="text-brand">
+                          {isChecked ? <CheckSquare className="w-4 h-4" /> : <Square className="w-4 h-4 text-ink-faint" />}
+                        </span>
                         <div>
-                          <div className="font-mono font-bold text-slate-900">{box.id}</div>
-                          <div className="text-xs text-slate-500">
+                          <div className="font-code font-semibold text-ink text-xs">{box.id}</div>
+                          <div className="text-xs text-ink-muted">
                             {box.productName} ({box.partNumber})
                           </div>
                         </div>
                       </div>
-                      <div className="text-right">
-                        <span className="font-bold text-slate-800">
+                      <div className="text-right text-xs">
+                        <span className="font-semibold text-ink tabular-nums">
                           {box.itemSerials.length} pcs
                         </span>
-                        <span className="block text-xs text-slate-400">
-                          {box.productionDate}
-                        </span>
+                        <span className="block text-ink-muted">{box.productionDate}</span>
                       </div>
                     </div>
                   );
@@ -395,49 +336,21 @@ export const AddBoxesToDispatchModal: React.FC<AddBoxesToDispatchModalProps> = (
             )}
           </div>
         </div>
+      </Dialog>
 
-        {/* Footer */}
-        <div className="p-4 bg-slate-50 border-t border-slate-200 flex items-center justify-between shrink-0">
-          <button
-            id="cancel-add-boxes-btn"
-            type="button"
-            onClick={onClose}
-            className="px-4 py-2 bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 rounded-lg font-bold transition-colors"
-          >
-            {isGerman ? 'Abbrechen' : 'Cancel'}
-          </button>
-          <button
-            id="confirm-add-boxes-btn"
-            type="button"
-            onClick={handleAppendConfirm}
-            disabled={selectedBoxIds.length === 0}
-            className="px-5 py-2 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white rounded-lg font-bold flex items-center gap-2 shadow-xs transition-colors"
-          >
-            <CheckCircle2 className="w-4 h-4" />
-            <span>
-              {isGerman
-                ? `${selectedBoxIds.length} Kiste(n) zu ${targetInvoice} hinzufügen`
-                : `Append ${selectedBoxIds.length} Box(es) to ${targetInvoice}`}
-            </span>
-          </button>
-        </div>
-      </div>
-
-      {/* Quick Pack Modal if needed */}
       <QuickPackBoxModal
         isOpen={isQuickPackOpen}
         onClose={() => setIsQuickPackOpen(false)}
         onBoxCreated={handleNewBoxPacked}
       />
 
-      {/* Barcode Scanner Modal */}
       <ScannerModal
         isOpen={isScannerOpen}
         onClose={() => setIsScannerOpen(false)}
         onScan={(code) => handleScanBox(code)}
-        title={isGerman ? 'Mutterkiste einscannen' : 'Scan Mother Box'}
+        title={isGerman ? 'Mutterkiste einscannen' : 'Scan mother box'}
         subtitle={isGerman ? 'Scannen Sie Kisten-QRs zum Hinzufügen' : 'Scan box QR to append to dispatch'}
       />
-    </div>
+    </>
   );
 };

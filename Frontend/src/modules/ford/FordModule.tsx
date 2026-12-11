@@ -1,6 +1,6 @@
-import React from 'react';
 import { ArrowLeft, LogOut, QrCode } from 'lucide-react';
 import { AuthUser } from '../../lib/auth';
+import { Badge, Button } from '../../ui';
 import FordTraceabilityModule from './FordTraceabilityModule';
 
 export interface FordModuleProps {
@@ -23,56 +23,56 @@ export default function FordModule({
   onNavigateToSuperadmin,
 }: FordModuleProps) {
   return (
-    <div className="min-h-screen flex flex-col">
+    <div className="min-h-screen flex flex-col bg-canvas text-ink">
       {/* Cockpit Integration Header */}
-      <header className="h-14 border-b border-[#F2F2F2]/10 bg-[#191B40] px-6 flex items-center justify-between sticky top-0 z-50">
-        <div className="flex items-center gap-4">
-          <button
-            type="button"
+      <header className="h-12 border-b border-line bg-surface px-4 sm:px-6 flex items-center justify-between sticky top-0 z-50">
+        <div className="flex items-center gap-3 min-w-0">
+          <Button
+            variant="secondary"
+            size="sm"
+            icon={ArrowLeft}
             onClick={onBackToLanding}
-            className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-[#0E1626] border border-[#F2F2F2]/15 text-xs font-mono font-bold text-[#F2F2F2] hover:bg-[#4C7FFF] hover:border-[#4C7FFF] transition cursor-pointer"
             title="Return to KSPG Cockpit"
           >
-            <ArrowLeft className="w-4 h-4" />
-            <span>BACK TO COCKPIT</span>
-          </button>
-          <div className="flex items-center gap-2">
-            <QrCode className="w-4 h-4 text-sky-400 hidden sm:inline" />
-            <h1 className="text-base font-black tracking-tight text-[#F2F2F2]">
+            Back to Cockpit
+          </Button>
+          <div className="flex items-center gap-2 min-w-0">
+            <QrCode className="w-4 h-4 text-brand shrink-0 hidden sm:inline" strokeWidth={1.75} />
+            <h1 className="text-sm font-semibold text-ink truncate">
               Ford FG Traceability &amp; Dispatch
             </h1>
           </div>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2.5 shrink-0">
           {currentUser?.is_superadmin && (
-            <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-rose-950/70 text-rose-300 border border-rose-500/40 hidden sm:inline">
+            <Badge tone="danger" className="hidden sm:inline-flex">
               SuperAdmin Master
-            </span>
+            </Badge>
           )}
 
           {onNavigateToSuperadmin && currentUser?.is_superadmin && (
-            <button
-              type="button"
+            <Button
+              variant="secondary"
+              size="sm"
               onClick={onNavigateToSuperadmin}
-              className="px-2.5 py-1 rounded-lg bg-indigo-600/30 hover:bg-indigo-600/50 text-indigo-200 border border-indigo-400/30 text-xs font-mono font-medium transition cursor-pointer"
               title="Return to SuperAdmin Control Center"
             >
               SuperAdmin
-            </button>
+            </Button>
           )}
 
-          <span className="text-xs font-mono text-[#F2F2F2]/60 hidden sm:inline">
+          <span className="text-xs text-ink-muted hidden sm:inline">
             {currentUser?.full_name || currentUser?.username}
           </span>
-          <button
-            type="button"
+          <Button
+            variant="ghost"
+            size="sm"
+            icon={LogOut}
             onClick={onLogout}
-            className="p-2 text-rose-300 hover:bg-rose-950/40 rounded-xl transition cursor-pointer"
             title="Logout"
-          >
-            <LogOut className="w-4 h-4" />
-          </button>
+            aria-label="Logout"
+          />
         </div>
       </header>
 
@@ -82,7 +82,7 @@ export default function FordModule({
           embedded={true}
           showSidebar={true}
           apiBaseUrl={FORD_API_URL}
-          className="flex-1 !rounded-none !border-0"
+          className="flex-1 rounded-none border-0"
         />
       </div>
     </div>
