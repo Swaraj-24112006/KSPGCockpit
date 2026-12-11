@@ -4,9 +4,9 @@ import {
   XCircle,
   Camera,
   Send,
-  AlertCircle,
   Eye,
 } from 'lucide-react';
+import { Badge, Banner, Button, Card } from '../../../../ui';
 import { StepItem } from './operatorTypes';
 
 interface OperatorGuidedListViewProps {
@@ -33,35 +33,23 @@ export const OperatorGuidedListView: React.FC<OperatorGuidedListViewProps> = ({
   return (
     <div className="space-y-3">
       {allSteps.map((step, idx) => (
-        <div
+        <Card
           key={step.id}
-          className={`bg-white border rounded-2xl p-3.5 sm:p-4 shadow-2xs transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
-            step.status === 'OK'
-              ? 'border-emerald-200 bg-emerald-50/30'
-              : step.status === 'NOT_OK'
-                ? 'border-rose-200 bg-rose-50/30'
-                : 'border-slate-200 hover:border-slate-300'
-          }`}
+          padding="md"
+          stripe={step.status === 'OK' ? 'ok' : step.status === 'NOT_OK' ? 'danger' : undefined}
+          className="flex flex-col sm:flex-row sm:items-center justify-between gap-3"
         >
           <div className="flex items-start gap-3">
-            <div
-              className={`w-7 h-7 rounded-xl flex items-center justify-center text-xs font-black shrink-0 ${
-                step.status === 'OK'
-                  ? 'bg-emerald-600 text-white'
-                  : step.status === 'NOT_OK'
-                    ? 'bg-rose-600 text-white'
-                    : 'bg-slate-100 text-slate-700'
-              }`}
-            >
-              #{idx + 1}
-            </div>
+            <Badge tone={step.status === 'OK' ? 'ok' : step.status === 'NOT_OK' ? 'danger' : 'neutral'}>
+              <span className="tabular-nums">#{idx + 1}</span>
+            </Badge>
 
             <div>
               <div className="flex items-center gap-1.5 flex-wrap">
-                <span className="text-xs font-black text-slate-900">{step.title}</span>
-                <span className="text-xs text-slate-500 font-mono">({step.freq})</span>
+                <span className="text-sm font-semibold text-ink">{step.title}</span>
+                <span className="text-xs text-ink-muted">({step.freq})</span>
               </div>
-              <p className="text-xs font-mono text-amber-900 font-bold mt-0.5">
+              <p className="text-xs text-ink-muted font-medium mt-0.5 tabular-nums">
                 {step.specLabel}: {step.specValue}
               </p>
             </div>
@@ -69,19 +57,23 @@ export const OperatorGuidedListView: React.FC<OperatorGuidedListViewProps> = ({
 
           <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
             {step.referencePhotoUrl && (
-              <button
+              <Button
                 type="button"
+                variant="secondary"
+                size="md"
+                icon={Eye}
                 onClick={() => step.referencePhotoUrl && onViewReference(step.referencePhotoUrl)}
-                className="p-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-xl text-xs font-bold flex items-center gap-1 transition-all"
-                title="View Coordinator Standard Photo"
+                title="View coordinator standard photo"
               >
-                <Eye className="w-3.5 h-3.5 text-indigo-600" />
-                <span className="text-xs hidden sm:inline">SOP</span>
-              </button>
+                <span className="hidden sm:inline">SOP</span>
+              </Button>
             )}
 
-            <button
+            <Button
               type="button"
+              variant={step.photos.length > 0 ? 'primary' : 'secondary'}
+              size="md"
+              icon={Camera}
               onClick={() =>
                 onOpenCamera(
                   step.id,
@@ -90,62 +82,49 @@ export const OperatorGuidedListView: React.FC<OperatorGuidedListViewProps> = ({
                   step.title
                 )
               }
-              className={`p-2 rounded-xl text-xs font-bold flex items-center gap-1 border transition-all ${
-                step.photos.length > 0
-                  ? 'bg-emerald-50 text-emerald-800 border-emerald-300'
-                  : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
-              }`}
               title="Attach live photo"
             >
-              <Camera className="w-3.5 h-3.5 text-amber-600" />
-              {step.photos.length > 0 && <span className="text-xs font-mono">({step.photos.length})</span>}
-            </button>
+              {step.photos.length > 0 ? `(${step.photos.length})` : 'Photo'}
+            </Button>
 
-            <button
+            <Button
               type="button"
+              variant={step.status === 'OK' ? 'primary' : 'secondary'}
+              size="md"
+              icon={CheckCircle2}
               onClick={() => onStatusChange(step, 'OK', false)}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1 ${
-                step.status === 'OK'
-                  ? 'bg-emerald-600 text-white shadow-2xs'
-                  : 'bg-slate-100 text-slate-700 border border-slate-200 hover:bg-slate-200'
-              }`}
             >
-              <CheckCircle2 className="w-3.5 h-3.5" />
-              <span>OK</span>
-            </button>
+              OK
+            </Button>
 
-            <button
+            <Button
               type="button"
+              variant={step.status === 'NOT_OK' ? 'danger' : 'secondary'}
+              size="md"
+              icon={XCircle}
               onClick={() => onStatusChange(step, 'NOT_OK', false)}
-              className={`px-2.5 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1 ${
-                step.status === 'NOT_OK'
-                  ? 'bg-rose-600 text-white shadow-2xs'
-                  : 'bg-slate-100 text-slate-700 border border-slate-200 hover:bg-rose-50 hover:text-rose-700'
-              }`}
             >
-              <XCircle className="w-3.5 h-3.5" />
-              <span>NOT OK</span>
-            </button>
+              Not OK
+            </Button>
           </div>
-        </div>
+        </Card>
       ))}
 
-      <div className="pt-2">
+      <div className="pt-2 space-y-2">
         {submitError && (
-          <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-rose-700 text-xs flex items-center gap-2 mb-2">
-            <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
-            <span>{submitError}</span>
-          </div>
+          <Banner tone="danger">{submitError}</Banner>
         )}
 
-        <button
+        <Button
           type="button"
+          variant="primary"
+          size="md"
+          icon={Send}
           onClick={onSubmitChecklist}
-          className="w-full py-3.5 bg-emerald-600 hover:bg-emerald-500 text-white font-black text-sm rounded-2xl transition-all shadow-sm flex items-center justify-center gap-2"
+          className="w-full justify-center"
         >
-          <Send className="w-4 h-4" />
-          <span>Submit Verified Checklist ({completedCount}/{totalStepsCount})</span>
-        </button>
+          Submit verified checklist ({completedCount}/{totalStepsCount})
+        </Button>
       </div>
     </div>
   );

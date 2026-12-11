@@ -3,7 +3,7 @@ import { ArrowLeft, LogOut, CheckCircle2, AlertTriangle, X } from 'lucide-react'
 import { AuthUser } from '../../lib/auth';
 import { getUserChecklistRole, getChecklistRoleBadge, hasModuleAccess } from '../../lib/rbac';
 import AccessDeniedModal from '../../shared/components/AccessDeniedModal';
-import { PageHeader } from '../../ui';
+import { Badge, Button, Card, PageHeader } from '../../ui';
 import { Minifactory, Station } from './types';
 import { INITIAL_MINIFACTORIES } from './data/initialData';
 import { Navbar } from './components/Navbar';
@@ -13,7 +13,6 @@ import { CoordinatorAdmin } from './components/CoordinatorAdmin';
 import { MasterPortal } from './components/MasterPortal';
 import { requestCurrentLocation } from './utils/geolocation';
 
-// ─── Props contract from MODULE_INTEGRATION_SPEC.md ───────────────
 export interface ChecklistModuleProps {
   currentUser: AuthUser | null;
   onBackToLanding: () => void;
@@ -21,7 +20,6 @@ export interface ChecklistModuleProps {
   onNavigateToSuperadmin?: () => void;
 }
 
-// ─── Checklist Backend URL (port 8001) ────────────────────────────
 const BACKEND_URL = import.meta.env.VITE_CHECKLIST_API_URL || '/api/v1/checklist';
 
 export default function ChecklistModule({
@@ -30,7 +28,6 @@ export default function ChecklistModule({
   onLogout,
   onNavigateToSuperadmin,
 }: ChecklistModuleProps) {
-  // Determine user's checklist role & restrictions
   const checklistRole = getUserChecklistRole(currentUser);
   if (!hasModuleAccess(currentUser, 'checklist') || checklistRole === 'none') {
     return (
@@ -43,10 +40,8 @@ export default function ChecklistModule({
     );
   }
   const roleBadge = getChecklistRoleBadge(checklistRole);
-  // Operators are restricted exclusively to 'operator' (Fill Checklist) view unless they are superadmin
   const isOperator = checklistRole === 'operator' && !currentUser?.is_superadmin;
 
-  // Load initial minifactories from localStorage or default
   const [minifactories, setMinifactories] = useState<Minifactory[]>(() => {
     try {
       const saved = localStorage.getItem('tpm_minifactories_data_v4');
@@ -65,7 +60,6 @@ export default function ChecklistModule({
   const [selectedMinifactoryId, setSelectedMinifactoryId] = useState<string>('MF2');
   const [backendStatus, setBackendStatus] = useState<'connected' | 'disconnected' | 'checking'>('checking');
 
-  // Guard: if current user is an operator, ensure they remain locked to operator view
   useEffect(() => {
     if (isOperator && currentView !== 'operator') {
       setCurrentView('operator');
@@ -84,7 +78,6 @@ export default function ChecklistModule({
     type: 'success' | 'alert';
   } | null>(null);
 
-  // Save minifactories to localStorage on change
   useEffect(() => {
     try {
       localStorage.setItem('tpm_minifactories_data_v4', JSON.stringify(minifactories));
@@ -93,7 +86,6 @@ export default function ChecklistModule({
     }
   }, [minifactories]);
 
-  // Request GPS position on load
   useEffect(() => {
     requestCurrentLocation().then((coords) => {
       setGpsStatus({
@@ -104,7 +96,6 @@ export default function ChecklistModule({
     });
   }, []);
 
-  // ─── Backend Health & Plant Structure Check ──────────────────────
   const checkBackendHealth = useCallback(async () => {
     try {
       const res = await fetch(`${BACKEND_URL}/health`, { signal: AbortSignal.timeout(3000) });
@@ -118,7 +109,6 @@ export default function ChecklistModule({
     }
   }, []);
 
-  // Fetch dynamic plant structure from backend once on initial load
   const loadPlantStructure = useCallback(async () => {
     try {
       const structRes = await fetch(`${BACKEND_URL}/master/structure`);
@@ -141,12 +131,10 @@ export default function ChecklistModule({
   useEffect(() => {
     checkBackendHealth();
     loadPlantStructure();
-    // Re-check backend health status every 30 seconds (ping only)
     const interval = setInterval(checkBackendHealth, 30000);
     return () => clearInterval(interval);
   }, [checkBackendHealth, loadPlantStructure]);
 
-  // ─── Backend Sync on Submission ──────────────────────────────────
   const syncSubmissionToBackend = async (submission: any) => {
     if (backendStatus !== 'connected') return;
 
@@ -159,14 +147,13 @@ export default function ChecklistModule({
 
       if (res.ok) {
         const result = await res.json();
-        console.log(`✓ Synced to backend: ${result.submissionId} (${result.photosUploaded} photos uploaded)`);
+        console.log(`Synced to backend: ${result.submissionId} (${result.photosUploaded} photos uploaded)`);
       }
     } catch (err) {
       console.warn('Backend sync failed (will retry later):', err);
     }
   };
 
-  // Update a station when an operator submits a checklist
   const handleStationSubmitSuccess = (updatedStation: Station, submissionHash: string) => {
     setMinifactories((prev) =>
       prev.map((mf) => {
@@ -188,7 +175,6 @@ export default function ChecklistModule({
       })
     );
 
-    // Sync submission to backend (non-blocking)
     const submissionPayload = {
       minifactoryId: updatedStation.minifactoryId,
       lineId: updatedStation.lineId,
@@ -211,14 +197,12 @@ export default function ChecklistModule({
 
     syncSubmissionToBackend(submissionPayload);
 
-    // Show Toast
     setToastMessage({
-      title: updatedStation.status === 'DEVIATION_STOPPED' ? 'Station Stopped (Deviation Logged)' : 'Checklist Verified & Submitted',
-      description: `Station ${updatedStation.number} (${updatedStation.name}) recorded with cryptographic verification stamp ${submissionHash}.`,
+      title: updatedStation.status === 'DEVIATION_STOPPED' ? 'Station stopped (deviation logged)' : 'Checklist verified and submitted',
+      description: `Station ${updatedStation.number} (${updatedStation.name}) recorded with verification stamp ${submissionHash}.`,
       type: updatedStation.status === 'DEVIATION_STOPPED' ? 'alert' : 'success',
     });
 
-    // Auto-switch to dashboard view after 2.5 seconds to see live update (only for non-operators)
     if (!isOperator) {
       setTimeout(() => {
         setCurrentView('dashboard');
@@ -238,70 +222,66 @@ export default function ChecklistModule({
   };
 
   return (
-    <div className="min-h-screen flex flex-col">
-      {/* ── Cockpit Integration Header (dark, matches Landing Page) ── */}
-      <header className="h-14 border-b border-[#F2F2F2]/10 bg-[#191B40] px-6 flex items-center justify-between sticky top-0 z-50">
-        <div className="flex items-center gap-4">
-          <button
+    <div className="min-h-screen flex flex-col bg-canvas text-ink">
+      <header className="h-12 border-b border-line bg-surface px-4 sm:px-6 flex items-center justify-between sticky top-0 z-40">
+        <div className="flex items-center gap-3">
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            icon={ArrowLeft}
             onClick={onBackToLanding}
-            className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-[#0E1626] border border-[#F2F2F2]/15 text-xs font-mono font-bold text-[#F2F2F2] hover:bg-[#4C7FFF] hover:border-[#4C7FFF] transition cursor-pointer"
-            title="Return to Daily Work Management Dashboard"
+            title="Return to Daily Work Management dashboard"
           >
-            <ArrowLeft className="w-4 h-4" />
-            <span>BACK TO DWM DASHBOARD</span>
-          </button>
-          <h1 className="text-base font-black tracking-tight text-[#F2F2F2]">
+            Back to DWM dashboard
+          </Button>
+          <h1 className="text-sm sm:text-base font-semibold text-ink">
             Daily Work Management — Checklist
           </h1>
         </div>
 
-        <div className="flex items-center gap-3">
-          {/* Checklist Role Badge */}
-          {checklistRole !== 'none' && checklistRole !== 'superadmin' && (
-            <span
-              className={`px-2.5 py-0.5 rounded-full text-xs font-semibold border ${checklistRole === 'coordinator'
-                  ? 'bg-violet-950/70 text-violet-300 border-violet-500/40'
-                  : 'bg-amber-950/70 text-amber-300 border-amber-500/40'
-                }`}
+        <div className="flex items-center gap-2.5">
+          {checklistRole !== 'superadmin' && (
+            <Badge
+              tone={checklistRole === 'coordinator' ? 'info' : 'warn'}
               title={roleBadge.description}
             >
               {roleBadge.label}
-            </span>
+            </Badge>
           )}
 
-          {/* Superadmin Indicator / Shortcut */}
           {currentUser?.is_superadmin && (
-            <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-rose-950/70 text-rose-300 border border-rose-500/40">
-              SuperAdmin Master
-            </span>
+            <Badge tone="danger">SuperAdmin master</Badge>
           )}
 
           {onNavigateToSuperadmin && currentUser?.is_superadmin && (
-            <button
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
               onClick={onNavigateToSuperadmin}
-              className="px-2.5 py-1 rounded-lg bg-indigo-600/30 hover:bg-indigo-600/50 text-indigo-200 border border-indigo-400/30 text-xs font-mono font-medium transition cursor-pointer"
-              title="Return to SuperAdmin Control Center"
+              title="Return to SuperAdmin control center"
             >
               SuperAdmin
-            </button>
+            </Button>
           )}
 
-          <span className="text-xs font-mono text-[#F2F2F2]/60 hidden sm:inline">
+          <span className="text-xs text-ink-muted hidden sm:inline">
             {currentUser?.full_name || currentUser?.username}
           </span>
-          <button
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            icon={LogOut}
             onClick={onLogout}
-            className="p-2 text-rose-300 hover:bg-rose-950/40 rounded-xl transition cursor-pointer"
             title="Logout"
-          >
-            <LogOut className="w-4 h-4" />
-          </button>
+            aria-label="Logout"
+          />
         </div>
       </header>
 
-      {/* ── Original Checklist UI (kept exactly as-is, light theme) ── */}
-      <div className="flex-1 bg-slate-100 text-slate-900 font-sans antialiased selection:bg-sky-600 selection:text-white flex flex-col">
-        {/* Navbar */}
+      <div className="flex-1 bg-canvas text-ink flex flex-col">
         <Navbar
           currentView={currentView}
           onViewChange={setCurrentView}
@@ -314,11 +294,11 @@ export default function ChecklistModule({
           isOperator={isOperator}
         />
 
-        {/* Main Content Area */}
         <main className="flex-1 py-4 sm:py-6">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mb-4">
             <PageHeader
-              title="Machine Checklists"
+              title="Machine checklists"
+              description="Operator verification checklists, Pokayoke controls, and shift deviation logs."
             />
           </div>
           {currentView === 'dashboard' ? (
@@ -352,34 +332,41 @@ export default function ChecklistModule({
           )}
         </main>
 
-        {/* Toast Notification Popup */}
         {toastMessage && (
-          <div className="fixed bottom-6 right-6 z-50 max-w-md w-full animate-in slide-in-from-bottom-5 duration-300">
-            <div
-              className={`p-4 rounded-2xl shadow-xl border flex items-start justify-between gap-3 backdrop-blur-md ${toastMessage.type === 'alert'
-                  ? 'bg-rose-50/95 border-rose-200 text-slate-900'
-                  : 'bg-emerald-50/95 border-emerald-200 text-slate-900'
-                }`}
+          <div className="fixed bottom-6 right-6 z-50 max-w-md w-full px-4 sm:px-0">
+            <Card
+              padding="md"
+              stripe={toastMessage.type === 'alert' ? 'danger' : 'ok'}
+              className="shadow-overlay flex items-start justify-between gap-3"
             >
               <div className="flex items-start gap-3">
                 <div
-                  className={`p-2 rounded-xl shrink-0 ${toastMessage.type === 'alert' ? 'bg-rose-100 text-rose-600' : 'bg-emerald-100 text-emerald-600'
-                    }`}
+                  className={`p-2 rounded-md shrink-0 ${
+                    toastMessage.type === 'alert'
+                      ? 'bg-danger-tint text-danger-ink'
+                      : 'bg-ok-tint text-ok-ink'
+                  }`}
                 >
-                  {toastMessage.type === 'alert' ? <AlertTriangle className="w-5 h-5" /> : <CheckCircle2 className="w-5 h-5" />}
+                  {toastMessage.type === 'alert' ? (
+                    <AlertTriangle className="w-5 h-5" />
+                  ) : (
+                    <CheckCircle2 className="w-5 h-5" />
+                  )}
                 </div>
                 <div>
-                  <h4 className="font-bold text-sm text-slate-900">{toastMessage.title}</h4>
-                  <p className="text-xs text-slate-600 mt-1">{toastMessage.description}</p>
+                  <h4 className="font-semibold text-sm text-ink">{toastMessage.title}</h4>
+                  <p className="text-xs text-ink-muted mt-1">{toastMessage.description}</p>
                 </div>
               </div>
-              <button
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                icon={X}
                 onClick={() => setToastMessage(null)}
-                className="p-1 text-slate-400 hover:text-slate-600 transition-colors"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
+                aria-label="Dismiss notification"
+              />
+            </Card>
           </div>
         )}
       </div>

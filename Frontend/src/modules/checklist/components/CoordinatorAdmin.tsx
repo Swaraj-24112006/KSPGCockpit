@@ -1,16 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import {
-  Users,
   Download,
-  CheckCircle2,
-  AlertTriangle,
-  Clock,
   ShieldCheck,
-  BarChart3,
   FileText,
   RefreshCw,
   Activity,
 } from 'lucide-react';
+import { Badge, Button, Stat, Tabs } from '../../../ui';
 import { Minifactory } from '../types';
 import { OperatorAuditEntry, AuditSummary, DeviationEntry } from './admin/coordinatorTypes';
 import { CoordinatorOverviewTab } from './admin/CoordinatorOverviewTab';
@@ -63,7 +59,7 @@ export const CoordinatorAdmin: React.FC<CoordinatorAdminProps> = ({
         const devData = await devRes.json();
         setDeviations(devData.deviations || []);
       }
-    } catch (err) {
+    } catch {
       console.warn('Backend not available, using local data fallback');
       setBackendOnline(false);
       buildLocalFallback();
@@ -199,115 +195,50 @@ export const CoordinatorAdmin: React.FC<CoordinatorAdminProps> = ({
   };
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-6">
-        <div>
-          <h2 className="text-xl sm:text-2xl font-bold text-slate-900 flex items-center gap-2">
-            <ShieldCheck className="w-6 h-6 text-violet-600" />
-            Coordinator Audit Portal
-          </h2>
-        </div>
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+        <h2 className="text-lg sm:text-xl font-semibold text-ink flex items-center gap-2">
+          <ShieldCheck className="w-5 h-5 text-brand" />
+          <span>Coordinator audit portal</span>
+        </h2>
 
         <div className="flex items-center gap-2 flex-wrap">
-          <div
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border ${
-              backendOnline
-                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                : 'bg-amber-50 text-amber-700 border-amber-200'
-            }`}
-          >
+          <Badge tone={backendOnline ? 'ok' : 'warn'} dot>
             <Activity className="w-3.5 h-3.5" />
-            {backendOnline ? 'Backend Connected' : 'Local Mode'}
-          </div>
+            <span>{backendOnline ? 'Backend connected' : 'Local mode'}</span>
+          </Badge>
 
-          <button
-            onClick={fetchAuditData}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-100 text-slate-700 border border-slate-200 hover:bg-slate-200 transition-colors"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+          <Button type="button" variant="secondary" size="sm" loading={loading} icon={RefreshCw} onClick={fetchAuditData}>
             Refresh
-          </button>
+          </Button>
 
-          <button
-            onClick={() => handleExport('csv')}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-violet-50 text-violet-700 border border-violet-200 hover:bg-violet-100 transition-colors"
-          >
-            <Download className="w-3.5 h-3.5" />
+          <Button type="button" variant="secondary" size="sm" icon={Download} onClick={() => handleExport('csv')}>
             Export CSV
-          </button>
+          </Button>
 
-          <button
-            onClick={() => handleExport('json')}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-sky-50 text-sky-700 border border-sky-200 hover:bg-sky-100 transition-colors"
-          >
-            <FileText className="w-3.5 h-3.5" />
+          <Button type="button" variant="secondary" size="sm" icon={FileText} onClick={() => handleExport('json')}>
             Export JSON
-          </button>
+          </Button>
         </div>
       </div>
 
-      <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 mb-6">
-        <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
-          <div className="flex items-center justify-between mb-2">
-            <BarChart3 className="w-5 h-5 text-sky-500" />
-            <span className="text-xs text-slate-400 font-medium">Total</span>
-          </div>
-          <p className="text-2xl font-bold text-slate-900">{summary.totalSubmissions}</p>
-          <p className="text-xs text-slate-500 mt-0.5">Submissions</p>
-        </div>
-
-        <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
-          <div className="flex items-center justify-between mb-2">
-            <AlertTriangle className="w-5 h-5 text-rose-500" />
-            <span className="text-xs text-slate-400 font-medium">Active</span>
-          </div>
-          <p className="text-2xl font-bold text-rose-600">{summary.openDeviations}</p>
-          <p className="text-xs text-slate-500 mt-0.5">Open Deviations</p>
-        </div>
-
-        <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
-          <div className="flex items-center justify-between mb-2">
-            <Clock className="w-5 h-5 text-amber-500" />
-            <span className="text-xs text-slate-400 font-medium">WIP</span>
-          </div>
-          <p className="text-2xl font-bold text-amber-600">{summary.inProgressDeviations}</p>
-          <p className="text-xs text-slate-500 mt-0.5">In Progress</p>
-        </div>
-
-        <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
-          <div className="flex items-center justify-between mb-2">
-            <CheckCircle2 className="w-5 h-5 text-emerald-500" />
-            <span className="text-xs text-slate-400 font-medium">Closed</span>
-          </div>
-          <p className="text-2xl font-bold text-emerald-600">{summary.resolvedDeviations}</p>
-          <p className="text-xs text-slate-500 mt-0.5">Resolved</p>
-        </div>
-
-        <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
-          <div className="flex items-center justify-between mb-2">
-            <Users className="w-5 h-5 text-violet-500" />
-            <span className="text-xs text-slate-400 font-medium">Operators</span>
-          </div>
-          <p className="text-2xl font-bold text-violet-600">{operators.length}</p>
-          <p className="text-xs text-slate-500 mt-0.5">Tracked</p>
-        </div>
+      <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+        <Stat label="Total submissions" value={summary.totalSubmissions} />
+        <Stat label="Open deviations" value={summary.openDeviations} tone={summary.openDeviations > 0 ? 'danger' : 'neutral'} />
+        <Stat label="In progress" value={summary.inProgressDeviations} tone={summary.inProgressDeviations > 0 ? 'warn' : 'neutral'} />
+        <Stat label="Resolved" value={summary.resolvedDeviations} tone="ok" />
+        <Stat label="Operators tracked" value={operators.length} />
       </div>
 
-      <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200 mb-6 w-fit">
-        {(['overview', 'operators', 'deviations'] as const).map((tab) => (
-          <button
-            key={tab}
-            onClick={() => setActiveTab(tab)}
-            className={`px-4 py-2 rounded-lg text-sm font-semibold transition-all capitalize ${
-              activeTab === tab
-                ? 'bg-white text-slate-900 shadow-sm border border-slate-200'
-                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/60'
-            }`}
-          >
-            {tab === 'overview' ? 'Overview' : tab === 'operators' ? 'Operator Audits' : 'Deviation Log'}
-          </button>
-        ))}
-      </div>
+      <Tabs
+        value={activeTab}
+        onChange={(id) => setActiveTab(id as 'operators' | 'deviations' | 'overview')}
+        tabs={[
+          { id: 'overview', label: 'Overview' },
+          { id: 'operators', label: 'Operator audits', count: operators.length },
+          { id: 'deviations', label: 'Deviation log', count: deviations.length },
+        ]}
+      />
 
       {activeTab === 'overview' && <CoordinatorOverviewTab operators={operators} />}
 

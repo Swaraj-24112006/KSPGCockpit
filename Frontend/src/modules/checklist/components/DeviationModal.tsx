@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { AlertTriangle, X, Check, Clock, User, Calendar, FileText, Wrench } from 'lucide-react';
+import { Check } from 'lucide-react';
+import { Badge, Button, Dialog, Field, Input, Textarea } from '../../../ui';
 import { DeviationLog } from '../types';
 import { formatTimestamp } from '../utils/geolocation';
 
@@ -62,128 +63,84 @@ export const DeviationModal: React.FC<DeviationModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm animate-in fade-in duration-200">
-      <div className="relative w-full max-w-xl bg-white border border-slate-200 rounded-2xl shadow-xl overflow-hidden">
-        {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 bg-rose-50 border-b border-rose-200">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-rose-100 border border-rose-200 flex items-center justify-center text-rose-700">
-              <AlertTriangle className="w-6 h-6" />
-            </div>
-            <div>
-              <h3 className="font-bold text-slate-900 text-lg">Station Reaction Plan & Deviation Log</h3>
-            </div>
-          </div>
-          <button
-            onClick={onClose}
-            className="p-2 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition-colors"
-          >
-            <X className="w-5 h-5" />
-          </button>
+    <Dialog
+      open={isOpen}
+      onClose={onClose}
+      title="Station reaction plan and deviation log"
+      size="md"
+      footer={
+        <>
+          <Button type="button" variant="secondary" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button type="submit" form="checklist-deviation-form" variant="danger" icon={Check}>
+            Save deviation and alert line
+          </Button>
+        </>
+      }
+    >
+      <form id="checklist-deviation-form" onSubmit={handleSubmit} className="space-y-4">
+        <div className="bg-sunken p-3 rounded-md border border-line text-xs flex items-center justify-between gap-2">
+          <span className="font-medium text-ink-muted">Location tag:</span>
+          <Badge tone="info">
+            {locationLabel} (Station {stationNumber})
+          </Badge>
         </div>
 
-        {/* Form Body */}
-        <form onSubmit={handleSubmit} className="p-6 space-y-4">
-          <div className="bg-slate-50 p-3 rounded-xl border border-slate-200 text-xs text-slate-700 flex items-center justify-between font-medium">
-            <span className="font-semibold text-slate-500">Location Tag:</span>
-            <span className="font-mono text-sky-700">{locationLabel} (Station {stationNumber})</span>
-          </div>
+        <Field label="Problem description" required>
+          <Textarea
+            required
+            rows={3}
+            value={problemDescription}
+            onChange={(e) => setProblemDescription(e.target.value)}
+            placeholder="Describe the exact out-of-standard condition or Pokayoke failure..."
+          />
+        </Field>
 
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1.5 flex items-center gap-1.5">
-              <FileText className="w-3.5 h-3.5 text-rose-600" /> Problem Description <span className="text-rose-600">*</span>
-            </label>
-            <textarea
-              required
-              rows={3}
-              value={problemDescription}
-              onChange={(e) => setProblemDescription(e.target.value)}
-              placeholder="Describe the exact out-of-standard condition or Pokayoke failure..."
-              className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-slate-800 text-sm focus:outline-none focus:border-slate-400 font-medium"
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <Field label="Action owner">
+            <Input
+              type="text"
+              value={owner}
+              onChange={(e) => setOwner(e.target.value)}
             />
-          </div>
+          </Field>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5 flex items-center gap-1.5">
-                <User className="w-3.5 h-3.5 text-amber-600" /> Action Owner
-              </label>
-              <input
-                type="text"
-                value={owner}
-                onChange={(e) => setOwner(e.target.value)}
-                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-slate-800 text-sm focus:outline-none focus:border-amber-500 font-medium"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5 flex items-center gap-1.5">
-                <Calendar className="w-3.5 h-3.5 text-sky-600" /> Target Resolution Date
-              </label>
-              <input
-                type="date"
-                value={targetDate}
-                onChange={(e) => setTargetDate(e.target.value)}
-                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-slate-800 text-sm focus:outline-none focus:border-sky-500 font-medium"
-              />
-            </div>
-          </div>
-
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1.5 flex items-center gap-1.5">
-              <Wrench className="w-3.5 h-3.5 text-emerald-600" /> Countermeasure / Immediate Action
-            </label>
-            <textarea
-              rows={2}
-              value={countermeasure}
-              onChange={(e) => setCountermeasure(e.target.value)}
-              placeholder="Enter immediate corrective action taken or planned..."
-              className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-slate-800 text-sm focus:outline-none focus:border-emerald-500 font-medium"
+          <Field label="Target resolution date">
+            <Input
+              type="date"
+              value={targetDate}
+              onChange={(e) => setTargetDate(e.target.value)}
             />
-          </div>
+          </Field>
+        </div>
 
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1.5">Action Status</label>
-            <div className="flex gap-2">
-              {(['Open', 'In Progress', 'Resolved'] as const).map((s) => (
-                <button
-                  type="button"
-                  key={s}
-                  onClick={() => setStatus(s)}
-                  className={`flex-1 py-2 rounded-xl text-xs font-bold border transition-all ${
-                    status === s
-                      ? s === 'Open'
-                        ? 'bg-rose-100 border-rose-300 text-rose-800'
-                        : s === 'In Progress'
-                        ? 'bg-amber-100 border-amber-300 text-amber-900'
-                        : 'bg-emerald-100 border-emerald-300 text-emerald-900'
-                      : 'bg-slate-50 border-slate-200 text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  {s}
-                </button>
-              ))}
-            </div>
-          </div>
+        <Field label="Countermeasure / Immediate action">
+          <Textarea
+            rows={2}
+            value={countermeasure}
+            onChange={(e) => setCountermeasure(e.target.value)}
+            placeholder="Enter immediate corrective action taken or planned..."
+          />
+        </Field>
 
-          {/* Footer Actions */}
-          <div className="pt-3 flex items-center justify-end gap-3 border-t border-slate-200">
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 transition-colors"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              className="px-5 py-2 rounded-xl text-xs font-bold text-white bg-rose-600 hover:bg-rose-500 transition-all shadow-sm flex items-center gap-2"
-            >
-              <Check className="w-4 h-4" /> Save Deviation & Alert Line
-            </button>
+        <Field label="Action status">
+          <div className="flex gap-2">
+            {(['Open', 'In Progress', 'Resolved'] as const).map((s) => (
+              <Button
+                type="button"
+                key={s}
+                size="sm"
+                variant={status === s ? 'primary' : 'secondary'}
+                onClick={() => setStatus(s)}
+                className="flex-1 justify-center"
+              >
+                {s}
+              </Button>
+            ))}
           </div>
-        </form>
-      </div>
-    </div>
+        </Field>
+      </form>
+    </Dialog>
   );
 };

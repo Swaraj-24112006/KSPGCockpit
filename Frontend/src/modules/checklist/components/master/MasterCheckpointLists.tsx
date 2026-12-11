@@ -3,14 +3,11 @@ import {
   Plus,
   Trash2,
   Upload,
-  Cpu,
-  ShieldCheck,
   Eye,
   X,
-  RefreshCw,
-  Info,
   Check,
 } from 'lucide-react';
+import { Banner, Button, Checkbox, EmptyState, Field, Input, Select } from '../../../../ui';
 import { MachineCheckpoint, PokayokeCheckpoint } from '../../types';
 
 interface MasterMachineTabProps {
@@ -36,152 +33,131 @@ export const MasterMachineTab: React.FC<MasterMachineTabProps> = ({
 }) => {
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between text-xs text-slate-600 bg-slate-50 p-3 rounded-2xl border border-slate-200/80">
-        <div className="flex items-center gap-2">
-          <Info className="w-4 h-4 text-sky-600 shrink-0" />
-          <span>
-            Enter what physical parameters operators must check at this machine. You can attach a standard
-            reference photo (e.g. gauge at 5 bar) stored in MinIO for them to compare against.
-          </span>
-        </div>
-        <button
-          onClick={onAdd}
-          className="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-semibold flex items-center gap-1 shrink-0 transition-all shadow-sm"
-        >
-          <Plus className="w-3.5 h-3.5" />
-          <span>Add Checkpoint</span>
-        </button>
-      </div>
+      <Banner
+        tone="info"
+        action={
+          <Button type="button" variant="primary" size="sm" icon={Plus} onClick={onAdd}>
+            Add checkpoint
+          </Button>
+        }
+      >
+        Enter the physical parameters operators must check at this machine, with optional MinIO standard reference photos.
+      </Banner>
 
       {checkpoints.length === 0 ? (
-        <div className="p-10 text-center border-2 border-dashed border-slate-200 rounded-3xl space-y-3">
-          <Cpu className="w-8 h-8 text-slate-400 mx-auto" />
-          <p className="text-sm font-semibold text-slate-700">No machine checkpoints entered yet.</p>
-          <p className="text-xs text-slate-400">Click &quot;+ Add Checkpoint&quot; to define the first inspection item.</p>
-        </div>
+        <EmptyState
+          title="No machine checkpoints entered yet"
+          body='Click "Add checkpoint" to define the first inspection item.'
+        />
       ) : (
         <div className="space-y-3">
           {checkpoints.map((item, index) => (
             <div
               key={item.id}
-              className="bg-slate-50/70 border border-slate-200/90 rounded-2xl p-4 space-y-4 hover:border-slate-300 transition-all"
+              className="bg-sunken border border-line rounded-lg p-4 space-y-4"
             >
-              <div className="flex items-start justify-between gap-3">
-                <div className="flex items-center gap-2.5">
-                  <span className="w-7 h-7 rounded-xl bg-slate-900 text-white text-xs font-mono font-bold flex items-center justify-center shrink-0">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5 flex-1">
+                  <span className="w-7 h-7 rounded-md bg-brand-tint text-brand-ink border border-line text-xs font-code font-semibold flex items-center justify-center shrink-0">
                     {item.sn || index + 1}
                   </span>
-                  <input
+                  <Input
                     type="text"
                     value={item.checkPoint}
                     onChange={(e) => onUpdate(item.id, 'checkPoint', e.target.value)}
-                    placeholder="Checkpoint name / item to verify..."
-                    className="font-bold text-slate-900 text-sm bg-transparent border-b border-transparent hover:border-slate-300 focus:border-indigo-600 focus:bg-white px-1.5 py-0.5 rounded transition-all focus:outline-none w-full sm:w-80"
+                    placeholder="Checkpoint name or item to verify..."
+                    className="sm:max-w-md font-semibold"
                   />
                 </div>
 
-                <button
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  icon={Trash2}
                   onClick={() => onDelete(item.id)}
-                  className="p-1 text-slate-400 hover:text-rose-600 transition-colors"
-                  title="Delete Checkpoint"
-                >
-                  <Trash2 className="w-4 h-4" />
-                </button>
+                  title="Delete checkpoint"
+                  aria-label="Delete checkpoint"
+                />
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div>
-                  <label className="text-xs font-semibold text-slate-500 block mb-1">
-                    Standard / Acceptance Criteria
-                  </label>
-                  <input
+                <Field label="Standard / acceptance criteria">
+                  <Input
                     type="text"
                     value={item.standard}
                     onChange={(e) => onUpdate(item.id, 'standard', e.target.value)}
                     placeholder="e.g. 4 - 6 bar / No dust"
-                    className="w-full text-xs font-semibold text-slate-800 bg-white border border-slate-200 rounded-xl px-2.5 py-1.5 focus:outline-none focus:ring-1 focus:ring-indigo-500"
                   />
-                </div>
+                </Field>
 
-                <div>
-                  <label className="text-xs font-semibold text-slate-500 block mb-1">
-                    Equipment Model
-                  </label>
-                  <input
+                <Field label="Equipment model">
+                  <Input
                     type="text"
                     value={item.model}
                     onChange={(e) => onUpdate(item.id, 'model', e.target.value)}
                     placeholder="e.g. Panther WP VP"
-                    className="w-full text-xs font-semibold text-slate-800 bg-white border border-slate-200 rounded-xl px-2.5 py-1.5 focus:outline-none focus:ring-1 focus:ring-indigo-500"
                   />
-                </div>
+                </Field>
 
-                <div>
-                  <label className="text-xs font-semibold text-slate-500 block mb-1">Frequency</label>
-                  <select
+                <Field label="Frequency">
+                  <Select
                     value={item.freq}
                     onChange={(e) => onUpdate(item.id, 'freq', e.target.value)}
-                    className="w-full text-xs font-semibold text-slate-800 bg-white border border-slate-200 rounded-xl px-2.5 py-1.5 focus:outline-none focus:ring-1 focus:ring-indigo-500"
                   >
                     <option value="Per shift/ Setup">Per shift / Setup</option>
                     <option value="Per shift/ Setup (After 4 Hrs)">Per shift (After 4 Hrs)</option>
                     <option value="Daily">Daily</option>
                     <option value="Weekly">Weekly</option>
                     <option value="Monthly">Monthly</option>
-                  </select>
-                </div>
+                  </Select>
+                </Field>
               </div>
 
-              <div className="pt-2 border-t border-slate-200/80 flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-4 text-xs font-semibold text-slate-700">
-                  <label className="flex items-center gap-2 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={item.photoRequired}
-                      onChange={(e) => onUpdate(item.id, 'photoRequired', e.target.checked)}
-                      className="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500"
-                    />
-                    <span>Operator Photo Required</span>
-                  </label>
-                </div>
+              <div className="pt-2 border-t border-line flex flex-wrap items-center justify-between gap-3">
+                <Checkbox
+                  label="Operator photo required"
+                  checked={item.photoRequired}
+                  onChange={(e) => onUpdate(item.id, 'photoRequired', e.target.checked)}
+                />
 
                 <div className="flex items-center gap-2">
                   {item.referencePhotoUrl ? (
-                    <div className="flex items-center gap-2 bg-emerald-50 border border-emerald-200 px-3 py-1 rounded-xl">
-                      <Check className="w-3.5 h-3.5 text-emerald-600" />
-                      <span className="text-xs font-bold text-emerald-700">Reference Photo Set</span>
-                      <button
+                    <div className="flex items-center gap-1.5 bg-ok-tint border border-line px-2.5 py-1 rounded-md">
+                      <Check className="w-3.5 h-3.5 text-ok-ink" />
+                      <span className="text-xs font-medium text-ok-ink">Reference photo set</span>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        icon={Eye}
                         onClick={() => item.referencePhotoUrl && onPreviewPhoto(item.referencePhotoUrl)}
-                        className="p-1 hover:text-emerald-900 transition-colors text-emerald-700"
-                        title="View Photo"
-                      >
-                        <Eye className="w-3.5 h-3.5" />
-                      </button>
-                      <button
+                        title="View photo"
+                        aria-label="View photo"
+                      />
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        icon={X}
                         onClick={() => onRemovePhoto(item.id, false)}
-                        className="p-1 hover:text-rose-600 transition-colors text-slate-400"
-                        title="Remove Photo"
-                      >
-                        <X className="w-3.5 h-3.5" />
-                      </button>
+                        title="Remove photo"
+                        aria-label="Remove photo"
+                      />
                     </div>
                   ) : (
-                    <button
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      loading={uploadingCheckpointId === item.id}
+                      icon={Upload}
                       onClick={() => onTriggerUpload(item.id, false)}
-                      disabled={uploadingCheckpointId === item.id}
-                      className="px-3 py-1 rounded-xl bg-white border border-slate-200 hover:border-indigo-300 text-slate-700 text-xs font-semibold flex items-center gap-1.5 transition-all shadow-sm"
                     >
-                      {uploadingCheckpointId === item.id ? (
-                        <RefreshCw className="w-3 h-3 animate-spin text-indigo-600" />
-                      ) : (
-                        <Upload className="w-3 h-3 text-indigo-600" />
-                      )}
-                      <span>
-                        {uploadingCheckpointId === item.id
-                          ? 'Uploading to MinIO...'
-                          : 'Attach Standard Reference Photo'}
-                      </span>
-                    </button>
+                      {uploadingCheckpointId === item.id
+                        ? 'Uploading to MinIO...'
+                        : 'Attach standard reference photo'}
+                    </Button>
                   )}
                 </div>
               </div>
@@ -216,88 +192,75 @@ export const MasterPokayokeTab: React.FC<MasterPokayokeTabProps> = ({
 }) => {
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between text-xs text-slate-600 bg-slate-50 p-3 rounded-2xl border border-slate-200/80">
-        <div className="flex items-center gap-2">
-          <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
-          <span>
-            Configure Pokayoke (mistake-proofing) sensors, interlocks, and barcode rules for this machine.
-          </span>
-        </div>
-        <button
-          onClick={onAdd}
-          className="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-semibold flex items-center gap-1 shrink-0 transition-all shadow-sm"
-        >
-          <Plus className="w-3.5 h-3.5" />
-          <span>Add Pokayoke</span>
-        </button>
-      </div>
+      <Banner
+        tone="ok"
+        action={
+          <Button type="button" variant="primary" size="sm" icon={Plus} onClick={onAdd}>
+            Add Pokayoke
+          </Button>
+        }
+      >
+        Configure Pokayoke (mistake-proofing) sensors, interlocks, and verification rules for this machine.
+      </Banner>
 
       {checkpoints.length === 0 ? (
-        <div className="p-10 text-center border-2 border-dashed border-slate-200 rounded-3xl space-y-3">
-          <ShieldCheck className="w-8 h-8 text-slate-400 mx-auto" />
-          <p className="text-sm font-semibold text-slate-700">No Pokayoke checkpoints configured yet.</p>
-          <p className="text-xs text-slate-400">Click &quot;+ Add Pokayoke&quot; to add error-proofing checks.</p>
-        </div>
+        <EmptyState
+          title="No Pokayoke checkpoints configured yet"
+          body='Click "Add Pokayoke" to add error-proofing checks.'
+        />
       ) : (
         <div className="space-y-3">
           {checkpoints.map((item) => (
             <div
               key={item.id}
-              className="bg-slate-50/70 border border-slate-200/90 rounded-2xl p-4 space-y-4 hover:border-slate-300 transition-all"
+              className="bg-sunken border border-line rounded-lg p-4 space-y-4"
             >
-              <div className="flex items-start justify-between gap-3">
-                <div className="flex items-center gap-2.5">
-                  <span className="w-7 h-7 rounded-xl bg-indigo-600 text-white text-xs font-mono font-bold flex items-center justify-center shrink-0">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5 flex-1">
+                  <span className="w-7 h-7 rounded-md bg-brand text-white text-xs font-code font-semibold flex items-center justify-center shrink-0">
                     {item.sn}
                   </span>
-                  <input
+                  <Input
                     type="text"
                     value={item.pokayoke}
                     onChange={(e) => onUpdate(item.id, 'pokayoke', e.target.value)}
-                    placeholder="Pokayoke sensor / interlock name..."
-                    className="font-bold text-slate-900 text-sm bg-transparent border-b border-transparent hover:border-slate-300 focus:border-indigo-600 focus:bg-white px-1.5 py-0.5 rounded transition-all focus:outline-none w-full sm:w-80"
+                    placeholder="Pokayoke sensor or interlock name..."
+                    className="sm:max-w-md font-semibold"
                   />
                 </div>
 
-                <button
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  icon={Trash2}
                   onClick={() => onDelete(item.id)}
-                  className="p-1 text-slate-400 hover:text-rose-600 transition-colors"
                   title="Delete Pokayoke"
-                >
-                  <Trash2 className="w-4 h-4" />
-                </button>
+                  aria-label="Delete Pokayoke"
+                />
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div>
-                  <label className="text-xs font-semibold text-slate-500 block mb-1">
-                    Verification Method
-                  </label>
-                  <input
+                <Field label="Verification method">
+                  <Input
                     type="text"
                     value={item.verifyMethod}
                     onChange={(e) => onUpdate(item.id, 'verifyMethod', e.target.value)}
                     placeholder="e.g. Skip part loading"
-                    className="w-full text-xs font-semibold text-slate-800 bg-white border border-slate-200 rounded-xl px-2.5 py-1.5 focus:outline-none focus:ring-1 focus:ring-indigo-500"
                   />
-                </div>
+                </Field>
 
-                <div>
-                  <label className="text-xs font-semibold text-slate-500 block mb-1">Model Target</label>
-                  <input
+                <Field label="Model target">
+                  <Input
                     type="text"
                     value={item.model}
                     onChange={(e) => onUpdate(item.id, 'model', e.target.value)}
                     placeholder="e.g. Panther VP"
-                    className="w-full text-xs font-semibold text-slate-800 bg-white border border-slate-200 rounded-xl px-2.5 py-1.5 focus:outline-none focus:ring-1 focus:ring-indigo-500"
                   />
-                </div>
+                </Field>
 
-                <div>
-                  <label className="text-xs font-semibold text-slate-500 block mb-1">
-                    Photo Evidence Requirement
-                  </label>
-                  <select
+                <Field label="Photo evidence requirement">
+                  <Select
                     value={item.requiredPhotoCount}
                     onChange={(e) => {
                       const count = Number(e.target.value);
@@ -308,52 +271,51 @@ export const MasterPokayokeTab: React.FC<MasterPokayokeTabProps> = ({
                         count === 2 ? 'Before and after photo' : count === 1 ? 'Yes' : 'None'
                       );
                     }}
-                    className="w-full text-xs font-semibold text-slate-800 bg-white border border-slate-200 rounded-xl px-2.5 py-1.5 focus:outline-none focus:ring-1 focus:ring-indigo-500"
                   >
-                    <option value={1}>1 Photo Required (Standard)</option>
-                    <option value={2}>2 Photos Required (Before &amp; After)</option>
-                    <option value={0}>No Photo Required</option>
-                  </select>
-                </div>
+                    <option value={1}>1 photo required (Standard)</option>
+                    <option value={2}>2 photos required (Before &amp; After)</option>
+                    <option value={0}>No photo required</option>
+                  </Select>
+                </Field>
               </div>
 
-              <div className="pt-2 border-t border-slate-200/80 flex items-center justify-end gap-2">
+              <div className="pt-2 border-t border-line flex items-center justify-end gap-2">
                 {item.referencePhotoUrl ? (
-                  <div className="flex items-center gap-2 bg-emerald-50 border border-emerald-200 px-3 py-1 rounded-xl">
-                    <Check className="w-3.5 h-3.5 text-emerald-600" />
-                    <span className="text-xs font-bold text-emerald-700">Reference SOP Attached</span>
-                    <button
+                  <div className="flex items-center gap-1.5 bg-ok-tint border border-line px-2.5 py-1 rounded-md">
+                    <Check className="w-3.5 h-3.5 text-ok-ink" />
+                    <span className="text-xs font-medium text-ok-ink">Reference SOP attached</span>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      icon={Eye}
                       onClick={() => item.referencePhotoUrl && onPreviewPhoto(item.referencePhotoUrl)}
-                      className="p-1 hover:text-emerald-900 transition-colors text-emerald-700"
-                      title="View Photo"
-                    >
-                      <Eye className="w-3.5 h-3.5" />
-                    </button>
-                    <button
+                      title="View photo"
+                      aria-label="View photo"
+                    />
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      icon={X}
                       onClick={() => onRemovePhoto(item.id, true)}
-                      className="p-1 hover:text-rose-600 transition-colors text-slate-400"
-                      title="Remove Photo"
-                    >
-                      <X className="w-3.5 h-3.5" />
-                    </button>
+                      title="Remove photo"
+                      aria-label="Remove photo"
+                    />
                   </div>
                 ) : (
-                  <button
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    loading={uploadingCheckpointId === item.id}
+                    icon={Upload}
                     onClick={() => onTriggerUpload(item.id, true)}
-                    disabled={uploadingCheckpointId === item.id}
-                    className="px-3 py-1 rounded-xl bg-white border border-slate-200 hover:border-indigo-300 text-slate-700 text-xs font-semibold flex items-center gap-1.5 transition-all shadow-sm"
                   >
-                    {uploadingCheckpointId === item.id ? (
-                      <RefreshCw className="w-3 h-3 animate-spin text-indigo-600" />
-                    ) : (
-                      <Upload className="w-3 h-3 text-indigo-600" />
-                    )}
-                    <span>
-                      {uploadingCheckpointId === item.id
-                        ? 'Uploading to MinIO...'
-                        : 'Attach Sensor Reference Photo'}
-                    </span>
-                  </button>
+                    {uploadingCheckpointId === item.id
+                      ? 'Uploading to MinIO...'
+                      : 'Attach sensor reference photo'}
+                  </Button>
                 )}
               </div>
             </div>

@@ -41,7 +41,7 @@ export const OperatorChecklist: React.FC<OperatorChecklistProps> = ({
   const isSummaryStep = s.activeStepIndex >= totalStepsCount;
 
   return (
-    <div className="max-w-4xl mx-auto px-3 sm:px-6 py-2 sm:py-4 space-y-4">
+    <div data-density="touch" className="max-w-4xl mx-auto px-3 sm:px-6 py-2 sm:py-4 space-y-4">
       <OperatorToolbar
         lines={s.lines}
         selectedLineId={s.selectedLineId}
