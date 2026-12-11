@@ -1,25 +1,14 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import {
-  Boxes,
   Plus,
   Search,
   Download,
-  Edit2,
-  Trash2,
   AlertCircle,
   Loader2,
   RefreshCw,
-  ChevronLeft,
-  ChevronRight,
   XCircle,
-  X,
   Package,
-  Layers,
-  AlertTriangle,
-  CheckCircle2,
-  Share2,
-  ShieldAlert,
-  Archive
+  CheckCircle2
 } from 'lucide-react';
 import componentService, {
   ComponentDTO,
@@ -27,43 +16,39 @@ import componentService, {
   ComponentUpdatePayload
 } from '../../services/componentService';
 import { ApiError } from '../../services/api';
+import { ComponentFormModal, ComponentFormState } from './ComponentFormModal';
+import { ComponentTable } from './ComponentTable';
 
 export const ComponentManager: React.FC = () => {
-  // --- API State ---
   const [data, setData] = useState<ComponentDTO[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
-  // Pagination
   const [currentPage, setCurrentPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [totalCount, setTotalCount] = useState(0);
 
-  // Filters
   const [searchTerm, setSearchTerm] = useState('');
   const [categoryFilter, setCategoryFilter] = useState<'ALL' | 'RM' | 'PM'>('ALL');
   const [commonFilter, setCommonFilter] = useState<'ALL' | 'COMMON' | 'SINGLE'>('ALL');
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'ACTIVE' | 'INACTIVE'>('ALL');
 
-  // Modal State
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingComponent, setEditingComponent] = useState<ComponentDTO | null>(null);
 
-  // Form State
-  const [formData, setFormData] = useState({
+  const [formData, setFormData] = useState<ComponentFormState>({
     component_code: '',
     component_description: '',
-    category: 'RM' as 'RM' | 'PM',
+    category: 'RM',
     uom: 'PC',
     default_storage_location: 'SL01',
     safety_stock: 0,
     is_critical: false,
-    is_active: true,
+    is_active: true
   });
 
-  // Auto-dismiss messages
   useEffect(() => {
     if (successMsg) {
       const t = setTimeout(() => setSuccessMsg(null), 4000);
@@ -118,7 +103,7 @@ export const ComponentManager: React.FC = () => {
         default_storage_location: item.default_storage_location || 'SL01',
         safety_stock: Number(item.safety_stock) || 0,
         is_critical: item.is_critical,
-        is_active: item.is_active,
+        is_active: item.is_active
       });
     } else {
       setEditingComponent(null);
@@ -130,7 +115,7 @@ export const ComponentManager: React.FC = () => {
         default_storage_location: 'SL01',
         safety_stock: 0,
         is_critical: false,
-        is_active: true,
+        is_active: true
       });
     }
     setIsModalOpen(true);
@@ -166,7 +151,7 @@ export const ComponentManager: React.FC = () => {
           default_storage_location: formData.default_storage_location.trim(),
           safety_stock: formData.safety_stock,
           is_critical: formData.is_critical,
-          is_active: formData.is_active,
+          is_active: formData.is_active
         };
 
         await componentService.update(editingComponent.component_code, payload);
@@ -180,7 +165,7 @@ export const ComponentManager: React.FC = () => {
           default_storage_location: formData.default_storage_location.trim() || 'SL01',
           safety_stock: formData.safety_stock,
           is_critical: formData.is_critical,
-          is_active: formData.is_active,
+          is_active: formData.is_active
         };
 
         await componentService.create(payload);
@@ -261,7 +246,7 @@ export const ComponentManager: React.FC = () => {
       link.download = `Component_Master_${new Date().toISOString().slice(0, 10)}.csv`;
       link.click();
       setSuccessMsg(`Exported ${allComps.length} Components to CSV.`);
-    } catch (err) {
+    } catch {
       setError('Failed to export Component Master CSV.');
     } finally {
       setLoading(false);
@@ -270,7 +255,6 @@ export const ComponentManager: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      {/* Alert Notifications */}
       {error && (
         <div className="flex items-center justify-between p-4 bg-red-50 border border-red-200 rounded-xl text-red-700 text-sm shadow-sm animate-in fade-in">
           <div className="flex items-center gap-2">
@@ -354,45 +338,24 @@ export const ComponentManager: React.FC = () => {
           </div>
 
           <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-lg">
-            <button
-              onClick={() => setCategoryFilter('ALL')}
-              className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors ${
-                categoryFilter === 'ALL'
-                  ? 'bg-white text-teal-700 shadow-sm'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              All Types
-            </button>
-            <button
-              onClick={() => setCategoryFilter('RM')}
-              className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors ${
-                categoryFilter === 'RM'
-                  ? 'bg-white text-teal-700 shadow-sm'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              RM
-            </button>
-            <button
-              onClick={() => setCategoryFilter('PM')}
-              className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors ${
-                categoryFilter === 'PM'
-                  ? 'bg-white text-teal-700 shadow-sm'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              PM
-            </button>
+            {(['ALL', 'RM', 'PM'] as const).map((cat) => (
+              <button
+                key={cat}
+                onClick={() => setCategoryFilter(cat)}
+                className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors ${
+                  categoryFilter === cat ? 'bg-white text-teal-700 shadow-sm' : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                {cat === 'ALL' ? 'All Types' : cat}
+              </button>
+            ))}
           </div>
 
           <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-lg">
             <button
               onClick={() => setCommonFilter('ALL')}
               className={`px-2.5 py-1.5 text-xs font-semibold rounded-md transition-colors ${
-                commonFilter === 'ALL'
-                  ? 'bg-white text-slate-900 shadow-sm'
-                  : 'text-slate-600 hover:text-slate-900'
+                commonFilter === 'ALL' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'
               }`}
             >
               All Usages
@@ -400,9 +363,7 @@ export const ComponentManager: React.FC = () => {
             <button
               onClick={() => setCommonFilter('COMMON')}
               className={`px-2.5 py-1.5 text-xs font-semibold rounded-md transition-colors ${
-                commonFilter === 'COMMON'
-                  ? 'bg-white text-indigo-700 shadow-sm'
-                  : 'text-slate-600 hover:text-slate-900'
+                commonFilter === 'COMMON' ? 'bg-white text-indigo-700 shadow-sm' : 'text-slate-600 hover:text-slate-900'
               }`}
               title="Parts consumed by 2 or more Finished Goods"
             >
@@ -411,36 +372,19 @@ export const ComponentManager: React.FC = () => {
           </div>
 
           <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-lg">
-            <button
-              onClick={() => setStatusFilter('ALL')}
-              className={`px-2.5 py-1.5 text-xs font-semibold rounded-md transition-colors ${
-                statusFilter === 'ALL'
-                  ? 'bg-white text-slate-900 shadow-sm'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              All
-            </button>
-            <button
-              onClick={() => setStatusFilter('ACTIVE')}
-              className={`px-2.5 py-1.5 text-xs font-semibold rounded-md transition-colors ${
-                statusFilter === 'ACTIVE'
-                  ? 'bg-white text-emerald-700 shadow-sm'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              Active
-            </button>
-            <button
-              onClick={() => setStatusFilter('INACTIVE')}
-              className={`px-2.5 py-1.5 text-xs font-semibold rounded-md transition-colors ${
-                statusFilter === 'INACTIVE'
-                  ? 'bg-white text-rose-700 shadow-sm'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              Inactive
-            </button>
+            {(['ALL', 'ACTIVE', 'INACTIVE'] as const).map((status) => (
+              <button
+                key={status}
+                onClick={() => setStatusFilter(status)}
+                className={`px-2.5 py-1.5 text-xs font-semibold rounded-md transition-colors ${
+                  statusFilter === status
+                    ? `bg-white ${status === 'ACTIVE' ? 'text-emerald-700' : status === 'INACTIVE' ? 'text-rose-700' : 'text-slate-900'} shadow-sm`
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                {status === 'ALL' ? 'All' : status === 'ACTIVE' ? 'Active' : 'Inactive'}
+              </button>
+            ))}
           </div>
         </div>
 
@@ -452,249 +396,26 @@ export const ComponentManager: React.FC = () => {
         </div>
       </div>
 
-      {/* Components Table */}
-      <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse text-sm">
-            <thead>
-              <tr className="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600 uppercase tracking-wider">
-                <th className="py-3 px-4">Component Code</th>
-                <th className="py-3 px-4">Description</th>
-                <th className="py-3 px-4 text-center">Category</th>
-                <th className="py-3 px-4 text-center">UOM</th>
-                <th className="py-3 px-4 text-center">Common Part?</th>
-                <th className="py-3 px-4 text-center">Status</th>
-                <th className="py-3 px-4 text-center">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-200">
-              {loading && data.length === 0 ? (
-                <tr>
-                  <td colSpan={7} className="py-12 text-center text-slate-400">
-                    <Loader2 className="w-6 h-6 animate-spin mx-auto mb-2 text-teal-600" />
-                    Loading RM/PM components...
-                  </td>
-                </tr>
-              ) : data.length === 0 ? (
-                <tr>
-                  <td colSpan={7} className="py-12 text-center text-slate-500">
-                    <Package className="w-10 h-10 text-slate-300 mx-auto mb-2" />
-                    No components found matching your filter criteria.
-                  </td>
-                </tr>
-              ) : (
-                data.map((item) => (
-                  <tr
-                    key={item.component_code}
-                    className={`hover:bg-teal-50/40 transition-colors ${!item.is_active ? 'opacity-60 bg-slate-50/60' : ''}`}
-                  >
-                    <td className="py-3 px-4 font-mono font-bold text-teal-700">
-                      {item.component_code}
-                    </td>
-                    <td className="py-3 px-4 font-medium text-slate-900 max-w-md truncate">
-                      {item.component_description}
-                    </td>
-                    <td className="py-3 px-4 text-center">
-                      <span
-                        className={`inline-block px-2.5 py-0.5 rounded text-xs font-semibold ${
-                          item.category === 'PM'
-                            ? 'bg-purple-50 text-purple-700 border border-purple-200'
-                            : 'bg-blue-50 text-blue-700 border border-blue-200'
-                        }`}
-                      >
-                        {item.category}
-                      </span>
-                    </td>
-                    <td className="py-3 px-4 text-center font-mono text-xs text-slate-600">
-                      {item.uom}
-                    </td>
-                    <td className="py-3 px-4 text-center">
-                      {item.is_common_part ? (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200">
-                          <Share2 className="w-3 h-3" />
-                          Shared in {item.shared_in_fgs_count} FGs
-                        </span>
-                      ) : (
-                        <span className="text-xs text-slate-400 font-medium">Single FG</span>
-                      )}
-                    </td>
-                    <td className="py-3 px-4 text-center">
-                      <span
-                        className={`inline-block px-2 py-0.5 rounded text-xs font-semibold ${
-                          item.is_active
-                            ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                            : 'bg-rose-50 text-rose-700 border border-rose-200'
-                        }`}
-                      >
-                        {item.is_active ? 'Active' : 'Inactive'}
-                      </span>
-                    </td>
-                    <td className="py-3 px-4 text-center">
-                      <div className="flex items-center justify-center gap-1.5">
-                        <button
-                          onClick={() => handleOpenModal(item)}
-                          className="p-1.5 text-slate-500 hover:text-teal-600 hover:bg-teal-50 rounded-lg transition-colors"
-                          title="Edit Component"
-                        >
-                          <Edit2 className="w-4 h-4" />
-                        </button>
-                        <button
-                          onClick={() => handleDelete(item)}
-                          className="p-1.5 text-slate-500 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
-                          title="Delete Component"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
+      <ComponentTable
+        data={data}
+        loading={loading}
+        currentPage={currentPage}
+        totalPages={totalPages}
+        totalCount={totalCount}
+        onFetchPage={fetchComponents}
+        onEdit={handleOpenModal}
+        onDelete={handleDelete}
+      />
 
-        {/* Pagination Bar */}
-        {totalPages > 1 && (
-          <div className="flex items-center justify-between p-4 border-t border-slate-200 text-sm text-slate-600">
-            <div>
-              Page <strong className="text-slate-900">{currentPage}</strong> of{' '}
-              <strong className="text-slate-900">{totalPages}</strong> ({totalCount} total)
-            </div>
-            <div className="flex items-center gap-2">
-              <button
-                onClick={() => fetchComponents(currentPage - 1)}
-                disabled={currentPage <= 1 || loading}
-                className="flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-slate-700 bg-slate-50 border border-slate-300 rounded-lg hover:bg-slate-100 disabled:opacity-50"
-              >
-                <ChevronLeft className="w-4 h-4" />
-                Previous
-              </button>
-              <button
-                onClick={() => fetchComponents(currentPage + 1)}
-                disabled={currentPage >= totalPages || loading}
-                className="flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-slate-700 bg-slate-50 border border-slate-300 rounded-lg hover:bg-slate-100 disabled:opacity-50"
-              >
-                Next
-                <ChevronRight className="w-4 h-4" />
-              </button>
-            </div>
-          </div>
-        )}
-      </div>
-
-      {/* Add / Edit Modal */}
-      {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs">
-          <div className="bg-white rounded-xl shadow-2xl max-w-lg w-full p-6 border border-slate-200 animate-in fade-in zoom-in-95 duration-150">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-200 mb-4">
-              <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2">
-                <Package className="w-5 h-5 text-teal-600" />
-                {editingComponent ? `Edit Component: ${editingComponent.component_code}` : 'Add RM/PM Component'}
-              </h2>
-              <button
-                onClick={() => setIsModalOpen(false)}
-                className="text-slate-400 hover:text-slate-700 p-1 rounded-lg"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <form onSubmit={handleSave} className="space-y-4">
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Component Code *
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    disabled={!!editingComponent}
-                    value={formData.component_code}
-                    onChange={(e) => setFormData({ ...formData, component_code: e.target.value })}
-                    placeholder="e.g. 100201"
-                    className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-teal-500 font-mono disabled:bg-slate-100 disabled:cursor-not-allowed"
-                  />
-                  <div className="text-xs text-slate-400 mt-0.5">Cannot start with '7'</div>
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Category *
-                  </label>
-                  <select
-                    value={formData.category}
-                    onChange={(e) => setFormData({ ...formData, category: e.target.value as 'RM' | 'PM' })}
-                    className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-teal-500 bg-white"
-                  >
-                    <option value="RM">Raw Material (RM)</option>
-                    <option value="PM">Packaging Material (PM)</option>
-                  </select>
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Component Description *
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={formData.component_description}
-                  onChange={(e) => setFormData({ ...formData, component_description: e.target.value })}
-                  placeholder="e.g. Aluminum Housing Casting 6061-T6"
-                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-teal-500"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Unit of Measure (UOM)
-                </label>
-                <input
-                  type="text"
-                  value={formData.uom}
-                  onChange={(e) => setFormData({ ...formData, uom: e.target.value })}
-                  placeholder="PC / KG"
-                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-teal-500 font-mono"
-                />
-              </div>
-
-              <div>
-                <label className="flex items-center gap-2 cursor-pointer pt-2">
-                  <input
-                    type="checkbox"
-                    checked={formData.is_active}
-                    onChange={(e) => setFormData({ ...formData, is_active: e.target.checked })}
-                    className="w-4 h-4 text-teal-600 rounded border-slate-300 focus:ring-teal-500"
-                  />
-                  <span className="text-xs font-medium text-slate-700">
-                    Active Component in Master Schedule
-                  </span>
-                </label>
-              </div>
-
-              <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-200">
-                <button
-                  type="button"
-                  onClick={() => setIsModalOpen(false)}
-                  disabled={saving}
-                  className="px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 rounded-lg transition-colors"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={saving}
-                  className="flex items-center gap-2 px-5 py-2 text-sm font-semibold text-white bg-teal-600 hover:bg-teal-700 rounded-lg shadow-sm transition-colors disabled:opacity-50"
-                >
-                  {saving && <Loader2 className="w-4 h-4 animate-spin" />}
-                  {editingComponent ? 'Save Changes' : 'Create Component'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+      <ComponentFormModal
+        isOpen={isModalOpen}
+        editingComponent={editingComponent}
+        formData={formData}
+        setFormData={setFormData}
+        saving={saving}
+        onClose={() => setIsModalOpen(false)}
+        onSubmit={handleSave}
+      />
     </div>
   );
 };
