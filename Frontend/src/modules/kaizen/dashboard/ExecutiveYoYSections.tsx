@@ -1,8 +1,8 @@
 import { BarChart3, RefreshCw } from 'lucide-react';
-import { ExecutiveYoYPoint } from '../types';
-import { formatIndianRupees } from '../utils';
-import { buildLinePath, Point2D } from '../components/charts/chartPrimitives';
-import { AnalyticsSkeleton, AnalyticsError, AnalyticsEmpty, LastUpdatedBadge } from '../components/charts/AnalyticsStates';
+import { ExecutiveYoYPoint } from '../../../types';
+import { formatIndianRupees } from '../../../utils';
+import { buildLinePath, Point2D } from '../../../lib/charts/chartPrimitives';
+import { AnalyticsSkeleton, AnalyticsError, AnalyticsEmpty, LastUpdatedBadge } from './AnalyticsStates';
 
 interface ExecutiveYoYSectionsProps {
   isLoading: boolean;

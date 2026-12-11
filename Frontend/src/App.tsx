@@ -5,7 +5,7 @@ import KaizenInspectModal from './modules/kaizen/KaizenInspectModal';
 import AccessDeniedModal from './shared/components/AccessDeniedModal';
 import AppShell from './shell/AppShell';
 import ModuleGuard, { type GuardedModule } from './shell/ModuleGuard';
-import { SfcProvider, useSfc } from './sfc/SfcContext';
+import { SfcProvider, useSfc } from './shell/SfcContext';
 import { getUser, logout as authLogout } from './lib/auth';
 import {
   canAccessPpsrTab,
@@ -18,7 +18,7 @@ import {
   type RoleCategory,
 } from './lib/rbac';
 
-const SfcDashboard = lazy(() => import('./sfc/SfcDashboard'));
+const SfcDashboard = lazy(() => import('./modules/sfc/SfcDashboard'));
 const KaizenModule = lazy(() => import('./modules/kaizen/KaizenModule'));
 const RedFlagModule = lazy(() => import('./modules/redflag/RedFlagModule'));
 const FiveSModule = lazy(() => import('./modules/fiveS/FiveSModule'));

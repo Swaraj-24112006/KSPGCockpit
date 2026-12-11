@@ -5,10 +5,10 @@ import {
   MonthlyTrendPoint,
   ExecutiveDeptVolume,
   ExecutiveDeptSavings,
-} from '../types';
-import { formatIndianRupees } from '../utils';
-import { Point2D } from '../components/charts/chartPrimitives';
-import { AnalyticsSkeleton, LastUpdatedBadge } from '../components/charts/AnalyticsStates';
+} from '../../../types';
+import { formatIndianRupees } from '../../../utils';
+import { Point2D } from '../../../lib/charts/chartPrimitives';
+import { AnalyticsSkeleton, LastUpdatedBadge } from './AnalyticsStates';
 
 interface ExecutiveManagementChartsProps {
   isLoading: boolean;

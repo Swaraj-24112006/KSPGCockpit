@@ -4,7 +4,7 @@ import {
   CartesianGrid, Tooltip, Cell, ReferenceLine, LabelList,
 } from 'recharts';
 import { FileSpreadsheet, CheckCircle2, IndianRupee, Users, Clock, Award } from 'lucide-react';
-import { formatIndianRupeesCompact } from '../utils';
+import { formatIndianRupeesCompact } from '../../../utils';
 import { PowerBiVisualCard } from './common/SfcPowerBiShared';
 
 interface DashboardKpiAndYoyRowProps {

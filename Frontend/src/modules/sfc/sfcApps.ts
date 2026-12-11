@@ -1,6 +1,6 @@
 import React from 'react';
 import { Lightbulb, Compass, Sparkles, Flag, ShieldAlert } from 'lucide-react';
-import { formatIndianRupeesCompact } from '../utils';
+import { formatIndianRupeesCompact } from '../../utils';
 
 export interface SfcAppDef {
   id: 'kaizen' | 'ppsr' | 'fives' | 'redflag' | 'safety';

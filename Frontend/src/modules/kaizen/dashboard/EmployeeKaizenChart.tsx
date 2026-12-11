@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { Kaizen, AnalyticsFilters, EmployeeLeaderboardItem } from '../types';
+import { Kaizen, AnalyticsFilters, EmployeeLeaderboardItem } from '../../../types';
 import {
   Trophy,
   Award,
@@ -14,10 +14,10 @@ import {
   Loader2,
   AlertCircle
 } from 'lucide-react';
-import { formatIndianRupees, formatIndianRupeesCompact } from '../utils';
-import { authFetch } from '../lib/auth';
+import { formatIndianRupees, formatIndianRupeesCompact } from '../../../utils';
+import { authFetch } from '../../../lib/auth';
 import { useEmployeeLeaderboard } from './hooks/useAnalytics';
-import { AnalyticsSkeleton, AnalyticsError, LastUpdatedBadge } from '../components/charts/AnalyticsStates';
+import { AnalyticsSkeleton, AnalyticsError, LastUpdatedBadge } from './AnalyticsStates';
 
 import { EmployeeKaizenPodium } from './EmployeeKaizenPodium';
 import { EmployeeKaizenBarPanel } from './EmployeeKaizenBarPanel';

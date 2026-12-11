@@ -1,6 +1,6 @@
 import { Flame, TrendingUp } from 'lucide-react';
-import { EmployeeLeaderboardItem } from '../types';
-import { formatIndianRupeesCompact } from '../utils';
+import { EmployeeLeaderboardItem } from '../../../types';
+import { formatIndianRupeesCompact } from '../../../utils';
 
 interface EmployeeKaizenBarPanelProps {
   chartData: EmployeeLeaderboardItem[];

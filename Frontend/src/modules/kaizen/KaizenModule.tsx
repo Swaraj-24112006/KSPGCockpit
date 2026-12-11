@@ -1,5 +1,5 @@
 import React from 'react';
-import Dashboard from '../../dashboard/Dashboard';
+import Dashboard from './dashboard/Dashboard';
 import KaizenSheetForm from './KaizenSheetForm';
 import KaizenReviewBoard from './KaizenReviewBoard';
 import KaizenSpreadsheet from './KaizenSpreadsheet';

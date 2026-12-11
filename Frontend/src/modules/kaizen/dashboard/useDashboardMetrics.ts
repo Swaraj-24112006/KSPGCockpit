@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { Kaizen } from '../types';
+import { Kaizen } from '../../../types';
 import { SFC_PALETTE } from './common/SfcPowerBiShared';
 import {
   Pre2026HistoricalRow,

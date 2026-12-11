@@ -1,6 +1,6 @@
 import { Sparkles, IndianRupee, TrendingUp, ChevronRight, Loader2 } from 'lucide-react';
-import { EmployeeLeaderboardItem } from '../types';
-import { formatIndianRupeesCompact } from '../utils';
+import { EmployeeLeaderboardItem } from '../../../types';
+import { formatIndianRupeesCompact } from '../../../utils';
 import { CrownIcon } from './EmployeeKaizenRosterTable';
 
 interface EmployeeKaizenPodiumProps {

@@ -1,6 +1,6 @@
 import React from 'react';
 import { Database, X, Download, Upload, Plus, RotateCcw, Trash2, Save } from 'lucide-react';
-import { formatIndianRupees, formatIndianRupeesCompact } from '../utils';
+import { formatIndianRupees, formatIndianRupeesCompact } from '../../../utils';
 import { Pre2026HistoricalRow } from './dashboardHelpers';
 
 interface Pre2026BaselineModalProps {

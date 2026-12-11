@@ -3,7 +3,7 @@ import {
   ResponsiveContainer, ComposedChart, Bar, Line, XAxis, YAxis,
   CartesianGrid, Tooltip, LabelList,
 } from 'recharts';
-import { formatIndianRupees, formatIndianRupeesCompact } from '../utils';
+import { formatIndianRupees, formatIndianRupeesCompact } from '../../../utils';
 import { PowerBiVisualCard } from './common/SfcPowerBiShared';
 
 interface DashboardEmployeeRowProps {

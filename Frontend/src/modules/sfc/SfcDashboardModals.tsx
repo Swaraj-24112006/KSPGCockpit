@@ -1,5 +1,5 @@
 import { Bell, CheckCircle2, Cpu, Flag, HelpCircle, X } from 'lucide-react';
-import type { AuthUser } from '../lib/auth';
+import type { AuthUser } from '../../lib/auth';
 
 interface SfcDashboardModalsProps {
   toastMessage: string | null;

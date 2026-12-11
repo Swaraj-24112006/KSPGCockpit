@@ -1,4 +1,4 @@
-import { Kaizen } from '../types';
+import { Kaizen } from '../../../types';
 
 export interface Pre2026HistoricalRow {
   year: string;

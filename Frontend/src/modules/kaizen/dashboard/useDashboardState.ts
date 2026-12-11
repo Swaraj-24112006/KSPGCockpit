@@ -1,8 +1,8 @@
 import { useState, useEffect, useRef, useCallback, useMemo, type ChangeEvent } from 'react';
-import { Kaizen } from '../types';
+import { Kaizen } from '../../../types';
 import { DrillBreadcrumbItem } from './common/SfcPowerBiShared';
-import { authFetch } from '../lib/auth';
-import { ANALYTICS_INVALIDATE_EVENT } from '../api/analytics';
+import { authFetch } from '../../../lib/auth';
+import { ANALYTICS_INVALIDATE_EVENT } from '../../../api/analytics';
 import {
   Pre2026HistoricalRow,
   STORAGE_KEY_PRE2026,

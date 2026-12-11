@@ -1,6 +1,6 @@
 import { Award, Loader2, ChevronRight, AlertCircle } from 'lucide-react';
-import { EmployeeLeaderboardItem } from '../types';
-import { formatIndianRupees, formatIndianRupeesCompact } from '../utils';
+import { EmployeeLeaderboardItem } from '../../../types';
+import { formatIndianRupees, formatIndianRupeesCompact } from '../../../utils';
 
 interface EmployeeKaizenRosterTableProps {
   employeesCount: number;

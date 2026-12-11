@@ -1,5 +1,5 @@
 import { CheckCircle2 } from 'lucide-react';
-import { Kaizen } from '../types';
+import { Kaizen } from '../../../types';
 import { useDashboardState } from './useDashboardState';
 import { DashboardTopSection } from './DashboardTopSection';
 import { DashboardKpiAndYoyRow } from './DashboardKpiAndYoyRow';

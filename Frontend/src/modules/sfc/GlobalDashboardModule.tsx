@@ -1,7 +1,7 @@
 import React from 'react';
 import GlobalDashboard from './GlobalDashboard';
-import { Kaizen, RedFlag, FiveSAudit, SafetyIncident, PpsrReport } from '../types';
-import { AuthUser } from '../lib/auth';
+import { Kaizen, RedFlag, FiveSAudit, SafetyIncident, PpsrReport } from '../../types';
+import { AuthUser } from '../../lib/auth';
 
 interface GlobalDashboardModuleProps {
   kaizens: Kaizen[];

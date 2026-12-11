@@ -1,10 +1,10 @@
 import { useState } from 'react';
-import { AuthUser, logout as authLogout } from '../lib/auth';
-import { getRoleBadge, RoleCategory, hasModuleAccess } from '../lib/rbac';
-import AccessDeniedModal from '../shared/components/AccessDeniedModal';
-import { PageHeader } from '../ui';
-import { Kaizen, RedFlag, FiveSAudit, SafetyIncident, PpsrReport } from '../types';
-import { formatIndianRupeesCompact } from '../utils';
+import { AuthUser, logout as authLogout } from '../../lib/auth';
+import { getRoleBadge, RoleCategory, hasModuleAccess } from '../../lib/rbac';
+import AccessDeniedModal from '../../shared/components/AccessDeniedModal';
+import { PageHeader } from '../../ui';
+import { Kaizen, RedFlag, FiveSAudit, SafetyIncident, PpsrReport } from '../../types';
+import { formatIndianRupeesCompact } from '../../utils';
 import {
   BarChart3,
   Lightbulb,

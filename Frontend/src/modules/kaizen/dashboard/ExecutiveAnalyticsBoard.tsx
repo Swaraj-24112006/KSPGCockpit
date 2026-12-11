@@ -1,8 +1,8 @@
 import { useState, useMemo } from 'react';
-import { Kaizen } from '../types';
+import { Kaizen } from '../../../types';
 import EmployeeKaizenChart from './EmployeeKaizenChart';
 import { useExecutiveAnalytics } from './hooks/useAnalytics';
-import { niceMax, donutArcs, buildLinePath, generateAxisTicks, Point2D } from '../components/charts/chartPrimitives';
+import { niceMax, donutArcs, buildLinePath, generateAxisTicks, Point2D } from '../../../lib/charts/chartPrimitives';
 import { ExecutiveYoYSections } from './ExecutiveYoYSections';
 import { ExecutiveManagementCharts } from './ExecutiveManagementCharts';
 

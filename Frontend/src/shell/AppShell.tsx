@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { useSfc } from '../sfc/SfcContext';
+import { useSfc } from './SfcContext';
 import Header from './Header';
 import Sidebar from './Sidebar';
 

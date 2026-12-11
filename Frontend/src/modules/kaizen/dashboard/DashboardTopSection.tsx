@@ -1,7 +1,7 @@
 import React from 'react';
-import { Kaizen } from '../types';
+import { Kaizen } from '../../../types';
 import { RotateCcw, RefreshCw, Download, Sun, Moon, Trophy, Crown, Database } from 'lucide-react';
-import { formatIndianRupeesCompact } from '../utils';
+import { formatIndianRupeesCompact } from '../../../utils';
 import { cleanEmployeeName, Pre2026HistoricalRow } from './dashboardHelpers';
 
 interface DashboardTopSectionProps {

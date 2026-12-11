@@ -16,13 +16,13 @@ import {
   fetchExecutiveAnalytics,
   fetchEmployeeLeaderboard,
   ANALYTICS_INVALIDATE_EVENT
-} from '../../api/analytics';
+} from '../../../../api/analytics';
 import {
   AnalyticsFilters,
   DashboardAnalytics,
   ExecutiveAnalytics,
   EmployeeLeaderboard
-} from '../../types';
+} from '../../../../types';
 
 interface UseAnalyticsResult<T> {
   data: T | null;

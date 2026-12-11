@@ -1,6 +1,6 @@
 import { X } from 'lucide-react';
-import { Kaizen } from '../types';
-import { formatIndianRupees } from '../utils';
+import { Kaizen } from '../../../types';
+import { formatIndianRupees } from '../../../utils';
 
 interface EmployeeDossierModalProps {
   inspectedEmployeeObj: any;

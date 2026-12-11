@@ -1,7 +1,7 @@
 import React from 'react';
-import { Kaizen } from '../types';
+import { Kaizen } from '../../../types';
 import { Eye } from 'lucide-react';
-import { formatIndianRupees, formatIndianRupeesCompact } from '../utils';
+import { formatIndianRupees, formatIndianRupeesCompact } from '../../../utils';
 import { PowerBiVisualCard } from './common/SfcPowerBiShared';
 import { cleanEmployeeName } from './dashboardHelpers';
 
