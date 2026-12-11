@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
-import { AuthUser } from '../../lib/auth';
+import { AuthUser } from '../../../lib/auth';
 import {
   BOMItem,
   VendorBuyerItem,

@@ -9,7 +9,7 @@ const LandingPage = lazy(() => import('../modules/landing/LandingPage'));
 const SuperAdminDashboard = lazy(() => import('../SuperAdmin/SuperAdminDashboard'));
 const DwmDashboard = lazy(() => import('../modules/dwm/DwmDashboard'));
 const ChecklistModule = lazy(() => import('../modules/checklist/ChecklistModule'));
-const MpsModule = lazy(() => import('../mps/MpsModule'));
+const MpsModule = lazy(() => import('../modules/mps/MpsModule'));
 const FordModule = lazy(() => import('../modules/ford/FordModule'));
 const App = lazy(() => import('../App'));
 

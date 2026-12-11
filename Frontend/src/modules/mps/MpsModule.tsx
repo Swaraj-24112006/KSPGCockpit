@@ -3,10 +3,10 @@
  */
 import React from 'react';
 import { ArrowLeft, LogOut } from 'lucide-react';
-import { AuthUser } from '../lib/auth';
-import AccessDeniedModal from '../shared/components/AccessDeniedModal';
-import { PageHeader } from '../ui';
-import { hasModuleAccess, getUserMpsRole } from '../lib/rbac';
+import { AuthUser } from '../../lib/auth';
+import AccessDeniedModal from '../../shared/components/AccessDeniedModal';
+import { PageHeader } from '../../ui';
+import { hasModuleAccess, getUserMpsRole } from '../../lib/rbac';
 import { Header } from './components/Header';
 import { Sidebar } from './components/Sidebar';
 import { MpsViewSwitch } from './components/MpsViewSwitch';
