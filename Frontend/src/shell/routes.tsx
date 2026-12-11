@@ -10,7 +10,7 @@ const SuperAdminDashboard = lazy(() => import('../SuperAdmin/SuperAdminDashboard
 const DwmDashboard = lazy(() => import('../modules/dwm/DwmDashboard'));
 const ChecklistModule = lazy(() => import('../modules/checklist/ChecklistModule'));
 const MpsModule = lazy(() => import('../mps/MpsModule'));
-const FordModule = lazy(() => import('../ford/FordModule'));
+const FordModule = lazy(() => import('../modules/ford/FordModule'));
 const App = lazy(() => import('../App'));
 
 const Fallback = () => (

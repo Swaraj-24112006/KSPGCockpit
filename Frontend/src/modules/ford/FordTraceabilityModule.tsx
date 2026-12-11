@@ -13,7 +13,7 @@ import { DatalogicScannerProvider, useDatalogicScanner } from './context/Datalog
 import { DatalogicGreenSpotIndicator } from './components/DatalogicGreenSpotIndicator';
 import { DatalogicScannerDiagnosticsModal } from './components/DatalogicScannerDiagnosticsModal';
 import { ActiveActor } from './types';
-import { Button, PageHeader } from '../ui';
+import { Button, PageHeader } from '../../ui';
 import {
   ArrowRight,
   Info,

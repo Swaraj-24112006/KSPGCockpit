@@ -1,6 +1,6 @@
 import React from 'react';
 import { ArrowLeft, LogOut, QrCode } from 'lucide-react';
-import { AuthUser } from '../lib/auth';
+import { AuthUser } from '../../lib/auth';
 import FordTraceabilityModule from './FordTraceabilityModule';
 
 export interface FordModuleProps {
