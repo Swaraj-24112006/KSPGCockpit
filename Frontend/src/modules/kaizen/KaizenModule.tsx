@@ -80,7 +80,7 @@ export default function KaizenModule({
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4">
         <PageHeader
           title="Kaizen tracker"
-          description="Continuous improvement suggestions, committee review, and verified savings."
+          description="  "
           actions={
             canAccessTab(userRole, 'kaizen', 'form') && activeTab !== 'form' ? (
               <Button variant="primary" size="sm" onClick={() => setActiveTab('form')}>

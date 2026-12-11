@@ -6,6 +6,9 @@ import { ScannerModal } from './ScannerModal';
 import { PackingListModal } from './PackingListModal';
 import { AddBoxesToDispatchModal } from './AddBoxesToDispatchModal';
 import { MobileScannerTerminal } from './MobileScannerTerminal';
+import { Actor3StockAndDispatches } from './actor3/Actor3StockAndDispatches';
+import { Actor3HistoryView } from './actor3/Actor3HistoryView';
+import { Actor3DispatchForm } from './actor3/Actor3DispatchForm';
 import { useDatalogicScanHandler } from '../context/DatalogicScannerContext';
 import { playScanBeep } from '../utils/qrUtils';
 import {
@@ -383,763 +386,76 @@ export const Actor3SisterConcern: React.FC = () => {
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Left 2 Cols: Sister Concern Customer Dispatch Form */}
-        <div className="lg:col-span-2 space-y-6">
-          <form onSubmit={handleExecuteDispatch} className="bg-white rounded-xl p-5 border border-slate-200 shadow-xs space-y-5">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 flex items-center gap-2">
-              <span>{t.actor3Section1Title}</span>
-              {isGerman && (
-                <span className="text-xs font-normal text-purple-700 bg-purple-50 px-2 py-0.5 rounded">
-                  (Lieferschein nach VDA-Standard)
-                </span>
-              )}
-            </h3>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
-              <div>
-                <label className="block font-semibold text-slate-700 mb-1">
-                  {t.actor3FinalCustomerLabel}
-                </label>
-                <select
-                  value={selectedCustomerId}
-                  onChange={(e) => setSelectedCustomerId(e.target.value)}
-                  className="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-xs font-medium text-slate-900 focus:bg-white focus:ring-2 focus:ring-purple-500 focus:outline-hidden"
-                >
-                  {finalCustomers.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name} ({c.city})
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label className="block font-semibold text-slate-700 mb-1">
-                  {t.actor3InvoiceNumberLabel}
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={scInvoiceNumber}
-                  onChange={(e) => setScInvoiceNumber(e.target.value)}
-                  placeholder={t.actor3InvoicePlaceholder}
-                  className="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-xs font-mono font-bold text-slate-900 focus:bg-white focus:ring-2 focus:ring-purple-500 focus:outline-hidden"
-                />
-              </div>
-
-              <div>
-                <label className="block font-semibold text-slate-700 mb-1">
-                  {t.actor3DispatchDateLabel}
-                </label>
-                <input
-                  type="date"
-                  value={dispatchDate}
-                  onChange={(e) => setDispatchDate(e.target.value)}
-                  className="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-xs font-medium text-slate-900 focus:bg-white focus:ring-2 focus:ring-purple-500 focus:outline-hidden"
-                />
-              </div>
-
-              <div>
-                <label className="block font-semibold text-slate-700 mb-1">
-                  {t.actor3VehicleLabel}
-                </label>
-                <input
-                  type="text"
-                  value={vehicleNumber}
-                  onChange={(e) => setVehicleNumber(e.target.value)}
-                  placeholder={t.actor3VehiclePlaceholder}
-                  className="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-xs font-mono text-slate-900 focus:bg-white focus:ring-2 focus:ring-purple-500 focus:outline-hidden"
-                />
-              </div>
-
-              <div className="md:col-span-2">
-                <label className="block font-semibold text-slate-700 mb-1">
-                  {t.actor3NotesLabel}
-                </label>
-                <input
-                  type="text"
-                  value={notes}
-                  onChange={(e) => setNotes(e.target.value)}
-                  placeholder={t.actor3NotesPlaceholder}
-                  className="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-900 focus:bg-white focus:ring-2 focus:ring-purple-500 focus:outline-hidden"
-                />
-              </div>
-            </div>
-
-            {/* Mother Box Scanning & Selection */}
-            <div className="space-y-3 pt-3 border-t border-slate-100">
-              <div className="flex justify-between items-center">
-                <label className="block text-xs font-bold uppercase tracking-wider text-slate-500">
-                  {t.actor3Section2Title}
-                </label>
-                <span className="text-xs font-mono font-bold text-purple-700">
-                  {formatText(t.actor3BoxesSelectedInfo, {
-                    count: selectedBoxIds.length,
-                    units: totalUnits
-                  })}
-                </span>
-              </div>
-
-              <div className="flex gap-2">
-                <div className="relative flex-1">
-                  <input
-                    type="text"
-                    data-datalogic-scanner-input="true"
-                    value={boxScanInput}
-                    onChange={(e) => setBoxScanInput(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') {
-                        e.preventDefault();
-                        handleScanBox(boxScanInput);
-                      }
-                    }}
-                    placeholder={t.actor3ScanBoxPlaceholder}
-                    className="w-full pl-3 pr-10 py-2.5 text-xs bg-slate-50 border border-slate-300 rounded-lg focus:bg-white focus:ring-2 focus:ring-purple-500 font-mono text-slate-900"
-                  />
-                  <Scan className="w-4 h-4 text-slate-400 absolute right-3 top-3" />
-                </div>
-                <button
-                  type="button"
-                  onClick={() => handleScanBox(boxScanInput)}
-                  className="px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white rounded-lg text-xs font-bold transition-colors shrink-0"
-                >
-                  {t.actor3AddBoxBtn}
-                </button>
-              </div>
-
-              {errorMessage && (
-                <div className="p-2.5 bg-red-50 border border-red-200 rounded-lg flex items-center gap-2 text-xs text-red-800">
-                  <AlertCircle className="w-4 h-4 text-red-600 shrink-0" />
-                  <span>{errorMessage}</span>
-                </div>
-              )}
-
-              {/* Selected boxes table - Tabular Format */}
-              {selectedBoxes.length > 0 ? (
-                <div className="border border-purple-200 rounded-lg overflow-hidden space-y-2 bg-purple-50/20 p-3">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-purple-950 uppercase">
-                      {isGerman
-                        ? `Für Endkunden-Warenausgang ausgewählte Kisten (${selectedBoxes.length}):`
-                        : `Boxes Ready for Final Customer Dispatch (${selectedBoxes.length}):`}
-                    </span>
-                    <span className="text-xs font-mono text-purple-800 font-bold">
-                      {totalUnits} {isGerman ? 'Stück Gesamt' : 'Total Units'}
-                    </span>
-                  </div>
-                  <div className="border border-purple-200 rounded-lg overflow-x-auto bg-white max-h-56 overflow-y-auto">
-                    <table className="w-full text-left text-xs border-collapse min-w-[500px]">
-                      <thead className="bg-purple-50/70 text-purple-900 font-semibold border-b border-purple-200 sticky top-0 z-10">
-                        <tr>
-                          <th className="py-2 px-3 w-10 text-center">#</th>
-                          <th className="py-2 px-3 font-mono">
-                            {isGerman ? 'Mutterkisten-ID' : 'Mother Box ID'}
-                          </th>
-                          <th className="py-2 px-3">
-                            {isGerman ? 'Produkt & Sachnr.' : 'Product & Part No'}
-                          </th>
-                          <th className="py-2 px-3 text-center">
-                            {isGerman ? 'Menge' : 'Qty'}
-                          </th>
-                          <th className="py-2 px-3">
-                            {isGerman ? 'Werksrechnung' : 'Factory Ref'}
-                          </th>
-                          <th className="py-2 px-3 text-right">
-                            {isGerman ? 'Aktion' : 'Action'}
-                          </th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-purple-100">
-                        {selectedBoxes.map((box, index) => (
-                          <tr key={box.id} className="hover:bg-purple-50/40 transition-colors">
-                            <td className="py-2 px-3 text-center font-bold text-slate-500">{index + 1}</td>
-                            <td className="py-2 px-3 font-mono font-bold text-purple-950">{box.id}</td>
-                            <td className="py-2 px-3">
-                              <span className="font-semibold text-slate-800">{box.productName}</span>
-                              <span className="text-xs text-slate-500 font-mono ml-1.5">({box.partNumber})</span>
-                            </td>
-                            <td className="py-2 px-3 text-center font-bold text-purple-800">
-                              {box.itemSerials.length} {isGerman ? 'Stk.' : 'pcs'}
-                            </td>
-                            <td className="py-2 px-3 font-mono text-slate-600">
-                              {box.factoryInvoiceNumber || 'DIRECT'}
-                            </td>
-                            <td className="py-2 px-3 text-right">
-                              <button
-                                type="button"
-                                onClick={() => handleToggleBoxSelection(box.id)}
-                                className="text-xs text-red-600 hover:text-red-800 font-semibold hover:underline"
-                              >
-                                {isGerman ? 'Entfernen' : 'Remove'}
-                              </button>
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-              ) : (
-                <p className="text-xs text-slate-500 italic">
-                  {isGerman
-                    ? 'Scannen Sie eine Mutterkiste oder wählen Sie diese aus dem Lagerbestand unten aus.'
-                    : 'Scan Mother Box or select from Sister Concern Inventory below.'}
-                </p>
-              )}
-            </div>
-
-            {/* Submit */}
-            <div className="pt-3 border-t border-slate-100 flex justify-end">
-              <button
-                type="submit"
-                disabled={selectedBoxIds.length === 0}
-                className="px-6 py-3 bg-purple-600 hover:bg-purple-700 disabled:bg-slate-300 text-white rounded-lg text-xs font-bold shadow-md flex items-center gap-2 transition-colors"
-              >
-                <FileCheck className="w-4 h-4" />
-                <span>{t.actor3ExecuteDispatchBtn}</span>
-              </button>
-            </div>
-          </form>
-        </div>
+        <Actor3DispatchForm
+          isGerman={isGerman}
+          t={t}
+          formatText={formatText}
+          finalCustomers={finalCustomers}
+          selectedCustomerId={selectedCustomerId}
+          setSelectedCustomerId={setSelectedCustomerId}
+          scInvoiceNumber={scInvoiceNumber}
+          setScInvoiceNumber={setScInvoiceNumber}
+          dispatchDate={dispatchDate}
+          setDispatchDate={setDispatchDate}
+          vehicleNumber={vehicleNumber}
+          setVehicleNumber={setVehicleNumber}
+          notes={notes}
+          setNotes={setNotes}
+          boxScanInput={boxScanInput}
+          setBoxScanInput={setBoxScanInput}
+          selectedBoxIds={selectedBoxIds}
+          selectedBoxes={selectedBoxes}
+          totalUnits={totalUnits}
+          errorMessage={errorMessage}
+          onScanBox={handleScanBox}
+          onToggleBoxSelection={handleToggleBoxSelection}
+          onSubmit={handleExecuteDispatch}
+        />
 
         {/* Right / Bottom Column: Sister Concern Stock & Historical SC Dispatches Tabular Format */}
-        <div className="space-y-6">
-          {/* Sister Concern Stock Table */}
-          <div className="bg-white rounded-xl p-5 border border-slate-200 shadow-xs space-y-3">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
-              <div>
-                <h3 className="text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center gap-2">
-                  <span>
-                    {isGerman ? 'Lagerbestand Schwestergesellschaft' : 'Sister Concern Inventory'}
-                  </span>
-                  <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-purple-100 text-purple-800">
-                    {availableSisterConcernBoxes.length} {isGerman ? 'Kisten' : 'Boxes'}
-                  </span>
-                </h3>
-                <p className="text-xs text-slate-500">
-                  {isGerman
-                    ? 'Aus dem Werk eingegangene Ware für deutsche & europäische Kunden'
-                    : 'Factory delivered goods staged for European OEM dispatches.'}
-                </p>
-              </div>
-
-              {availableSisterConcernBoxes.length > 0 && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (selectedBoxIds.length === availableSisterConcernBoxes.length) {
-                      setSelectedBoxIds([]);
-                    } else {
-                      setSelectedBoxIds(availableSisterConcernBoxes.map(b => b.id));
-                    }
-                  }}
-                  className="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded text-xs font-semibold transition-colors"
-                >
-                  {selectedBoxIds.length === availableSisterConcernBoxes.length
-                    ? (isGerman ? 'Alle abwählen' : 'Deselect All')
-                    : (isGerman ? `Alle auswählen (${availableSisterConcernBoxes.length})` : `Select All (${availableSisterConcernBoxes.length})`)}
-                </button>
-              )}
-            </div>
-
-            {availableSisterConcernBoxes.length === 0 ? (
-              <div className="p-8 border-2 border-dashed border-slate-200 rounded-lg text-center text-xs text-slate-400 space-y-1">
-                <p className="font-semibold text-slate-600">{t.actor3NoStockMsg}</p>
-                <p>{t.actor3NoStockSub}</p>
-              </div>
-            ) : (
-              <div className="border border-slate-200 rounded-lg overflow-x-auto max-h-72 overflow-y-auto">
-                <table className="w-full text-left text-xs border-collapse min-w-[550px]">
-                  <thead className="bg-slate-100 text-slate-700 font-semibold border-b border-slate-200 sticky top-0 z-10">
-                    <tr>
-                      <th className="py-2.5 px-3 w-10 text-center">
-                        {isGerman ? 'Auswahl' : 'Select'}
-                      </th>
-                      <th className="py-2.5 px-3 font-mono">
-                        {isGerman ? 'Mutterkisten-ID' : 'Mother Box ID'}
-                      </th>
-                      <th className="py-2.5 px-3">
-                        {isGerman ? 'Produktbezeichnung & Sachnr.' : 'Product & Part No'}
-                      </th>
-                      <th className="py-2.5 px-3 text-center">
-                        {isGerman ? 'Menge' : 'Qty'}
-                      </th>
-                      <th className="py-2.5 px-3">
-                        {isGerman ? 'Werksrechnung' : 'Factory Ref'}
-                      </th>
-                      <th className="py-2.5 px-3 text-right">
-                        {isGerman ? 'Aktion' : 'Action'}
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-200 bg-white">
-                    {availableSisterConcernBoxes.map((box) => {
-                      const isSelected = selectedBoxIds.includes(box.id);
-                      return (
-                        <tr
-                          key={box.id}
-                          onClick={() => handleToggleBoxSelection(box.id)}
-                          className={`cursor-pointer transition-colors ${
-                            isSelected ? 'bg-purple-50/80 hover:bg-purple-50 font-medium' : 'hover:bg-slate-50'
-                          }`}
-                        >
-                          <td className="py-2.5 px-3 text-center">
-                            <input
-                              type="checkbox"
-                              checked={isSelected}
-                              onChange={() => {}}
-                              className="w-4 h-4 rounded text-purple-600 pointer-events-none"
-                            />
-                          </td>
-                          <td className="py-2.5 px-3 font-mono font-bold text-slate-900 whitespace-nowrap">
-                            {box.id}
-                          </td>
-                          <td className="py-2.5 px-3">
-                            <div className="font-semibold text-slate-800">{box.productName}</div>
-                            <div className="text-xs text-slate-400 font-mono">{box.partNumber}</div>
-                          </td>
-                          <td className="py-2.5 px-3 text-center font-bold text-slate-800 whitespace-nowrap">
-                            {box.itemSerials.length} {isGerman ? 'Stk.' : 'pcs'}
-                          </td>
-                          <td className="py-2.5 px-3 font-mono text-slate-600 whitespace-nowrap">
-                            {box.factoryInvoiceNumber || 'INV-FACTORY'}
-                          </td>
-                          <td className="py-2.5 px-3 text-right whitespace-nowrap">
-                            <span
-                              className={`text-xs font-bold ${
-                                isSelected ? 'text-red-600 hover:text-red-800' : 'text-purple-600 hover:text-purple-800'
-                              }`}
-                            >
-                              {isSelected ? (isGerman ? 'Entfernen' : 'Remove') : (isGerman ? '+ Auswählen' : '+ Add Box')}
-                            </span>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </div>
-
-          {/* Sister Concern Historical Dispatches - Tabular Format */}
-          <div className="bg-white rounded-xl p-5 border border-slate-200 shadow-xs space-y-3">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-2">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center gap-2">
-                <span>
-                  {isGerman
-                    ? `Warenausgänge der Schwestergesellschaft`
-                    : `Dispatches from Sister Concern`}
-                </span>
-                <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-purple-100 text-purple-800">
-                  {scDispatches.length} Logs
-                </span>
-              </h3>
-              <span className="text-xs text-slate-400">
-                {isGerman ? 'VDA 4912 / 4939 Archiv' : 'VDA Audit Trail'}
-              </span>
-            </div>
-
-            {scDispatches.length === 0 ? (
-              <p className="text-xs text-slate-400 italic text-center py-4">
-                {t.actor3NoDispatchesYet}
-              </p>
-            ) : (
-              <div className="border border-slate-200 rounded-lg overflow-x-auto">
-                <table className="w-full text-left text-xs border-collapse min-w-[620px]">
-                  <thead className="bg-slate-100 text-slate-700 font-semibold border-b border-slate-200">
-                    <tr>
-                      <th className="py-2.5 px-3 font-mono">
-                        {isGerman ? 'Lieferschein-Nr.' : 'Delivery Note #'}
-                      </th>
-                      <th className="py-2.5 px-3">
-                        {isGerman ? 'Endkunde / Empfänger' : 'Final OEM Customer'}
-                      </th>
-                      <th className="py-2.5 px-3 text-center">
-                        {isGerman ? 'Kisten' : 'Boxes'}
-                      </th>
-                      <th className="py-2.5 px-3 text-center">
-                        {isGerman ? 'Gesamtmenge' : 'Total Units'}
-                      </th>
-                      <th className="py-2.5 px-3">
-                        {isGerman ? 'Versanddatum' : 'Dispatch Date'}
-                      </th>
-                      <th className="py-2.5 px-3">
-                        {isGerman ? 'Spedition / LKW' : 'Vehicle'}
-                      </th>
-                      <th className="py-2.5 px-3 text-right">
-                        {isGerman ? 'Aktionen' : 'Actions'}
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-200 bg-white">
-                    {scDispatches.map((disp) => (
-                      <tr key={disp.id} className="hover:bg-slate-50 transition-colors">
-                        <td className="py-2.5 px-3 font-mono font-bold text-purple-950 whitespace-nowrap">
-                          {disp.scInvoiceNumber}
-                        </td>
-                        <td className="py-2.5 px-3 font-semibold text-slate-800">
-                          {disp.finalCustomerName}
-                        </td>
-                        <td className="py-2.5 px-3 text-center font-bold text-slate-800 whitespace-nowrap">
-                          {disp.boxIds.length} {isGerman ? 'Kisten' : 'bxs'}
-                        </td>
-                        <td className="py-2.5 px-3 text-center font-bold text-purple-700 whitespace-nowrap">
-                          {disp.boxIds.reduce((acc, id) => {
-                            const b = boxes.find(bx => bx.id === id);
-                            return acc + (b ? b.itemSerials.length : 0);
-                          }, 0)} {isGerman ? 'Stk.' : 'pcs'}
-                        </td>
-                        <td className="py-2.5 px-3 text-slate-600 whitespace-nowrap">
-                          {disp.dispatchDate}
-                        </td>
-                        <td className="py-2.5 px-3 font-mono text-xs text-slate-500 whitespace-nowrap">
-                          {disp.vehicleNumber || (isGerman ? 'Spedition Schenker' : 'Standard')}
-                        </td>
-                        <td className="py-2.5 px-3 text-right whitespace-nowrap">
-                          <div className="flex items-center justify-end gap-1.5">
-                            <button
-                              type="button"
-                              onClick={() => setTargetAppendScDispatch(disp)}
-                              className="px-2 py-1 bg-slate-100 hover:bg-purple-50 text-slate-700 hover:text-purple-700 border border-slate-200 rounded text-xs font-bold flex items-center gap-1 transition-colors"
-                              title={isGerman ? 'Weitere Kisten zu diesem Lieferschein hinzufügen' : 'Add more boxes to this delivery note'}
-                            >
-                              <PlusCircle className="w-3 h-3 text-purple-600" />
-                              <span>{isGerman ? '+ Kisten' : '+ Add Boxes'}</span>
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setGeneratedDispatch(disp);
-                                setIsPackingListOpen(true);
-                              }}
-                              className="px-2.5 py-1 bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200 rounded text-xs font-bold flex items-center gap-1 transition-colors"
-                            >
-                              <Printer className="w-3 h-3 text-purple-600" />
-                              <span>{t.actor3ViewPackingListBtn}</span>
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </div>
-        </div>
+        <Actor3StockAndDispatches
+          isGerman={isGerman}
+          t={t}
+          availableSisterConcernBoxes={availableSisterConcernBoxes}
+          selectedBoxIds={selectedBoxIds}
+          setSelectedBoxIds={setSelectedBoxIds}
+          scDispatches={scDispatches}
+          boxes={boxes}
+          onToggleBoxSelection={handleToggleBoxSelection}
+          onSelectAppendScDispatch={(disp) => setTargetAppendScDispatch(disp)}
+          onOpenPackingList={(disp) => {
+            setGeneratedDispatch(disp);
+            setIsPackingListOpen(true);
+          }}
+        />
       </div>
       </div>
       )}
 
       {/* History / Status Tabular View */}
       {viewMode === 'history' && (
-        <div className="space-y-6">
-          {/* Status-Based Filtering Header */}
-          <div className="bg-white rounded-xl p-5 border border-slate-200 shadow-xs space-y-4">
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-              <div>
-                <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-                  <Table className="w-4 h-4 text-purple-600" />
-                  <span>
-                    {isGerman
-                      ? 'Status-Register der Schwestergesellschaft (Tabellenansicht)'
-                      : 'Sister Concern Status Register (Tabular View)'}
-                  </span>
-                </h3>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  {isGerman
-                    ? 'Lückenlose Übersicht nach Status: Im Transit → Im Lager der Schwestergesellschaft → Im Transit / Beim Kunden'
-                    : 'End-to-end status progression: In Transit → In Warehouse of Sister Concern → In Transit / Delivered to Customer'}
-                </p>
-              </div>
-
-              {/* Search input */}
-              <div className="relative w-full md:w-72">
-                <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                <input
-                  type="text"
-                  value={searchFilter}
-                  onChange={(e) => setSearchFilter(e.target.value)}
-                  placeholder={isGerman ? 'Kisten-ID, Sachnr., Rechnung...' : 'Search Box ID, Part, Invoice...'}
-                  className="w-full pl-9 pr-3 py-1.5 bg-slate-50 border border-slate-300 rounded-lg text-xs focus:bg-white focus:ring-2 focus:ring-purple-500 focus:outline-hidden"
-                />
-              </div>
-            </div>
-
-            {/* Status Filter Tabs */}
-            <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100 text-xs">
-              <span className="text-slate-500 font-semibold mr-1 flex items-center gap-1">
-                <Filter className="w-3.5 h-3.5" />
-                <span>{isGerman ? 'Status-Filter:' : 'Filter Status:'}</span>
-              </span>
-
-              <button
-                onClick={() => setStatusFilter('ALL')}
-                className={`px-3 py-1.5 rounded-lg font-bold transition-all ${
-                  statusFilter === 'ALL'
-                    ? 'bg-slate-900 text-white shadow-xs'
-                    : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-                }`}
-              >
-                {isGerman ? 'Alle Kisten' : 'All Boxes'} ({displayBoxes.length})
-              </button>
-
-              <button
-                onClick={() => setStatusFilter('IN_WAREHOUSE')}
-                className={`px-3 py-1.5 rounded-lg font-bold transition-all flex items-center gap-1.5 ${
-                  statusFilter === 'IN_WAREHOUSE'
-                    ? 'bg-amber-600 text-white shadow-xs'
-                    : 'bg-amber-50 text-amber-800 hover:bg-amber-100 border border-amber-200'
-                }`}
-              >
-                <Building2 className="w-3.5 h-3.5" />
-                <span>{isGerman ? 'Intransit / Lager Schwestergesellschaft' : 'Intransit / Sister Concern Warehouse'}</span>
-                <span className={`px-1.5 py-0.2 rounded-full text-xs ${statusFilter === 'IN_WAREHOUSE' ? 'bg-amber-700 text-white' : 'bg-amber-200 text-amber-900'}`}>
-                  {availableSisterConcernBoxes.length}
-                </span>
-              </button>
-
-              <button
-                onClick={() => setStatusFilter('DELIVERED')}
-                className={`px-3 py-1.5 rounded-lg font-bold transition-all flex items-center gap-1.5 ${
-                  statusFilter === 'DELIVERED'
-                    ? 'bg-emerald-600 text-white shadow-xs'
-                    : 'bg-emerald-50 text-emerald-800 hover:bg-emerald-100 border border-emerald-200'
-                }`}
-              >
-                <CheckCircle className="w-3.5 h-3.5" />
-                <span>{isGerman ? 'Im Transit / Beim Kunden' : 'In Transit / Delivered to Customer'}</span>
-                <span className={`px-1.5 py-0.2 rounded-full text-xs ${statusFilter === 'DELIVERED' ? 'bg-emerald-700 text-white' : 'bg-emerald-200 text-emerald-900'}`}>
-                  {scDeliveredBoxes.length}
-                </span>
-              </button>
-            </div>
-          </div>
-
-          {/* Tabular Register */}
-          <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
-            <div className="p-4 border-b border-slate-100 flex items-center justify-between">
-              <div className="text-xs font-bold text-slate-700">
-                {isGerman ? 'Mutterkisten-Register nach aktuellem Status' : 'Mother Box Register by Status'}
-                <span className="ml-2 font-normal text-slate-500">
-                  ({filteredBoxes.length} {filteredBoxes.length === 1 ? 'box' : 'boxes'} {isGerman ? 'gefunden' : 'found'})
-                </span>
-              </div>
-            </div>
-
-            {filteredBoxes.length === 0 ? (
-              <div className="p-12 text-center text-xs text-slate-400 space-y-2">
-                <p className="font-semibold text-slate-600">
-                  {isGerman ? 'Keine Kisten für diesen Status-Filter gefunden' : 'No boxes found for this status filter'}
-                </p>
-                <p>
-                  {isGerman
-                    ? 'Wählen Sie einen anderen Filter oder scannen Sie Ware aus dem Werk ein.'
-                    : 'Select a different filter or scan goods arriving from the factory.'}
-                </p>
-              </div>
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs border-collapse min-w-[760px]">
-                  <thead className="bg-slate-100 text-slate-700 font-semibold border-b border-slate-200">
-                    <tr>
-                      <th className="py-2.5 px-3 w-10 text-center">#</th>
-                      <th className="py-2.5 px-3 font-mono">{isGerman ? 'Mutterkisten-ID' : 'Mother Box ID'}</th>
-                      <th className="py-2.5 px-3">{isGerman ? 'Produkt & Sachnr.' : 'Product & Part No'}</th>
-                      <th className="py-2.5 px-3 text-center">{isGerman ? 'Menge' : 'Qty'}</th>
-                      <th className="py-2.5 px-3">{isGerman ? 'Aktueller Status' : 'Current Status'}</th>
-                      <th className="py-2.5 px-3">{isGerman ? 'Standort' : 'Location'}</th>
-                      <th className="py-2.5 px-3 font-mono">{isGerman ? 'Werksrechnung' : 'Factory SAP Ref'}</th>
-                      <th className="py-2.5 px-3 text-right">{isGerman ? 'Aktion' : 'Action'}</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-200 bg-white">
-                    {filteredBoxes.map((box, index) => {
-                      const cfg = BOX_STATUS_CONFIG[box.status];
-                      return (
-                        <tr key={box.id} className="hover:bg-slate-50 transition-colors">
-                          <td className="py-2.5 px-3 text-center font-bold text-slate-400">{index + 1}</td>
-                          <td className="py-2.5 px-3 font-mono font-bold text-purple-950 whitespace-nowrap">
-                            {box.id}
-                          </td>
-                          <td className="py-2.5 px-3">
-                            <div className="font-semibold text-slate-800">{box.productName}</div>
-                            <div className="text-xs text-slate-500 font-mono">{box.partNumber}</div>
-                          </td>
-                          <td className="py-2.5 px-3 text-center font-bold text-slate-800 whitespace-nowrap">
-                            {box.itemSerials.length} {isGerman ? 'Stk.' : 'pcs'}
-                          </td>
-                          <td className="py-2.5 px-3 whitespace-nowrap">
-                            <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold border ${cfg.badgeClass}`}>
-                              <span className="w-1.5 h-1.5 rounded-full bg-current" />
-                              <span>{isGerman ? cfg.labelDe : cfg.labelEn}</span>
-                            </span>
-                          </td>
-                          <td className="py-2.5 px-3 text-slate-600 text-xs whitespace-nowrap">
-                            {(box.status === 'IN_TRANSIT_SISTER_CONCERN' || box.status === 'AT_SISTER_CONCERN') && (
-                              <span className="text-amber-700 font-semibold flex items-center gap-1">
-                                <Building2 className="w-3 h-3" />
-                                <span>{isGerman ? 'Intransit / Lager Schwestergesellschaft' : 'Intransit / Sister Concern Warehouse'}</span>
-                              </span>
-                            )}
-                            {box.status === 'DISPATCHED_FINAL_CUSTOMER' && (
-                              <span className="text-emerald-700 font-semibold flex items-center gap-1">
-                                <CheckCircle className="w-3 h-3" />
-                                <span>{isGerman ? 'Zugestellt / Beim Endkunden' : 'Delivered to Final OEM'}</span>
-                              </span>
-                            )}
-                            {box.status === 'PACKED_IN_STOCK' && (
-                              <span className="text-blue-700 font-semibold">
-                                Takwe Factory Warehouse
-                              </span>
-                            )}
-                            {box.status === 'DISPATCHED_DIRECT' && (
-                              <span className="text-teal-700 font-semibold">
-                                Direct Customer Transit
-                              </span>
-                            )}
-                          </td>
-                          <td className="py-2.5 px-3 font-mono text-xs text-slate-600 whitespace-nowrap">
-                            {box.factoryInvoiceNumber || '—'}
-                          </td>
-                          <td className="py-2.5 px-3 text-right whitespace-nowrap">
-                            {(box.status === 'IN_TRANSIT_SISTER_CONCERN' || box.status === 'AT_SISTER_CONCERN') && (
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setViewMode('creation');
-                                  if (!selectedBoxIds.includes(box.id)) {
-                                    setSelectedBoxIds((prev) => [...prev, box.id]);
-                                  }
-                                }}
-                                className="px-2.5 py-1 bg-purple-100 hover:bg-purple-200 text-purple-800 rounded text-xs font-bold flex items-center gap-1 ml-auto transition-colors"
-                              >
-                                <Send className="w-3 h-3" />
-                                <span>{isGerman ? 'Zum Kunden versenden' : 'Dispatch to Customer'}</span>
-                              </button>
-                            )}
-
-                            {box.status === 'DISPATCHED_FINAL_CUSTOMER' && (
-                              <span className="text-xs text-emerald-700 font-semibold">
-                                {isGerman ? 'Erledigt' : 'Dispatched'}
-                              </span>
-                            )}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </div>
-
-          {/* Historical Dispatches table in tabular history view */}
-          <div className="bg-white rounded-xl p-5 border border-slate-200 shadow-xs space-y-3">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-2">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center gap-2">
-                <span>
-                  {isGerman
-                    ? `Archiv der Warenausgänge (Lieferscheine)`
-                    : `Sister Concern Dispatch Delivery Notes`}
-                </span>
-                <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-purple-100 text-purple-800">
-                  {scDispatches.length} Logs
-                </span>
-              </h3>
-              <span className="text-xs text-slate-400">
-                {isGerman ? 'VDA 4912 / 4939' : 'VDA Delivery Records'}
-              </span>
-            </div>
-
-            {scDispatches.length === 0 ? (
-              <p className="text-xs text-slate-400 italic text-center py-4">
-                {t.actor3NoDispatchesYet}
-              </p>
-            ) : (
-              <div className="border border-slate-200 rounded-lg overflow-x-auto">
-                <table className="w-full text-left text-xs border-collapse min-w-[620px]">
-                  <thead className="bg-slate-100 text-slate-700 font-semibold border-b border-slate-200">
-                    <tr>
-                      <th className="py-2.5 px-3 font-mono">
-                        {isGerman ? 'Lieferschein-Nr.' : 'Delivery Note #'}
-                      </th>
-                      <th className="py-2.5 px-3">
-                        {isGerman ? 'Endkunde / Empfänger' : 'Final OEM Customer'}
-                      </th>
-                      <th className="py-2.5 px-3 text-center">
-                        {isGerman ? 'Kisten' : 'Boxes'}
-                      </th>
-                      <th className="py-2.5 px-3 text-center">
-                        {isGerman ? 'Gesamtmenge' : 'Total Units'}
-                      </th>
-                      <th className="py-2.5 px-3">
-                        {isGerman ? 'Versanddatum' : 'Dispatch Date'}
-                      </th>
-                      <th className="py-2.5 px-3">
-                        {isGerman ? 'Spedition / LKW' : 'Vehicle'}
-                      </th>
-                      <th className="py-2.5 px-3 text-right">
-                        {isGerman ? 'Aktionen' : 'Actions'}
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-200 bg-white">
-                    {scDispatches.map((disp) => (
-                      <tr key={disp.id} className="hover:bg-slate-50 transition-colors">
-                        <td className="py-2.5 px-3 font-mono font-bold text-purple-950 whitespace-nowrap">
-                          {disp.scInvoiceNumber}
-                        </td>
-                        <td className="py-2.5 px-3 font-semibold text-slate-800">
-                          {disp.finalCustomerName}
-                        </td>
-                        <td className="py-2.5 px-3 text-center font-bold text-slate-800 whitespace-nowrap">
-                          {disp.boxIds.length} {isGerman ? 'Kisten' : 'bxs'}
-                        </td>
-                        <td className="py-2.5 px-3 text-center font-bold text-purple-700 whitespace-nowrap">
-                          {disp.boxIds.reduce((acc, id) => {
-                            const b = boxes.find(bx => bx.id === id);
-                            return acc + (b ? b.itemSerials.length : 0);
-                          }, 0)} {isGerman ? 'Stk.' : 'pcs'}
-                        </td>
-                        <td className="py-2.5 px-3 text-slate-600 whitespace-nowrap">
-                          {disp.dispatchDate}
-                        </td>
-                        <td className="py-2.5 px-3 font-mono text-xs text-slate-500 whitespace-nowrap">
-                          {disp.vehicleNumber || (isGerman ? 'Spedition Schenker' : 'Standard')}
-                        </td>
-                        <td className="py-2.5 px-3 text-right whitespace-nowrap">
-                          <div className="flex items-center justify-end gap-1.5">
-                            <button
-                              type="button"
-                              onClick={() => setTargetAppendScDispatch(disp)}
-                              className="px-2 py-1 bg-slate-100 hover:bg-purple-50 text-slate-700 hover:text-purple-700 border border-slate-200 rounded text-xs font-bold flex items-center gap-1 transition-colors"
-                              title={isGerman ? 'Weitere Kisten zu diesem Lieferschein hinzufügen' : 'Add more boxes to this delivery note'}
-                            >
-                              <PlusCircle className="w-3 h-3 text-purple-600" />
-                              <span>{isGerman ? '+ Kisten' : '+ Add Boxes'}</span>
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setGeneratedDispatch(disp);
-                                setIsPackingListOpen(true);
-                              }}
-                              className="px-2.5 py-1 bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200 rounded text-xs font-bold flex items-center gap-1 transition-colors"
-                            >
-                              <Printer className="w-3 h-3 text-purple-600" />
-                              <span>{t.actor3ViewPackingListBtn}</span>
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </div>
-        </div>
+        <Actor3HistoryView
+          isGerman={isGerman}
+          t={t}
+          displayBoxes={displayBoxes}
+          filteredBoxes={filteredBoxes}
+          availableSisterConcernBoxes={availableSisterConcernBoxes}
+          scDeliveredBoxes={scDeliveredBoxes}
+          scDispatches={scDispatches}
+          boxes={boxes}
+          searchFilter={searchFilter}
+          setSearchFilter={setSearchFilter}
+          statusFilter={statusFilter}
+          setStatusFilter={setStatusFilter}
+          selectedBoxIds={selectedBoxIds}
+          setSelectedBoxIds={setSelectedBoxIds}
+          onSwitchToCreation={() => setViewMode('creation')}
+          onSelectAppendScDispatch={(disp) => setTargetAppendScDispatch(disp)}
+          onOpenPackingList={(disp) => {
+            setGeneratedDispatch(disp);
+            setIsPackingListOpen(true);
+          }}
+        />
       )}
 
       {/* Barcode Scanner Modal */}
