@@ -3,33 +3,16 @@ import {
   History,
   X,
   Search,
-  Filter,
-  ArrowRight,
-  Calendar,
-  User,
-  Clock,
-  FileText,
-  Truck,
-  CheckCircle2,
-  AlertTriangle,
   Download,
-  Copy,
-  Check,
-  Tag,
-  Layers,
-  ChevronRight,
   Maximize2,
   Minimize2,
-  PackageCheck,
-  Sparkles,
-  ShieldCheck,
-  RotateCcw
+  ShieldCheck
 } from 'lucide-react';
 import {
   VendorDeliveryScheduleChangeLog,
-  FGPlanFreezeItem,
-  VendorDeliverySchedule
+  FGPlanFreezeItem
 } from '../../types';
+import { HistoryTimelineItem } from './HistoryTimelineItem';
 
 export interface HistoryDrawerFilter {
   poNumber?: string;
@@ -53,19 +36,16 @@ export const HistoryDrawer: React.FC<HistoryDrawerProps> = ({
   onClose,
   filter,
   onClearFilter,
-  deliveryScheduleChangeLogs,
-  planFreezeList = []
+  deliveryScheduleChangeLogs
 }) => {
   const [searchTerm, setSearchTerm] = useState<string>('');
   const [selectedCategory, setSelectedCategory] = useState<string>('ALL');
   const [isExpandedFull, setIsExpandedFull] = useState<boolean>(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
-  // Filter logs based on targeted component/PO or search query
   const filteredLogs = useMemo(() => {
     let list = [...deliveryScheduleChangeLogs];
 
-    // Targeted filter from caller
     if (filter) {
       if (filter.poNumber) {
         list = list.filter(
@@ -80,7 +60,6 @@ export const HistoryDrawer: React.FC<HistoryDrawerProps> = ({
       }
     }
 
-    // Category filter
     if (selectedCategory === 'DATE') {
       list = list.filter(
         (log) =>
@@ -101,7 +80,6 @@ export const HistoryDrawer: React.FC<HistoryDrawerProps> = ({
       );
     }
 
-    // Search term
     if (searchTerm.trim()) {
       const q = searchTerm.toLowerCase();
       list = list.filter(
@@ -118,11 +96,9 @@ export const HistoryDrawer: React.FC<HistoryDrawerProps> = ({
       );
     }
 
-    // Sort newest first
     return list.sort((a, b) => new Date(b.changedAt).getTime() - new Date(a.changedAt).getTime());
   }, [deliveryScheduleChangeLogs, filter, selectedCategory, searchTerm]);
 
-  // Handle Copy details
   const handleCopyLog = (log: VendorDeliveryScheduleChangeLog) => {
     const text = `[AUDIT LOG] ${log.changedAt}\nUser: ${log.changedBy}\nPO: ${log.poNumber} | Component: ${log.componentCode} (${log.vendorName})\nField: ${log.fieldChanged}\nPrevious: ${log.oldValue}\nCurrent: ${log.newValue}\nReason: ${log.reasonForChange}`;
     navigator.clipboard.writeText(text);
@@ -130,7 +106,6 @@ export const HistoryDrawer: React.FC<HistoryDrawerProps> = ({
     setTimeout(() => setCopiedId(null), 2000);
   };
 
-  // Export CSV
   const handleExportCSV = () => {
     if (filteredLogs.length === 0) return;
     const headers = [
@@ -173,13 +148,11 @@ export const HistoryDrawer: React.FC<HistoryDrawerProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 overflow-hidden bg-slate-900/60 backdrop-blur-xs flex justify-end transition-opacity duration-300">
-      {/* Sliding Drawer Container */}
       <div
         className={`bg-white h-full shadow-2xl flex flex-col transition-all duration-300 ease-in-out border-l border-slate-200 ${
           isExpandedFull ? 'w-full md:w-[90vw]' : 'w-full md:w-[620px] lg:w-[680px]'
         }`}
       >
-        {/* Top Header */}
         <div className="px-5 py-4 bg-slate-900 text-white flex items-center justify-between border-b border-slate-800 shrink-0">
           <div className="flex items-center gap-2.5">
             <div className="p-2 rounded-lg bg-indigo-600/30 border border-indigo-500/40 text-indigo-400">
@@ -201,7 +174,6 @@ export const HistoryDrawer: React.FC<HistoryDrawerProps> = ({
           </div>
 
           <div className="flex items-center gap-1.5 text-slate-400">
-            {/* Expand / Minimize Width */}
             <button
               type="button"
               onClick={() => setIsExpandedFull(!isExpandedFull)}
@@ -211,7 +183,6 @@ export const HistoryDrawer: React.FC<HistoryDrawerProps> = ({
               {isExpandedFull ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
             </button>
 
-            {/* Export CSV */}
             <button
               type="button"
               onClick={handleExportCSV}
@@ -222,7 +193,6 @@ export const HistoryDrawer: React.FC<HistoryDrawerProps> = ({
               <Download className="w-4 h-4" />
             </button>
 
-            {/* Close */}
             <button
               type="button"
               onClick={onClose}
@@ -234,7 +204,6 @@ export const HistoryDrawer: React.FC<HistoryDrawerProps> = ({
           </div>
         </div>
 
-        {/* Filter / Scope Active Banner */}
         {filter && (filter.poNumber || filter.componentCode) && (
           <div className="px-4 py-2 bg-indigo-50 border-b border-indigo-100 flex items-center justify-between text-xs text-indigo-950 shrink-0">
             <div className="flex items-center gap-2 truncate">
@@ -266,7 +235,6 @@ export const HistoryDrawer: React.FC<HistoryDrawerProps> = ({
           </div>
         )}
 
-        {/* Search & Category Filter Toolbar */}
         <div className="p-3 bg-slate-50 border-b border-slate-200 space-y-2 shrink-0">
           <div className="relative">
             <Search className="w-4 h-4 absolute left-2.5 top-2.5 text-slate-400" />
@@ -292,54 +260,28 @@ export const HistoryDrawer: React.FC<HistoryDrawerProps> = ({
             <span className="text-slate-500 font-medium mr-1 text-xs uppercase tracking-wider">
               Filter:
             </span>
-            <button
-              type="button"
-              onClick={() => setSelectedCategory('ALL')}
-              className={`px-2.5 py-0.5 rounded-full font-semibold cursor-pointer transition-colors ${
-                selectedCategory === 'ALL'
-                  ? 'bg-slate-800 text-white'
-                  : 'bg-white text-slate-600 border border-slate-300 hover:bg-slate-100'
-              }`}
-            >
-              All Events
-            </button>
-            <button
-              type="button"
-              onClick={() => setSelectedCategory('DATE')}
-              className={`px-2.5 py-0.5 rounded-full font-semibold cursor-pointer transition-colors ${
-                selectedCategory === 'DATE'
-                  ? 'bg-indigo-600 text-white'
-                  : 'bg-white text-slate-600 border border-slate-300 hover:bg-slate-100'
-              }`}
-            >
-              Date Shifts
-            </button>
-            <button
-              type="button"
-              onClick={() => setSelectedCategory('QTY')}
-              className={`px-2.5 py-0.5 rounded-full font-semibold cursor-pointer transition-colors ${
-                selectedCategory === 'QTY'
-                  ? 'bg-emerald-600 text-white'
-                  : 'bg-white text-slate-600 border border-slate-300 hover:bg-slate-100'
-              }`}
-            >
-              Quantity Adjustments
-            </button>
-            <button
-              type="button"
-              onClick={() => setSelectedCategory('STATUS')}
-              className={`px-2.5 py-0.5 rounded-full font-semibold cursor-pointer transition-colors ${
-                selectedCategory === 'STATUS'
-                  ? 'bg-amber-600 text-white'
-                  : 'bg-white text-slate-600 border border-slate-300 hover:bg-slate-100'
-              }`}
-            >
-              Status / Cancellations
-            </button>
+            {([
+              ['ALL', 'All Events', 'bg-slate-800 text-white'],
+              ['DATE', 'Date Shifts', 'bg-indigo-600 text-white'],
+              ['QTY', 'Quantity Adjustments', 'bg-emerald-600 text-white'],
+              ['STATUS', 'Status / Cancellations', 'bg-amber-600 text-white']
+            ] as const).map(([key, label, activeCls]) => (
+              <button
+                key={key}
+                type="button"
+                onClick={() => setSelectedCategory(key)}
+                className={`px-2.5 py-0.5 rounded-full font-semibold cursor-pointer transition-colors ${
+                  selectedCategory === key
+                    ? activeCls
+                    : 'bg-white text-slate-600 border border-slate-300 hover:bg-slate-100'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
           </div>
         </div>
 
-        {/* Scrollable Timeline List */}
         <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-slate-50/50">
           {filteredLogs.length === 0 ? (
             <div className="text-center py-12 px-4">
@@ -368,136 +310,18 @@ export const HistoryDrawer: React.FC<HistoryDrawerProps> = ({
             </div>
           ) : (
             <div className="relative pl-6 space-y-6 before:absolute before:left-2.5 before:top-2 before:bottom-2 before:w-0.5 before:bg-slate-200">
-              {filteredLogs.map((log) => {
-                const isDateChange = log.fieldChanged.toLowerCase().includes('date') || log.fieldChanged.toLowerCase().includes('arrival');
-                const isQtyChange = log.fieldChanged.toLowerCase().includes('qty') || log.fieldChanged.toLowerCase().includes('quantity');
-                const isCancel = log.fieldChanged.toLowerCase().includes('cancel') || String(log.newValue).includes('CANCEL');
-
-                return (
-                  <div key={log.id} className="relative group">
-                    {/* Timeline Node Icon */}
-                    <div
-                      className={`absolute -left-6 top-1.5 w-5 h-5 rounded-full border-2 flex items-center justify-center transition-transform group-hover:scale-110 shadow-2xs ${
-                        isCancel
-                          ? 'bg-rose-500 border-white text-white'
-                          : isDateChange
-                          ? 'bg-indigo-600 border-white text-white'
-                          : isQtyChange
-                          ? 'bg-emerald-600 border-white text-white'
-                          : 'bg-slate-700 border-white text-white'
-                      }`}
-                    >
-                      {isCancel ? (
-                        <AlertTriangle className="w-2.5 h-2.5" />
-                      ) : isDateChange ? (
-                        <Calendar className="w-2.5 h-2.5" />
-                      ) : isQtyChange ? (
-                        <Layers className="w-2.5 h-2.5" />
-                      ) : (
-                        <Clock className="w-2.5 h-2.5" />
-                      )}
-                    </div>
-
-                    {/* Change Card */}
-                    <div className="bg-white border border-slate-200 rounded-lg p-3.5 shadow-2xs hover:shadow-xs transition-shadow space-y-2.5">
-                      {/* Card Header: Timestamp & Author */}
-                      <div className="flex items-start justify-between gap-2 border-b border-slate-100 pb-2">
-                        <div className="space-y-0.5">
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <span className="font-semibold text-slate-900 text-xs flex items-center gap-1">
-                              <User className="w-3.5 h-3.5 text-slate-400" />
-                              <span>{log.changedBy}</span>
-                            </span>
-                            <span className="text-xs text-slate-400">•</span>
-                            <span className="text-xs font-mono text-slate-500 flex items-center gap-1">
-                              <Clock className="w-3 h-3 text-slate-400" />
-                              <span>{log.changedAt}</span>
-                            </span>
-                          </div>
-                          <div className="text-xs text-slate-500 flex items-center gap-1.5">
-                            <span className="font-mono font-semibold text-slate-700">{log.poNumber}</span>
-                            <span>•</span>
-                            <span className="font-mono text-slate-600">{log.componentCode}</span>
-                            {log.vendorName && <span>• {log.vendorName}</span>}
-                          </div>
-                        </div>
-
-                        <div className="flex items-center gap-1 shrink-0">
-                          {/* Field Tag Badge */}
-                          <span
-                            className={`px-2 py-0.5 rounded text-xs font-bold uppercase tracking-wider ${
-                              isCancel
-                                ? 'bg-rose-100 text-rose-800 border border-rose-200'
-                                : isDateChange
-                                ? 'bg-indigo-100 text-indigo-800 border border-indigo-200'
-                                : isQtyChange
-                                ? 'bg-emerald-100 text-emerald-800 border border-emerald-200'
-                                : 'bg-slate-100 text-slate-800 border border-slate-200'
-                            }`}
-                          >
-                            {log.fieldChanged.split(';')[0] || log.fieldChanged}
-                          </span>
-
-                          <button
-                            type="button"
-                            onClick={() => handleCopyLog(log)}
-                            className="p-1 text-slate-400 hover:text-slate-600 rounded hover:bg-slate-100 cursor-pointer"
-                            title="Copy log entry to clipboard"
-                          >
-                            {copiedId === log.id ? (
-                              <Check className="w-3.5 h-3.5 text-emerald-600" />
-                            ) : (
-                              <Copy className="w-3.5 h-3.5" />
-                            )}
-                          </button>
-                        </div>
-                      </div>
-
-                      {/* Previous vs. Current Values Side-by-Side Comparison */}
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-                        {/* Previous Value */}
-                        <div className="bg-rose-50/70 border border-rose-200 rounded p-2 text-rose-950 space-y-1">
-                          <div className="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-rose-800">
-                            <span>Previous Value</span>
-                            <span className="text-rose-500 font-normal">Before</span>
-                          </div>
-                          <div className="font-mono font-semibold text-rose-900 text-xs break-words">
-                            {String(log.oldValue)}
-                          </div>
-                        </div>
-
-                        {/* Current Value */}
-                        <div className="bg-emerald-50/80 border border-emerald-200 rounded p-2 text-emerald-950 space-y-1">
-                          <div className="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-emerald-800">
-                            <span>Current Value</span>
-                            <span className="text-emerald-600 font-normal">After</span>
-                          </div>
-                          <div className="font-mono font-bold text-emerald-900 text-xs break-words">
-                            {String(log.newValue)}
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* Reason for Change Callout */}
-                      {log.reasonForChange && (
-                        <div className="bg-slate-50 border-l-3 border-indigo-500 px-2.5 py-1.5 rounded-r text-xs text-slate-700">
-                          <span className="font-semibold text-slate-900 text-xs uppercase tracking-wider block">
-                            Justification / Reason for Modification:
-                          </span>
-                          <span className="italic text-slate-800 mt-0.5 block">
-                            "{log.reasonForChange}"
-                          </span>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                );
-              })}
+              {filteredLogs.map((log) => (
+                <HistoryTimelineItem
+                  key={log.id}
+                  log={log}
+                  copiedId={copiedId}
+                  onCopy={handleCopyLog}
+                />
+              ))}
             </div>
           )}
         </div>
 
-        {/* Drawer Footer */}
         <div className="p-3 bg-white border-t border-slate-200 flex items-center justify-between text-xs text-slate-500 shrink-0">
           <div className="flex items-center gap-1.5">
             <ShieldCheck className="w-4 h-4 text-emerald-600" />
