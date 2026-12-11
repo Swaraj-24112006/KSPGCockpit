@@ -1,5 +1,4 @@
 import {
-  CapacityCriticality,
   ExplodedBOMComponentSummary,
   FGWeekProductionCockpitItem,
   LineCapacityConfigState,
@@ -11,237 +10,27 @@ import {
   MB51TransactionItem,
   MonthlyPlanItem,
   VendorDeliverySchedule,
-  WeekDefinition,
+  WeekDefinition
 } from '../types';
+import {
+  DEFAULT_LINE_CAPACITY_CONFIG,
+  round2,
+  normalizeCapacityLineName,
+  resolveEfficiencyRatio,
+  getWeekWorkingDaysInfo,
+  classifyCapacityCriticality,
+  isDateWithinWeek,
+  computeFGMaterialDelay,
+  MaterialDelayResult
+} from './lineCapacityHelpers';
 
-export const DEFAULT_LINE_CAPACITY_CONFIG: LineCapacityConfigState = {
-  defaultEfficiency: 0.8,
-  defaultEfficiencyPct: 80,
-  hoursPerShift: 7.5,
-  shiftsPerDay: 3,
-  hoursPerDay: 22.5,
-  sundayToggles: {},
-  sundayTogglesByWeek: {},
-  knownLines: [],
+export {
+  DEFAULT_LINE_CAPACITY_CONFIG,
+  normalizeCapacityLineName,
+  resolveEfficiencyRatio,
+  getWeekWorkingDaysInfo,
+  classifyCapacityCriticality
 };
-
-const LEGACY_LINE_ALIASES: Record<string, string> = {
-  'A-PMP1': 'Line-1',
-  'LINE A-PMP1': 'Line-1',
-  'A-PMP2': 'Line-2',
-  'LINE A-PMP2': 'Line-2',
-  'A-OIL2': 'Line-3',
-  'LINE A-OIL2': 'Line-3',
-};
-
-const WEEKDAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-
-const round2 = (n: number): number => Math.round(n * 100) / 100;
-
-export function normalizeCapacityLineName(rawLine?: string): string {
-  const cleaned = (rawLine || '').trim();
-  if (!cleaned) return 'Unassigned';
-  return LEGACY_LINE_ALIASES[cleaned.toUpperCase()] || cleaned;
-}
-
-/**
- * Resolves an efficiency ratio in (0, 1].
- * Accepts either percentage (e.g. 80 -> 0.8) or decimal ratio (e.g. 0.8 -> 0.8).
- * Falls back to configDefault (default 0.8) when itemEfficiency is null/undefined/<= 0.
- */
-export function resolveEfficiencyRatio(
-  itemEfficiency: number | null | undefined,
-  configDefault: number = 0.8
-): number {
-  const fallback =
-    configDefault > 0
-      ? configDefault > 1
-        ? configDefault / 100
-        : configDefault
-      : 0.8;
-
-  if (itemEfficiency === null || itemEfficiency === undefined || itemEfficiency <= 0) {
-    return fallback;
-  }
-  return itemEfficiency > 1 ? itemEfficiency / 100 : itemEfficiency;
-}
-
-/**
- * Computes calendar days & scheduled working days for a week.
- * By default Sundays are excluded; when sundayEnabled is true, Sundays are included as working days.
- */
-export function getWeekWorkingDaysInfo(
-  week: WeekDefinition,
-  sundayEnabled: boolean = false
-): {
-  totalCalendarDays: number;
-  sundaysCount: number;
-  workingDaysCount: number;
-  slots: Array<{ date: string; dayOfWeek: string; isSunday: boolean; isWorkingDay: boolean }>;
-} {
-  if (week.startDate && week.endDate) {
-    const start = new Date(`${week.startDate}T00:00:00`);
-    const end = new Date(`${week.endDate}T00:00:00`);
-    if (!Number.isNaN(start.getTime()) && !Number.isNaN(end.getTime()) && start <= end) {
-      const slots: Array<{ date: string; dayOfWeek: string; isSunday: boolean; isWorkingDay: boolean }> = [];
-      let sundaysCount = 0;
-      const cursor = new Date(start);
-      let guard = 0;
-      while (cursor <= end && guard < 31) {
-        guard++;
-        const yyyy = cursor.getFullYear();
-        const mm = String(cursor.getMonth() + 1).padStart(2, '0');
-        const dd = String(cursor.getDate()).padStart(2, '0');
-        const dayIdx = cursor.getDay();
-        const isSunday = dayIdx === 0;
-        if (isSunday) sundaysCount++;
-        slots.push({
-          date: `${yyyy}-${mm}-${dd}`,
-          dayOfWeek: WEEKDAY_NAMES[dayIdx],
-          isSunday,
-          isWorkingDay: !isSunday || sundayEnabled,
-        });
-        cursor.setDate(cursor.getDate() + 1);
-      }
-      const workingDaysCount = slots.filter((s) => s.isWorkingDay).length;
-      return {
-        totalCalendarDays: slots.length,
-        sundaysCount,
-        workingDaysCount,
-        slots,
-      };
-    }
-  }
-
-  const totalCalendarDays = week.daysCount || 7;
-  const nonSundayDays = week.workingDays || Math.max(1, totalCalendarDays - 1);
-  const sundaysCount = Math.max(0, totalCalendarDays - nonSundayDays);
-  const workingDaysCount = sundayEnabled ? totalCalendarDays : nonSundayDays;
-  return {
-    totalCalendarDays,
-    sundaysCount,
-    workingDaysCount,
-    slots: [],
-  };
-}
-
-export function classifyCapacityCriticality(
-  utilizationPct: number,
-  hasMissingRate: boolean,
-  hasDemand: boolean
-): CapacityCriticality {
-  if (hasDemand && hasMissingRate) return 'CRITICAL';
-  if (utilizationPct > 100) return 'CRITICAL';
-  if (utilizationPct >= 85) return 'MEDIUM';
-  return 'LOW';
-}
-
-function isDateWithinWeek(dateStr: string, week: WeekDefinition): boolean {
-  if (!dateStr || !week.startDate || !week.endDate) return false;
-  return dateStr >= week.startDate && dateStr <= week.endDate;
-}
-
-interface MaterialDelayResult {
-  lostDays: number;
-  lostDates: Set<string>;
-  bottleneckCode?: string;
-  bottleneckDesc?: string;
-  readyDate?: string;
-}
-
-/**
- * Simulates material availability across the week's working dates for an FG's exploded BOM.
- * Any working day where on-hand stock + deliveries arrived by that date cannot sustain
- * that day's burn counts as a lost day, identifying the worst bottleneck component.
- */
-function computeFGMaterialDelay(
-  explodedBOM: ExplodedBOMComponentSummary[],
-  balanceQty: number,
-  week: WeekDefinition,
-  workingDates: string[],
-  fallbackSchedules: VendorDeliverySchedule[]
-): MaterialDelayResult {
-  if (balanceQty <= 0 || explodedBOM.length === 0 || workingDates.length === 0) {
-    return { lostDays: 0, lostDates: new Set<string>() };
-  }
-
-  let worst: MaterialDelayResult = { lostDays: 0, lostDates: new Set<string>() };
-
-  explodedBOM.forEach((comp) => {
-    const bomQty = Number(comp.bomQty || 0);
-    if (bomQty <= 0) return;
-
-    const requiredTotal = balanceQty * bomQty;
-    const initialStock = Math.max(0, Number(comp.currentStock || 0));
-
-    if (initialStock + 1e-6 >= requiredTotal) {
-      return;
-    }
-
-    const rawSchedules =
-      comp.deliverySchedules && comp.deliverySchedules.length > 0
-        ? comp.deliverySchedules
-        : fallbackSchedules.filter(
-            (s) =>
-              s.componentCode === comp.componentCode &&
-              s.deliveryStatus !== 'CANCELLED' &&
-              (s.weekId === week.id || isDateWithinWeek(s.expectedDeliveryDate, week))
-          );
-
-    const activeDeliveries = rawSchedules
-      .filter((s) => s.deliveryStatus !== 'CANCELLED' && Number(s.promisedQty || 0) > 0)
-      .slice()
-      .sort((a, b) => a.expectedDeliveryDate.localeCompare(b.expectedDeliveryDate));
-
-    const dailyBurn = requiredTotal / workingDates.length;
-    let runningStock = initialStock;
-    let deliveryIdx = 0;
-    let lostDays = 0;
-    const lostDates = new Set<string>();
-    let readyDate: string | undefined;
-
-    // Credit any delivery dated strictly before the first working day
-    while (
-      deliveryIdx < activeDeliveries.length &&
-      activeDeliveries[deliveryIdx].expectedDeliveryDate < workingDates[0]
-    ) {
-      runningStock += Number(activeDeliveries[deliveryIdx].promisedQty || 0);
-      deliveryIdx++;
-    }
-
-    workingDates.forEach((dayStr) => {
-      while (
-        deliveryIdx < activeDeliveries.length &&
-        activeDeliveries[deliveryIdx].expectedDeliveryDate <= dayStr
-      ) {
-        runningStock += Number(activeDeliveries[deliveryIdx].promisedQty || 0);
-        if (!readyDate && runningStock + 1e-6 >= dailyBurn) {
-          readyDate = activeDeliveries[deliveryIdx].expectedDeliveryDate;
-        }
-        deliveryIdx++;
-      }
-
-      if (runningStock + 1e-6 >= dailyBurn) {
-        runningStock -= dailyBurn;
-      } else {
-        lostDays += 1;
-        lostDates.add(dayStr);
-      }
-    });
-
-    if (lostDays > worst.lostDays) {
-      worst = {
-        lostDays,
-        lostDates,
-        bottleneckCode: comp.componentCode,
-        bottleneckDesc: comp.componentDescription,
-        readyDate: readyDate || activeDeliveries[0]?.expectedDeliveryDate,
-      };
-    }
-  });
-
-  return worst;
-}
 
 export interface ComputeLineCapacityParams {
   selectedMonth: string;
@@ -262,13 +51,6 @@ export interface ComputeLineCapacityParams {
   includePriorBacklog?: boolean;
 }
 
-/**
- * Pure line capacity planning engine.
- * - Uses each FG's cockpit balance quantity (week plan + prior backlog - MB51 101 actuals produced).
- * - Applies FG output/hr & efficiency (falling back to config.defaultEfficiency = 0.8).
- * - Computes working days excluding Sundays (unless toggled ON per line/week) and subtracts
- *   any late-material shortage delay days, naming the bottleneck component.
- */
 export function computeLineCapacitySummaries(
   params: ComputeLineCapacityParams
 ): LineCapacityWeekResult {
@@ -283,7 +65,7 @@ export function computeLineCapacitySummaries(
     cockpitItems = [],
     vendorDeliverySchedules = [],
     config: rawConfig,
-    includePriorBacklog = true,
+    includePriorBacklog = true
   } = params;
 
   const defaultEfficiency =
@@ -317,7 +99,7 @@ export function computeLineCapacitySummaries(
       startDate: `${selectedMonth}-01`,
       endDate: `${selectedMonth}-07`,
       daysCount: 7,
-      workingDays: 6,
+      workingDays: 6
     };
 
   const sundayToggles =
@@ -335,48 +117,33 @@ export function computeLineCapacitySummaries(
     sundayTogglesByWeek: rawConfig?.sundayTogglesByWeek || {},
     knownLines: rawConfig?.knownLines || [],
     updatedBy: rawConfig?.updatedBy,
-    updatedAt: rawConfig?.updatedAt,
+    updatedAt: rawConfig?.updatedAt
   };
 
-  // Lookup maps
   const masterByFg = new Map<string, LineCapacityMasterItem>();
-  capacityMasters.forEach((m) => {
-    masterByFg.set(m.fgCode, m);
-  });
+  capacityMasters.forEach((m) => masterByFg.set(m.fgCode, m));
 
-  const headerByFg = new Map<
-    string,
-    { fgCode: string; fgDescription?: string; miniFactory?: string; line?: string }
-  >();
-  fgHeaders.forEach((h) => {
-    headerByFg.set(h.fgCode, h);
-  });
+  const headerByFg = new Map<string, { fgCode: string; fgDescription?: string; miniFactory?: string; line?: string }>();
+  fgHeaders.forEach((h) => headerByFg.set(h.fgCode, h));
 
   const cockpitByFg = new Map<string, FGWeekProductionCockpitItem>();
-  cockpitItems.forEach((ci) => {
-    cockpitByFg.set(ci.fgCode, ci);
-  });
+  cockpitItems.forEach((ci) => cockpitByFg.set(ci.fgCode, ci));
 
   const priorWeeks = monthWeeks.filter((w) => w.weekNo < selectedWeek.weekNo);
   const monthPlans = monthlyPlans.filter((p) => p.month === selectedMonth);
 
   const planByFg = new Map<string, MonthlyPlanItem>();
-  monthPlans.forEach((p) => {
-    planByFg.set(p.fgCode, p);
-  });
+  monthPlans.forEach((p) => planByFg.set(p.fgCode, p));
 
   const allFgCodes = new Set<string>([
     ...Array.from(planByFg.keys()),
     ...Array.from(masterByFg.keys()),
-    ...Array.from(cockpitByFg.keys()),
+    ...Array.from(cockpitByFg.keys())
   ]);
 
   const fgLoadsByLine = new Map<
     string,
-    {
-      fgItem: LineCapacityFGLoadItem;
-      explodedBOM: ExplodedBOMComponentSummary[];
-    }[]
+    { fgItem: LineCapacityFGLoadItem; explodedBOM: ExplodedBOMComponentSummary[] }[]
   >();
   const miniFactoryByLine = new Map<string, string>();
 
@@ -404,7 +171,6 @@ export function computeLineCapacitySummaries(
     let balanceQty = 0;
 
     if (cockpitItem) {
-      // Reuse numbers already computed by cockpit engine (backend or mondayReviewEngine)
       planTarget = Number(cockpitItem.currentWeekPlanTarget || 0);
       priorBacklog = Number(cockpitItem.priorBacklog || 0);
       grossTarget = Number(cockpitItem.totalWeekGrossTarget || planTarget + priorBacklog);
@@ -474,14 +240,11 @@ export function computeLineCapacitySummaries(
       requiredShifts: round2(requiredShiftsRaw),
       hasMissingRate,
       hasMissingHeader,
-      materialLostDays: 0,
+      materialLostDays: 0
     };
 
     const existingList = fgLoadsByLine.get(lineName) || [];
-    existingList.push({
-      fgItem,
-      explodedBOM: cockpitItem?.explodedBOM || [],
-    });
+    existingList.push({ fgItem, explodedBOM: cockpitItem?.explodedBOM || [] });
     fgLoadsByLine.set(lineName, existingList);
   });
 
@@ -499,7 +262,6 @@ export function computeLineCapacitySummaries(
     const dayInfo = getWeekWorkingDaysInfo(selectedWeek, sundayEnabled);
     const workingDates = dayInfo.slots.filter((s) => s.isWorkingDay).map((s) => s.date);
 
-    // Compute late-material delay per FG and aggregate line bottleneck
     let lineWorstDelay: MaterialDelayResult = { lostDays: 0, lostDates: new Set<string>() };
     const fgItems: LineCapacityFGLoadItem[] = entries.map(({ fgItem, explodedBOM }) => {
       const delay = computeFGMaterialDelay(
@@ -517,7 +279,7 @@ export function computeLineCapacitySummaries(
         materialLostDays: delay.lostDays,
         bottleneckComponentCode: delay.bottleneckCode,
         bottleneckComponentDesc: delay.bottleneckDesc,
-        materialReadyDate: delay.readyDate,
+        materialReadyDate: delay.readyDate
       };
     });
 
@@ -560,12 +322,8 @@ export function computeLineCapacitySummaries(
         ? 999
         : 0;
 
-    const missingCapacityFGs = fgItems
-      .filter((item) => item.hasMissingRate)
-      .map((item) => item.fgCode);
-    const missingHeaderFGs = fgItems
-      .filter((item) => item.hasMissingHeader)
-      .map((item) => item.fgCode);
+    const missingCapacityFGs = fgItems.filter((item) => item.hasMissingRate).map((item) => item.fgCode);
+    const missingHeaderFGs = fgItems.filter((item) => item.hasMissingHeader).map((item) => item.fgCode);
 
     const criticality = classifyCapacityCriticality(
       utilizationPct,
@@ -573,10 +331,8 @@ export function computeLineCapacitySummaries(
       totalBalanceQty > 0
     );
 
-    const perWorkingDayHours =
-      effectiveWorkingDaysCount > 0 ? exactRequiredHours / effectiveWorkingDaysCount : 0;
-    const perWorkingDayShifts =
-      effectiveWorkingDaysCount > 0 ? exactRequiredShifts / effectiveWorkingDaysCount : 0;
+    const perWorkingDayHours = effectiveWorkingDaysCount > 0 ? exactRequiredHours / effectiveWorkingDaysCount : 0;
+    const perWorkingDayShifts = effectiveWorkingDaysCount > 0 ? exactRequiredShifts / effectiveWorkingDaysCount : 0;
     const dailyAvailHours = round2(shiftsPerDay * hoursPerShift);
 
     const dailySchedule: LineCapacityDailySlot[] = dayInfo.slots.map((slot) => {
@@ -586,8 +342,7 @@ export function computeLineCapacitySummaries(
       const allocShifts = isProductiveDay ? round2(perWorkingDayShifts) : 0;
       const availShiftsToday = isProductiveDay ? shiftsPerDay : 0;
       const availHoursToday = isProductiveDay ? dailyAvailHours : 0;
-      const dayUtil =
-        availHoursToday > 0 ? round2((allocHours / availHoursToday) * 100) : 0;
+      const dayUtil = availHoursToday > 0 ? round2((allocHours / availHoursToday) * 100) : 0;
 
       return {
         date: slot.date,
@@ -598,7 +353,7 @@ export function computeLineCapacitySummaries(
         allocatedShifts: allocShifts,
         availableShifts: availShiftsToday,
         availableHours: availHoursToday,
-        utilizationPct: dayUtil,
+        utilizationPct: dayUtil
       };
     });
 
@@ -636,7 +391,7 @@ export function computeLineCapacitySummaries(
       missingCapacityFGs,
       missingHeaderFGs,
       fgItems,
-      dailySchedule,
+      dailySchedule
     };
   });
 
@@ -660,11 +415,10 @@ export function computeLineCapacitySummaries(
       totalAvailableHours,
       totalRequiredShifts,
       totalAvailableShifts,
-      overallUtilizationPct:
-        totalAvailableHours > 0 ? round2((totalRequiredHours / totalAvailableHours) * 100) : 0,
+      overallUtilizationPct: totalAvailableHours > 0 ? round2((totalRequiredHours / totalAvailableHours) * 100) : 0,
       criticalLinesCount: lines.filter((l) => l.criticality === 'CRITICAL').length,
       mediumLinesCount: lines.filter((l) => l.criticality === 'MEDIUM').length,
-      lowLinesCount: lines.filter((l) => l.criticality === 'LOW').length,
-    },
+      lowLinesCount: lines.filter((l) => l.criticality === 'LOW').length
+    }
   };
 }

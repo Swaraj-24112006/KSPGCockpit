@@ -9,7 +9,7 @@ export interface Translations {
   languageSelect: string;
   langEn: string;
   langDe: string;
-  
+
   // Workflow strip
   workflowTitle: string;
   step1Short: string;
@@ -252,7 +252,7 @@ export const translations: Record<Language, Translations> = {
     // Actor 1
     actor1Badge: 'ACTOR 1',
     actor1Title: 'Production Line Packaging & Mother QR Station',
-    actor1Subtitle: 'Scan individual finished goods (FG) QR serials into standard mother boxes, then generate and print unique Mother QR labels.',
+    actor1Subtitle: '  ',
     actor1SelectProduct: 'Select Product to Pack',
     actor1ProdDate: 'Production Date',
     actor1ProdShift: 'Production Shift',
