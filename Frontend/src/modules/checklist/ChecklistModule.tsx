@@ -1,9 +1,9 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { ArrowLeft, LogOut, CheckCircle2, AlertTriangle, X } from 'lucide-react';
-import { AuthUser } from '../lib/auth';
-import { getUserChecklistRole, getChecklistRoleBadge, hasModuleAccess } from '../lib/rbac';
-import AccessDeniedModal from '../shared/components/AccessDeniedModal';
-import { PageHeader } from '../ui';
+import { AuthUser } from '../../lib/auth';
+import { getUserChecklistRole, getChecklistRoleBadge, hasModuleAccess } from '../../lib/rbac';
+import AccessDeniedModal from '../../shared/components/AccessDeniedModal';
+import { PageHeader } from '../../ui';
 import { Minifactory, Station } from './types';
 import { INITIAL_MINIFACTORIES } from './data/initialData';
 import { Navbar } from './components/Navbar';

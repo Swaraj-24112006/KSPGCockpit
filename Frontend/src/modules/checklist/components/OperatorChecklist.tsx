@@ -1,6 +1,6 @@
 import React from 'react';
 import { Minifactory, Station } from '../types';
-import { CameraModal } from '../../ui';
+import { CameraModal } from '../../../ui';
 import { DeviationModal } from './DeviationModal';
 import { useOperatorChecklistState } from '../hooks/useOperatorChecklistState';
 import { OperatorToolbar } from './operator/OperatorToolbar';
