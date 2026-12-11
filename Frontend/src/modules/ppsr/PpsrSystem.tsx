@@ -7,18 +7,9 @@ import PpsrMyDrafts from './PpsrMyDrafts';
 import PpsrDashboard from './PpsrDashboard';
 import type { RoleCategory, PpsrSubTab } from '../../lib/rbac';
 import { canAccessPpsrTab } from '../../lib/rbac';
-import { Button, PageHeader } from '../../ui';
-import {
-  Compass,
-  Users,
-  AlertTriangle,
-  PlusCircle,
-  ClipboardList,
-  Trophy,
-  Save,
-  FileEdit,
-  BarChart3
-} from 'lucide-react';
+import { Banner, Badge, Button, Card, PageHeader, Tabs, type TabItem } from '../../ui';
+import { cx } from '../../lib/cx';
+import { Check, Save, FileEdit, ArrowRight } from 'lucide-react';
 import { usePpsrWizardForm } from './hooks/usePpsrWizardForm';
 import { usePpsrSystemMetrics } from './hooks/usePpsrSystemMetrics';
 import { PpsrRegisterTab } from './components/system/PpsrRegisterTab';
@@ -145,13 +136,38 @@ export default function PpsrSystem({
 
   const metrics = usePpsrSystemMetrics(onUpdateReport, onAddMeeting);
 
+  const visibleTabs: TabItem[] = [
+    canAccessPpsrTab(resolvedRole, 'dashboard') && { id: 'dashboard', label: 'Overview dashboard' },
+    canAccessPpsrTab(resolvedRole, 'initiate') && { id: 'initiate', label: 'Initiate PPSR' },
+    canAccessPpsrTab(resolvedRole, 'drafts') && { id: 'drafts', label: 'My drafts', count: drafts.length > 0 ? drafts.length : undefined },
+    canAccessPpsrTab(resolvedRole, 'meeting') && { id: 'meeting', label: 'Committee review', count: meetings && meetings.length > 0 ? meetings.length : undefined },
+    canAccessPpsrTab(resolvedRole, 'cft-awards') && { id: 'cft-awards', label: 'Monthly awards' },
+    canAccessPpsrTab(resolvedRole, 'register') && { id: 'register', label: 'PPSR register', count: reports.length },
+  ].filter(Boolean) as TabItem[];
+
+  const fallbackTab: PpsrSubTab = canAccessPpsrTab(resolvedRole, 'dashboard')
+    ? 'dashboard'
+    : resolvedRole === 'committee'
+    ? 'meeting'
+    : 'initiate';
+
+  const fallbackLabel = fallbackTab === 'dashboard'
+    ? 'Overview dashboard'
+    : fallbackTab === 'meeting'
+    ? 'Committee review'
+    : 'Initiate PPSR';
+
   return (
     <div
-      className={`${currentTab === 'dashboard' ? 'max-w-[1600px]' : 'max-w-7xl'} mx-auto px-3 sm:px-4 lg:px-6 py-4 space-y-3.5`}
+      className={cx(
+        currentTab === 'dashboard' ? 'max-w-[1600px]' : 'max-w-7xl',
+        'mx-auto px-3 sm:px-4 lg:px-6 py-4 space-y-4'
+      )}
       id="ppsr-system-hub"
     >
       <PageHeader
-        title="PPSR 8D Problem Solving"
+        title="PPSR 8D problem solving"
+        description="End-to-end 8D investigations, steering committee reviews, and plant savings tracking."
         actions={
           canAccessPpsrTab(resolvedRole, 'initiate') && currentTab !== 'initiate' ? (
             <Button variant="primary" size="sm" onClick={() => handleSetTab('initiate')}>
@@ -161,131 +177,24 @@ export default function PpsrSystem({
         }
       />
 
-      {/* PPSR Workflow Sub-Tabs Navigation */}
-      <div className="bg-white border border-slate-200/80 rounded-xl p-1 shadow-2xs flex items-center justify-between gap-1 overflow-x-auto select-none">
-        <div className="flex items-center gap-1 min-w-max">
-          {canAccessPpsrTab(resolvedRole, 'dashboard') && (
-            <button
-              id="tab-ppsr-dashboard"
-              onClick={() => handleSetTab('dashboard')}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
-                currentTab === 'dashboard'
-                  ? 'bg-red-700 text-white shadow-sm'
-                  : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
-              }`}
-            >
-              <BarChart3 className="w-3.5 h-3.5" />
-              0. Overview Dashboard
-            </button>
-          )}
-
-          {canAccessPpsrTab(resolvedRole, 'initiate') && (
-            <button
-              id="tab-ppsr-initiate"
-              onClick={() => handleSetTab('initiate')}
-              className={`flex items-center space-x-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${currentTab === 'initiate'
-                ? 'bg-violet-600 text-white shadow-xs'
-                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-                }`}
-            >
-              <PlusCircle className="w-3.5 h-3.5 shrink-0 text-violet-300" />
-              <span>1. Initiate PPSR</span>
-            </button>
-          )}
-
-          {canAccessPpsrTab(resolvedRole, 'drafts') && (
-            <button
-              id="tab-ppsr-drafts"
-              onClick={() => handleSetTab('drafts')}
-              className={`flex items-center space-x-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${currentTab === 'drafts'
-                ? 'bg-amber-500 text-white shadow-xs'
-                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-                }`}
-            >
-              <FileEdit className="w-3.5 h-3.5 shrink-0 text-amber-300" />
-              <span>My Drafts</span>
-              {drafts.length > 0 && (
-                <span className={`text-xs px-1.5 py-0.2 rounded-full font-mono font-bold ${currentTab === 'drafts' ? 'bg-amber-700 text-amber-100' : 'bg-amber-100 text-amber-700'
-                  }`}>
-                  {drafts.length}
-                </span>
-              )}
-            </button>
-          )}
-
-          {canAccessPpsrTab(resolvedRole, 'meeting') && (
-            <button
-              id="tab-ppsr-meeting"
-              onClick={() => handleSetTab('meeting')}
-              className={`flex items-center space-x-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${currentTab === 'meeting'
-                ? 'bg-emerald-600 text-white shadow-xs'
-                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-                }`}
-            >
-              <Users className="w-3.5 h-3.5 shrink-0 text-emerald-300" />
-              <span>2. Committee Review</span>
-              {meetings && meetings.length > 0 && (
-                <span className={`text-xs px-1.5 py-0.2 rounded-full font-mono font-bold ${currentTab === 'meeting' ? 'bg-emerald-800 text-emerald-100' : 'bg-slate-200 text-slate-700'
-                  }`}>
-                  {meetings.length}
-                </span>
-              )}
-            </button>
-          )}
-
-          {canAccessPpsrTab(resolvedRole, 'cft-awards') && (
-            <button
-              id="tab-ppsr-awards"
-              onClick={() => handleSetTab('cft-awards')}
-              className={`flex items-center space-x-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${currentTab === 'cft-awards'
-                ? 'bg-amber-500 text-white shadow-xs'
-                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-                }`}
-            >
-              <Trophy className="w-3.5 h-3.5 shrink-0 text-amber-200" />
-              <span>3. Monthly Awards</span>
-            </button>
-          )}
-
-          {canAccessPpsrTab(resolvedRole, 'register') && (
-            <button
-              id="tab-ppsr-register"
-              onClick={() => handleSetTab('register')}
-              className={`flex items-center space-x-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${currentTab === 'register'
-                ? 'bg-blue-600 text-white shadow-xs'
-                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-                }`}
-            >
-              <ClipboardList className="w-3.5 h-3.5 shrink-0 text-blue-300" />
-              <span>4. PPSR Register</span>
-              <span className={`text-xs px-1.5 py-0.2 rounded-full font-mono font-bold ${currentTab === 'register' ? 'bg-blue-800 text-blue-100' : 'bg-slate-200 text-slate-700'
-                }`}>
-                {reports.length}
-              </span>
-            </button>
-          )}
-        </div>
-
-        <div className="hidden lg:flex items-center space-x-2 px-3 text-xs font-mono text-slate-400">
-          <Compass className="w-3.5 h-3.5 text-violet-500" />
-          <span>8D Problem Solving Lifecycle</span>
-        </div>
-      </div>
+      <Tabs
+        tabs={visibleTabs}
+        value={currentTab}
+        onChange={(id) => handleSetTab(id as PpsrSubTab)}
+      />
 
       {!canAccessPpsrTab(resolvedRole, currentTab) && (
-        <div className="bg-amber-500/10 border border-amber-500/30 rounded-2xl p-8 text-center max-w-lg mx-auto my-8">
-          <AlertTriangle className="w-10 h-10 text-amber-500 mx-auto mb-3" />
-          <h3 className="text-base font-bold text-slate-800">Access Restricted</h3>
-          <p className="text-xs text-slate-600 mt-1">
-            Your current role (<strong className="capitalize">{resolvedRole}</strong>) does not have access to this section.
-          </p>
-          <button
-            onClick={() => handleSetTab(canAccessPpsrTab(resolvedRole, 'dashboard') ? 'dashboard' : resolvedRole === 'committee' ? 'meeting' : 'initiate')}
-            className="mt-4 px-4 py-2 bg-slate-800 hover:bg-slate-700 text-white rounded-lg text-xs font-bold transition"
-          >
-            Go to {canAccessPpsrTab(resolvedRole, 'dashboard') ? 'Overview Dashboard' : resolvedRole === 'committee' ? 'Committee Review' : 'Initiate PPSR'}
-          </button>
-        </div>
+        <Banner
+          tone="warn"
+          title="Access restricted"
+          action={
+            <Button size="sm" variant="primary" onClick={() => handleSetTab(fallbackTab)}>
+              Go to {fallbackLabel}
+            </Button>
+          }
+        >
+          Your current role (<strong className="font-semibold capitalize">{resolvedRole}</strong>) does not have access to this section.
+        </Banner>
       )}
 
       {currentTab === 'dashboard' && canAccessPpsrTab(resolvedRole, 'dashboard') && (
@@ -322,139 +231,135 @@ export default function PpsrSystem({
       )}
 
       {currentTab === 'initiate' && canAccessPpsrTab(resolvedRole, 'initiate') && (
-        <form onSubmit={wizard.handleFormSubmit} className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-2xs space-y-4 max-w-4xl mx-auto text-left" id="ppsr-initiate-form-wizard">
-          {wizard.editingDraftId && (
-            <div className="flex items-center justify-between bg-amber-50 border border-amber-200 rounded-xl px-4 py-2.5">
-              <div className="flex items-center space-x-2 text-xs text-amber-800 font-medium">
-                <FileEdit className="w-4 h-4 text-amber-600" />
-                <span>Continuing draft â€” <strong>{wizard.title || 'Untitled Draft'}</strong></span>
-              </div>
-              <button
-                type="button"
-                onClick={() => wizard.resetFormState()}
-                className="text-xs text-amber-600 hover:text-amber-800 font-bold uppercase font-mono"
-              >
-                âœ• Discard &amp; Start New
-              </button>
-            </div>
-          )}
-
-          <div className="border-b pb-2 flex items-center justify-between gap-2">
-            <div className="flex items-center space-x-2">
-              <span className="text-sm font-black text-slate-800 uppercase tracking-tight">
-                ðŸ§  {wizard.editingDraftId ? 'Continue PPSR Draft' : 'Initiate PPSR Report'}
-              </span>
-              <span className="text-xs text-slate-400 font-mono hidden sm:inline">
-                8D Problem Solving Wizard
-              </span>
-            </div>
-            <div className="bg-violet-50 text-violet-700 border border-violet-200 px-2 py-0.5 rounded text-xs font-black uppercase font-mono tracking-wider shrink-0">
-              Step {wizard.formStep} / 5
-            </div>
-          </div>
-
-          <div className="bg-slate-50 border border-slate-100 rounded-xl p-2 flex items-center justify-between gap-2 overflow-x-auto select-none">
-            {[
-              { num: 1, title: "1. Problem & Facts", desc: "Symptoms & IS/NOT" },
-              { num: 2, title: "2. Containment", desc: "Short-term" },
-              { num: 3, title: "3. Root Causes", desc: "Ishikawa & PSQ" },
-              { num: 4, title: "4. Action Plan", desc: "Fixes & Evidence" },
-              { num: 5, title: "5. Standardization", desc: "Control & Sign-off" }
-            ].map((step) => {
-              const isPassed = wizard.formStep > step.num;
-              const isActive = wizard.formStep === step.num;
-              return (
-                <div
-                  key={step.num}
-                  onClick={() => wizard.setFormStep(step.num)}
-                  className="flex items-center space-x-1.5 min-w-[120px] shrink-0 cursor-pointer hover:opacity-95"
-                >
-                  <div className={`w-5 h-5 rounded-full flex items-center justify-center text-xs font-black transition-all ${isPassed ? 'bg-emerald-600 text-white' :
-                    isActive ? 'bg-violet-600 text-white shadow-xs ring-2 ring-violet-200' :
-                      'bg-slate-200 text-slate-500'
-                    }`}>
-                    {isPassed ? "âœ“" : step.num}
-                  </div>
-                  <div>
-                    <div className={`text-xs font-black uppercase tracking-tight leading-none ${isActive ? 'text-violet-600' : isPassed ? 'text-emerald-700' : 'text-slate-500'
-                      }`}>
-                      {step.title}
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-
-          {wizard.formStep === 1 && <PpsrFormStep1 {...wizard} />}
-          {wizard.formStep === 2 && (
-            <PpsrFormStep2
-              containmentActions={wizard.containmentActions}
-              setContainmentActions={wizard.setContainmentActions}
-              handleAddContainmentRow={wizard.handleAddContainmentRow}
-            />
-          )}
-          {wizard.formStep === 3 && <PpsrFormStep3 {...wizard} />}
-          {wizard.formStep === 4 && <PpsrFormStep4 {...wizard} />}
-          {wizard.formStep === 5 && <PpsrFormStep5 {...wizard} />}
-
-          <div className="flex justify-between items-center border-t pt-6 mt-4 gap-4 select-none">
-            <button
-              type="button"
-              onClick={() => {
-                if (wizard.formStep > 1) {
-                  wizard.setFormStep(wizard.formStep - 1);
-                } else {
-                  handleSetTab('register');
+        <form onSubmit={wizard.handleFormSubmit} className="max-w-4xl mx-auto" id="ppsr-initiate-form-wizard">
+          <Card className="space-y-4 text-left">
+            {wizard.editingDraftId && (
+              <Banner
+                tone="warn"
+                action={
+                  <Button size="sm" variant="ghost" onClick={() => wizard.resetFormState()}>
+                    Discard draft
+                  </Button>
                 }
-              }}
-              className="bg-slate-100 hover:bg-slate-200 text-slate-600 px-5 py-2.5 rounded-xl text-xs font-black uppercase font-mono tracking-wider transition"
-            >
-              {wizard.formStep === 1 ? "Cancel Form" : "Back Step"}
-            </button>
+              >
+                <span className="inline-flex items-center gap-1.5">
+                  <FileEdit className="w-3.5 h-3.5 shrink-0" />
+                  <span>Continuing draft: <strong className="font-semibold">{wizard.title || 'Untitled draft'}</strong></span>
+                </span>
+              </Banner>
+            )}
 
-            <div className="flex items-center space-x-2">
-              {onSaveDraft && (
-                <button
-                  type="button"
-                  onClick={wizard.handleSaveDraft}
-                  className="flex items-center space-x-1.5 bg-amber-500 hover:bg-amber-600 text-white px-5 py-2.5 rounded-xl text-xs font-black uppercase font-mono tracking-wider shadow-md shadow-amber-100 transition"
-                >
-                  <Save className="w-3.5 h-3.5" />
-                  <span>{wizard.editingDraftId ? 'Update Draft' : 'Save Draft'}</span>
-                </button>
-              )}
-
-              {wizard.formStep < 5 ? (
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (wizard.formStep === 1) {
-                      if (!wizard.title) {
-                        alert("Problem/Project Title is required.");
-                        return;
-                      }
-                      if (!wizard.problemStatement) {
-                        alert("Detailed Problem Statement is required.");
-                        return;
-                      }
-                    }
-                    wizard.setFormStep(wizard.formStep + 1);
-                  }}
-                  className="bg-violet-600 hover:bg-violet-700 text-white px-6 py-2.5 rounded-xl text-xs font-black uppercase font-mono tracking-wider shadow-md shadow-violet-100 transition"
-                >
-                  Next Step &rarr;
-                </button>
-              ) : (
-                <button
-                  type="submit"
-                  className="bg-emerald-600 hover:bg-emerald-700 text-white px-8 py-2.5 rounded-xl text-xs font-black uppercase font-mono tracking-wider shadow-md shadow-emerald-100 transition"
-                >
-                  {wizard.editingDraftId ? 'âœ… Submit Draft' : 'Compile & Initiate BE Standard'}
-                </button>
-              )}
+            <div className="border-b border-line pb-3 flex items-center justify-between gap-2">
+              <div>
+                <h2 className="text-base font-semibold text-ink">
+                  {wizard.editingDraftId ? 'Continue PPSR draft' : 'Initiate PPSR report'}
+                </h2>
+                <p className="text-xs text-ink-muted">8D problem-solving workflow wizard</p>
+              </div>
+              <Badge tone="info">Step {wizard.formStep} of 5</Badge>
             </div>
-          </div>
+
+            <div className="bg-sunken/50 border border-line rounded-md p-2 flex items-center justify-between gap-2 overflow-x-auto select-none">
+              {[
+                { num: 1, title: '1. Problem & facts' },
+                { num: 2, title: '2. Containment' },
+                { num: 3, title: '3. Root causes' },
+                { num: 4, title: '4. Action plan' },
+                { num: 5, title: '5. Standardization' }
+              ].map((step) => {
+                const isPassed = wizard.formStep > step.num;
+                const isActive = wizard.formStep === step.num;
+                return (
+                  <button
+                    key={step.num}
+                    type="button"
+                    onClick={() => wizard.setFormStep(step.num)}
+                    className={cx(
+                      'flex items-center gap-2 px-2.5 py-1.5 rounded-md min-w-[130px] shrink-0 cursor-pointer transition-colors text-left',
+                      isActive ? 'bg-brand-tint text-brand-ink' : 'hover:bg-sunken text-ink-muted'
+                    )}
+                  >
+                    <div
+                      className={cx(
+                        'w-5 h-5 rounded-full flex items-center justify-center text-xs font-semibold shrink-0',
+                        isPassed
+                          ? 'bg-ok text-white'
+                          : isActive
+                          ? 'bg-brand text-white'
+                          : 'bg-sunken text-ink-muted border border-line'
+                      )}
+                    >
+                      {isPassed ? <Check className="w-3 h-3" /> : step.num}
+                    </div>
+                    <span className={cx('text-xs whitespace-nowrap', isActive ? 'font-semibold' : 'font-medium')}>
+                      {step.title}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {wizard.formStep === 1 && <PpsrFormStep1 {...wizard} />}
+            {wizard.formStep === 2 && (
+              <PpsrFormStep2
+                containmentActions={wizard.containmentActions}
+                setContainmentActions={wizard.setContainmentActions}
+                handleAddContainmentRow={wizard.handleAddContainmentRow}
+              />
+            )}
+            {wizard.formStep === 3 && <PpsrFormStep3 {...wizard} />}
+            {wizard.formStep === 4 && <PpsrFormStep4 {...wizard} />}
+            {wizard.formStep === 5 && <PpsrFormStep5 {...wizard} />}
+
+            <div className="flex justify-between items-center border-t border-line pt-4 mt-4 gap-4">
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  if (wizard.formStep > 1) {
+                    wizard.setFormStep(wizard.formStep - 1);
+                  } else {
+                    handleSetTab('register');
+                  }
+                }}
+              >
+                {wizard.formStep === 1 ? 'Cancel form' : 'Previous step'}
+              </Button>
+
+              <div className="flex items-center gap-2">
+                {onSaveDraft && (
+                  <Button variant="secondary" icon={Save} onClick={wizard.handleSaveDraft}>
+                    {wizard.editingDraftId ? 'Update draft' : 'Save draft'}
+                  </Button>
+                )}
+
+                {wizard.formStep < 5 ? (
+                  <Button
+                    variant="primary"
+                    onClick={() => {
+                      if (wizard.formStep === 1) {
+                        if (!wizard.title) {
+                          alert('Problem/Project Title is required.');
+                          return;
+                        }
+                        if (!wizard.problemStatement) {
+                          alert('Detailed Problem Statement is required.');
+                          return;
+                        }
+                      }
+                      wizard.setFormStep(wizard.formStep + 1);
+                    }}
+                  >
+                    <span>Next step</span>
+                    <ArrowRight className="w-4 h-4" />
+                  </Button>
+                ) : (
+                  <Button type="submit" variant="primary">
+                    {wizard.editingDraftId ? 'Submit draft' : 'Compile & initiate 8D report'}
+                  </Button>
+                )}
+              </div>
+            </div>
+          </Card>
         </form>
       )}
 

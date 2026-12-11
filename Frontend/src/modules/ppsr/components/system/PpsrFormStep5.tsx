@@ -1,5 +1,6 @@
 import React from 'react';
-import { CheckCircle, Globe, Trash2 } from 'lucide-react';
+import { CheckCircle, Globe, Plus, Trash2 } from 'lucide-react';
+import { Button, Card, Field, Input } from '../../../../ui';
 
 interface StandardizationRow {
   measure: string;
@@ -29,196 +30,180 @@ interface PpsrFormStep5Props {
 
 export function PpsrFormStep5(props: PpsrFormStep5Props) {
   return (
-    <div className="space-y-6 animate-fade-in">
-      <div className="bg-slate-50/50 p-6 rounded-2xl border border-slate-100 space-y-4">
-        <div className="flex items-center justify-between border-b pb-2">
-          <div className="flex items-center space-x-2">
-            <div className="p-2 bg-emerald-50 rounded-lg text-emerald-600">
+    <div className="space-y-6">
+      <Card className="bg-sunken/30 space-y-4">
+        <div className="flex items-center justify-between border-b border-line pb-2.5">
+          <div className="flex items-center gap-2">
+            <div className="p-1.5 bg-ok-tint rounded-md text-ok-ink">
               <CheckCircle className="w-4 h-4" />
             </div>
-            <div>
-              <h4 className="text-xs font-black text-slate-800 uppercase tracking-widest font-mono">Step 5.1: Standardization Measures (SOPs, control plans)</h4>
-            </div>
+            <h4 className="text-sm font-semibold text-ink">Step 5.1: Standardization measures (SOPs, control plans)</h4>
           </div>
-          <button
-            type="button"
-            onClick={props.handleAddStandardizationRow}
-            className="bg-violet-50 hover:bg-violet-100 text-violet-700 text-xs px-3 py-1.5 rounded-lg font-black uppercase font-mono transition flex items-center space-x-1 border border-violet-100"
-          >
-            <span>+ Add SOP Entry</span>
-          </button>
+          <Button size="sm" variant="secondary" icon={Plus} onClick={props.handleAddStandardizationRow}>
+            Add SOP entry
+          </Button>
         </div>
 
         <div className="space-y-3">
           {props.standardizationActions.map((s, i) => (
-            <div key={i} className="grid grid-cols-1 sm:grid-cols-12 gap-3 bg-white p-4 rounded-xl border border-slate-200 shadow-3xs relative group">
-              <button
-                type="button"
-                onClick={() => {
-                  if (props.standardizationActions.length > 1) {
-                    props.setStandardizationActions(prev => prev.filter((_, idx) => idx !== i));
-                  }
-                }}
-                className="absolute right-2 top-2 text-slate-300 hover:text-rose-500 opacity-0 group-hover:opacity-100 transition"
-              >
-                <Trash2 className="w-4 h-4" />
-              </button>
+            <Card key={i} className="grid grid-cols-1 sm:grid-cols-12 gap-3 relative">
+              {props.standardizationActions.length > 1 && (
+                <div className="sm:col-span-12 flex justify-end -mb-2">
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    icon={Trash2}
+                    aria-label="Remove SOP entry"
+                    onClick={() => props.setStandardizationActions(prev => prev.filter((_, idx) => idx !== i))}
+                  />
+                </div>
+              )}
 
               <div className="sm:col-span-6">
-                <label className="block text-[8px] font-bold uppercase text-slate-400 font-mono mb-1">SOP / Manual / Work Instruction updated</label>
-                <input
-                  type="text"
-                  value={s.measure}
-                  onChange={(e) => {
-                    const copy = [...props.standardizationActions];
-                    copy[i].measure = e.target.value;
-                    props.setStandardizationActions(copy);
-                  }}
-                  placeholder="e.g. Integrate pre-filter daily check logs to paint workshop PMC standard ledger"
-                  className="w-full bg-slate-50/50 border border-slate-200 rounded-xl px-3 py-1.5 text-xs font-semibold text-slate-800"
-                />
+                <Field label="SOP / manual / work instruction updated">
+                  <Input
+                    type="text"
+                    value={s.measure}
+                    onChange={(e) => {
+                      const copy = [...props.standardizationActions];
+                      copy[i].measure = e.target.value;
+                      props.setStandardizationActions(copy);
+                    }}
+                    placeholder="e.g. Integrate pre-filter daily check logs into standard ledger"
+                  />
+                </Field>
               </div>
               <div className="sm:col-span-3">
-                <label className="block text-[8px] font-bold uppercase text-slate-400 font-mono mb-1">Responsible Owner</label>
-                <input
-                  type="text"
-                  value={s.responsible}
-                  onChange={(e) => {
-                    const copy = [...props.standardizationActions];
-                    copy[i].responsible = e.target.value;
-                    props.setStandardizationActions(copy);
-                  }}
-                  placeholder="Arjun Mehra"
-                  className="w-full bg-slate-50/50 border border-slate-200 rounded-xl px-3 py-1.5 text-xs"
-                />
+                <Field label="Responsible owner">
+                  <Input
+                    type="text"
+                    value={s.responsible}
+                    onChange={(e) => {
+                      const copy = [...props.standardizationActions];
+                      copy[i].responsible = e.target.value;
+                      props.setStandardizationActions(copy);
+                    }}
+                    placeholder="Arjun Mehra"
+                  />
+                </Field>
               </div>
               <div className="sm:col-span-3">
-                <label className="block text-[8px] font-bold uppercase text-slate-400 font-mono mb-1">Date Deployed</label>
-                <input
-                  type="date"
-                  value={s.date}
-                  onChange={(e) => {
-                    const copy = [...props.standardizationActions];
-                    copy[i].date = e.target.value;
-                    props.setStandardizationActions(copy);
-                  }}
-                  className="w-full bg-slate-50/50 border border-slate-200 rounded-xl px-2 py-1 text-xs"
-                />
+                <Field label="Date deployed">
+                  <Input
+                    type="date"
+                    value={s.date}
+                    onChange={(e) => {
+                      const copy = [...props.standardizationActions];
+                      copy[i].date = e.target.value;
+                      props.setStandardizationActions(copy);
+                    }}
+                  />
+                </Field>
               </div>
-            </div>
+            </Card>
           ))}
         </div>
-      </div>
+      </Card>
 
-      <div className="bg-slate-50/50 p-6 rounded-2xl border border-slate-100 space-y-4">
-        <div className="flex items-center justify-between border-b pb-2">
-          <div className="flex items-center space-x-2">
-            <div className="p-2 bg-indigo-50 rounded-lg text-indigo-600">
+      <Card className="bg-sunken/30 space-y-4">
+        <div className="flex items-center justify-between border-b border-line pb-2.5">
+          <div className="flex items-center gap-2">
+            <div className="p-1.5 bg-brand-tint rounded-md text-brand-ink">
               <Globe className="w-4 h-4" />
             </div>
-            <div>
-              <h4 className="text-xs font-black text-slate-800 uppercase tracking-widest font-mono">Step 5.2: Read Across (Lessons Shared)</h4>
-            </div>
+            <h4 className="text-sm font-semibold text-ink">Step 5.2: Read across (lessons shared)</h4>
           </div>
-          <button
-            type="button"
-            onClick={props.handleAddReadAcrossRow}
-            className="bg-violet-50 hover:bg-violet-100 text-violet-700 text-xs px-3 py-1.5 rounded-lg font-black uppercase font-mono transition flex items-center space-x-1 border border-violet-100"
-          >
-            <span>+ Add Read Across</span>
-          </button>
+          <Button size="sm" variant="secondary" icon={Plus} onClick={props.handleAddReadAcrossRow}>
+            Add read across
+          </Button>
         </div>
 
         <div className="space-y-3">
           {props.readAcrossActions.map((r, i) => (
-            <div key={i} className="grid grid-cols-1 sm:grid-cols-12 gap-3 bg-white p-4 rounded-xl border border-slate-200 shadow-3xs relative group">
-              <button
-                type="button"
-                onClick={() => {
-                  if (props.readAcrossActions.length > 1) {
-                    props.setReadAcrossActions(prev => prev.filter((_, idx) => idx !== i));
-                  }
-                }}
-                className="absolute right-2 top-2 text-slate-300 hover:text-rose-500 opacity-0 group-hover:opacity-100 transition"
-              >
-                <Trash2 className="w-4 h-4" />
-              </button>
+            <Card key={i} className="grid grid-cols-1 sm:grid-cols-12 gap-3 relative">
+              {props.readAcrossActions.length > 1 && (
+                <div className="sm:col-span-12 flex justify-end -mb-2">
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    icon={Trash2}
+                    aria-label="Remove read across entry"
+                    onClick={() => props.setReadAcrossActions(prev => prev.filter((_, idx) => idx !== i))}
+                  />
+                </div>
+              )}
 
               <div className="sm:col-span-6">
-                <label className="block text-[8px] font-bold uppercase text-slate-400 font-mono mb-1">Read Across Proposal / Sourced Asset</label>
-                <input
-                  type="text"
-                  value={r.proposal}
-                  onChange={(e) => {
-                    const copy = [...props.readAcrossActions];
-                    copy[i].proposal = e.target.value;
-                    props.setReadAcrossActions(copy);
-                  }}
-                  placeholder="e.g. Send HEPA torn-alert logs checklists and SOP to Chennai & Hosur plants"
-                  className="w-full bg-slate-50/50 border border-slate-200 rounded-xl px-3 py-1.5 text-xs font-semibold text-slate-800"
-                />
+                <Field label="Read across proposal / sourced asset">
+                  <Input
+                    type="text"
+                    value={r.proposal}
+                    onChange={(e) => {
+                      const copy = [...props.readAcrossActions];
+                      copy[i].proposal = e.target.value;
+                      props.setReadAcrossActions(copy);
+                    }}
+                    placeholder="e.g. Share filter check checklists and SOP to Chennai & Hosur plants"
+                  />
+                </Field>
               </div>
               <div className="sm:col-span-3">
-                <label className="block text-[8px] font-bold uppercase text-slate-400 font-mono mb-1">Responsible Owner</label>
-                <input
-                  type="text"
-                  value={r.responsible}
-                  onChange={(e) => {
-                    const copy = [...props.readAcrossActions];
-                    copy[i].responsible = e.target.value;
-                    props.setReadAcrossActions(copy);
-                  }}
-                  placeholder="Vijay D."
-                  className="w-full bg-slate-50/50 border border-slate-200 rounded-xl px-3 py-1.5 text-xs"
-                />
+                <Field label="Responsible owner">
+                  <Input
+                    type="text"
+                    value={r.responsible}
+                    onChange={(e) => {
+                      const copy = [...props.readAcrossActions];
+                      copy[i].responsible = e.target.value;
+                      props.setReadAcrossActions(copy);
+                    }}
+                    placeholder="Vijay D."
+                  />
+                </Field>
               </div>
               <div className="sm:col-span-3">
-                <label className="block text-[8px] font-bold uppercase text-slate-400 font-mono mb-1">Target Deadline</label>
-                <input
-                  type="date"
-                  value={r.deadline}
-                  onChange={(e) => {
-                    const copy = [...props.readAcrossActions];
-                    copy[i].deadline = e.target.value;
-                    props.setReadAcrossActions(copy);
-                  }}
-                  className="w-full bg-slate-50/50 border border-slate-200 rounded-xl px-2 py-1 text-xs"
-                />
+                <Field label="Target deadline">
+                  <Input
+                    type="date"
+                    value={r.deadline}
+                    onChange={(e) => {
+                      const copy = [...props.readAcrossActions];
+                      copy[i].deadline = e.target.value;
+                      props.setReadAcrossActions(copy);
+                    }}
+                  />
+                </Field>
               </div>
-            </div>
+            </Card>
           ))}
         </div>
-      </div>
+      </Card>
 
-      <div className="bg-slate-50/50 p-6 rounded-2xl border border-slate-100 space-y-4">
-        <h4 className="text-xs font-black text-violet-600 uppercase tracking-widest font-mono border-b pb-2 flex items-center gap-1.5">
-          <span>✍️ Step 5.3: Completion Signatures &amp; Approval</span>
+      <Card className="bg-sunken/30 space-y-4">
+        <h4 className="text-sm font-semibold text-ink border-b border-line pb-2">
+          Step 5.3: Completion signatures &amp; approval
         </h4>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div className="bg-white p-3 rounded-xl border border-slate-200">
-            <label className="block text-xs font-bold text-slate-400 uppercase font-mono mb-1">Project Leader (Prepared By) *</label>
-            <input
+          <Field label="Project leader (prepared by)" required>
+            <Input
               type="text"
               required
               value={props.leadOwner}
               onChange={(e) => props.setLeadOwner(e.target.value)}
               placeholder="e.g. Arjun Mehra (Automation Engineer)"
-              className="w-full bg-slate-50/50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800"
             />
-          </div>
-          <div className="bg-white p-3 rounded-xl border border-slate-200">
-            <label className="block text-xs font-bold text-slate-400 uppercase font-mono mb-1">Steering Committee sign-off (Supervisor)</label>
-            <input
+          </Field>
+          <Field label="Steering committee sign-off (supervisor)">
+            <Input
               type="text"
               value={props.steeringCommittee}
               onChange={(e) => props.setSteeringCommittee(e.target.value)}
               placeholder="e.g. Rajesh Patil (Steering Committee)"
-              className="w-full bg-slate-50/50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800"
             />
-          </div>
+          </Field>
         </div>
-      </div>
+      </Card>
     </div>
   );
 }

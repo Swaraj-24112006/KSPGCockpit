@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { PpsrReport, PpsrCommitteeFeedback } from '../../types';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { Badge, Button } from '../../ui';
 import { PpsrPresentationSidebar, PPSR_PRESENTATION_STEPS } from './components/presentation/PpsrPresentationSidebar';
 import { PpsrPresentationSlidesEarly } from './components/presentation/PpsrPresentationSlidesEarly';
 import { PpsrPresentationSlidesLate } from './components/presentation/PpsrPresentationSlidesLate';
@@ -162,7 +163,10 @@ export default function PpsrPresentationMode({
   const unresolvedFeedbackCount = (report.presentationFeedback || []).filter(f => !f.resolved).length;
 
   return (
-    <div className="fixed inset-0 bg-slate-100 text-slate-900 z-[9999] flex flex-col md:flex-row overflow-hidden animate-fade-in font-sans">
+    <div
+      data-theme="control-room"
+      className="fixed inset-0 bg-canvas text-ink z-50 flex flex-col md:flex-row overflow-hidden"
+    >
       <PpsrPresentationSidebar
         report={report}
         currentStep={currentStep}
@@ -186,45 +190,45 @@ export default function PpsrPresentationMode({
         onOpenEditMode={onOpenEditMode}
       />
 
-      <div className="flex-1 flex flex-col overflow-hidden bg-slate-100">
-        <div className="bg-white border-b border-slate-300 px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shrink-0 shadow-xs">
+      <div className="flex-1 flex flex-col overflow-hidden bg-canvas">
+        <div className="bg-surface border-b border-line px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shrink-0">
           <div>
-            <div className="flex items-center space-x-2">
-              <span className="text-xs font-black font-mono text-indigo-700 bg-indigo-100 border border-indigo-200 px-2.5 py-0.5 rounded-md uppercase tracking-wider">
-                STEP 0{currentStep} OF 8
-              </span>
-              <span className="text-xs font-mono font-bold text-slate-500">
-                PPSR Methodology Presentation
+            <div className="flex items-center gap-2">
+              <Badge tone="info" className="tabular-nums">
+                Step 0{currentStep} of 8
+              </Badge>
+              <span className="text-xs font-medium text-ink-muted">
+                PPSR methodology presentation
               </span>
             </div>
-            <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight mt-1">
+            <h1 className="text-2xl sm:text-3xl font-semibold text-ink mt-1">
               {PPSR_PRESENTATION_STEPS[currentStep - 1].title}
             </h1>
-            <p className="text-sm font-medium text-slate-600 mt-0.5">
+            <p className="text-sm text-ink-muted mt-0.5">
               {PPSR_PRESENTATION_STEPS[currentStep - 1].subtitle}
             </p>
           </div>
 
-          <div className="flex items-center space-x-3 shrink-0">
-            <button
+          <div className="flex items-center gap-2 shrink-0">
+            <Button
               type="button"
+              variant="secondary"
               disabled={currentStep === 1}
+              icon={ChevronLeft}
               onClick={() => setCurrentStep(prev => Math.max(1, prev - 1))}
-              className="px-4 py-2 bg-white hover:bg-slate-100 active:scale-95 disabled:opacity-40 rounded-xl text-slate-800 border border-slate-300 font-bold text-sm transition cursor-pointer flex items-center space-x-2 shadow-xs"
             >
-              <ChevronLeft className="w-5 h-5 text-indigo-600" />
-              <span>Previous Step</span>
-            </button>
+              Previous step
+            </Button>
 
-            <button
+            <Button
               type="button"
+              variant="primary"
               disabled={currentStep === 8}
               onClick={() => setCurrentStep(prev => Math.min(8, prev + 1))}
-              className="px-5 py-2 bg-indigo-600 hover:bg-indigo-700 active:scale-95 disabled:opacity-40 rounded-xl text-white font-black text-sm transition cursor-pointer flex items-center space-x-2 shadow-md shadow-indigo-200"
             >
-              <span>Next Step</span>
-              <ChevronRight className="w-5 h-5 text-white" />
-            </button>
+              <span>Next step</span>
+              <ChevronRight className="w-4 h-4" />
+            </Button>
           </div>
         </div>
 
@@ -252,30 +256,30 @@ export default function PpsrPresentationMode({
           />
         </div>
 
-        <div className="bg-white border-t border-slate-300 px-6 py-4 flex items-center justify-between shrink-0 shadow-lg">
-          <button
+        <div className="bg-surface border-t border-line px-6 py-4 flex items-center justify-between shrink-0">
+          <Button
             type="button"
+            variant="secondary"
             disabled={currentStep === 1}
+            icon={ChevronLeft}
             onClick={() => setCurrentStep(prev => Math.max(1, prev - 1))}
-            className="px-5 py-2.5 bg-slate-100 hover:bg-slate-200 active:scale-95 disabled:opacity-30 rounded-xl text-slate-800 font-bold text-sm transition cursor-pointer flex items-center space-x-2 border border-slate-300"
           >
-            <ChevronLeft className="w-5 h-5 text-indigo-600" />
-            <span>Step {Math.max(1, currentStep - 1)}: {PPSR_PRESENTATION_STEPS[Math.max(0, currentStep - 2)].title.split('. ')[1]}</span>
-          </button>
+            Step {Math.max(1, currentStep - 1)}: {PPSR_PRESENTATION_STEPS[Math.max(0, currentStep - 2)].title.split('. ')[1]}
+          </Button>
 
-          <span className="text-sm font-mono font-black text-slate-700 hidden sm:inline">
+          <span className="text-sm font-semibold text-ink-muted hidden sm:inline tabular-nums">
             Slide {currentStep} / 8
           </span>
 
-          <button
+          <Button
             type="button"
+            variant="primary"
             disabled={currentStep === 8}
             onClick={() => setCurrentStep(prev => Math.min(8, prev + 1))}
-            className="px-6 py-2.5 bg-indigo-600 hover:bg-indigo-700 active:scale-95 disabled:opacity-30 rounded-xl text-white font-black text-sm transition cursor-pointer flex items-center space-x-2 shadow-md shadow-indigo-200"
           >
             <span>Step {Math.min(8, currentStep + 1)}: {PPSR_PRESENTATION_STEPS[Math.min(7, currentStep)].title.split('. ')[1]}</span>
-            <ChevronRight className="w-5 h-5 text-white" />
-          </button>
+            <ChevronRight className="w-4 h-4" />
+          </Button>
         </div>
       </div>
     </div>

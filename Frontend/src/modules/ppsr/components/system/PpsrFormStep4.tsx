@@ -1,6 +1,7 @@
 import React from 'react';
-import { Camera, CheckCircle, Trash2, TrendingDown, Upload } from 'lucide-react';
+import { Camera, CheckCircle, Plus, Trash2, TrendingDown, Upload } from 'lucide-react';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
+import { Badge, Button, Card, Field, Input, Select, Table, Td, Textarea, Th, Tr } from '../../../../ui';
 import SpecLimitInputPanel from '../../SpecLimitInputPanel';
 
 interface CorrectiveActionRow {
@@ -34,245 +35,217 @@ interface PpsrFormStep4Props {
 
 export function PpsrFormStep4(props: PpsrFormStep4Props) {
   return (
-    <div className="space-y-6 animate-fade-in">
-      <div className="bg-slate-50/50 p-6 rounded-2xl border border-slate-100 space-y-4">
-        <div className="flex items-center justify-between border-b pb-2">
-          <div className="flex items-center space-x-2">
-            <div className="p-2 bg-emerald-50 rounded-lg text-emerald-600">
+    <div className="space-y-6">
+      <Card className="bg-sunken/30 space-y-4">
+        <div className="flex items-center justify-between border-b border-line pb-2.5">
+          <div className="flex items-center gap-2">
+            <div className="p-1.5 bg-ok-tint rounded-md text-ok-ink">
               <CheckCircle className="w-4 h-4" />
             </div>
-            <div>
-              <h4 className="text-xs font-black text-slate-800 uppercase tracking-widest font-mono">Step 4.1: Permanent Corrective Actions</h4>
-            </div>
+            <h4 className="text-sm font-semibold text-ink">Step 4.1: Permanent corrective actions</h4>
           </div>
-          <button
-            type="button"
-            onClick={props.handleAddCorrectiveRow}
-            className="bg-violet-50 hover:bg-violet-100 text-violet-700 text-xs px-3 py-1.5 rounded-lg font-black uppercase font-mono transition flex items-center space-x-1 border border-violet-100"
-          >
-            <span>+ Add Solution</span>
-          </button>
+          <Button size="sm" variant="secondary" icon={Plus} onClick={props.handleAddCorrectiveRow}>
+            Add solution
+          </Button>
         </div>
 
         <div className="space-y-3">
           {props.correctiveActions.map((ca, i) => (
-            <div key={i} className="grid grid-cols-1 sm:grid-cols-12 gap-3 bg-white p-4 rounded-xl border border-slate-200 shadow-3xs relative group">
-              <button
-                type="button"
-                onClick={() => {
-                  if (props.correctiveActions.length > 1) {
-                    props.setCorrectiveActions(prev => prev.filter((_, idx) => idx !== i));
-                  }
-                }}
-                className="absolute right-2 top-2 text-slate-300 hover:text-rose-500 opacity-0 group-hover:opacity-100 transition"
-              >
-                <Trash2 className="w-4 h-4" />
-              </button>
+            <Card key={i} className="grid grid-cols-1 sm:grid-cols-12 gap-3 relative">
+              {props.correctiveActions.length > 1 && (
+                <div className="sm:col-span-12 flex justify-end -mb-2">
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    icon={Trash2}
+                    aria-label="Remove corrective action"
+                    onClick={() => props.setCorrectiveActions(prev => prev.filter((_, idx) => idx !== i))}
+                  />
+                </div>
+              )}
 
               <div className="sm:col-span-5">
-                <label className="block text-[8px] font-bold uppercase text-slate-400 font-mono mb-1">Permanent Solution Measure</label>
-                <input
-                  type="text"
-                  value={ca.measure}
-                  onChange={(e) => {
-                    const copy = [...props.correctiveActions];
-                    copy[i].measure = e.target.value;
-                    props.setCorrectiveActions(copy);
-                  }}
-                  placeholder="e.g. Install dual metal pre-filters and update PMS scheduler"
-                  className="w-full bg-slate-50/50 border border-slate-200 rounded-xl px-3 py-1.5 text-xs font-semibold text-slate-800"
-                />
+                <Field label="Permanent solution measure">
+                  <Input
+                    type="text"
+                    value={ca.measure}
+                    onChange={(e) => {
+                      const copy = [...props.correctiveActions];
+                      copy[i].measure = e.target.value;
+                      props.setCorrectiveActions(copy);
+                    }}
+                    placeholder="e.g. Install dual metal pre-filters and update PMS"
+                  />
+                </Field>
               </div>
               <div className="sm:col-span-3">
-                <label className="block text-[8px] font-bold uppercase text-slate-400 font-mono mb-1">Responsible Owner</label>
-                <input
-                  type="text"
-                  value={ca.responsible}
-                  onChange={(e) => {
-                    const copy = [...props.correctiveActions];
-                    copy[i].responsible = e.target.value;
-                    props.setCorrectiveActions(copy);
-                  }}
-                  placeholder="Arjun Mehra"
-                  className="w-full bg-slate-50/50 border border-slate-200 rounded-xl px-3 py-1.5 text-xs"
-                />
+                <Field label="Responsible owner">
+                  <Input
+                    type="text"
+                    value={ca.responsible}
+                    onChange={(e) => {
+                      const copy = [...props.correctiveActions];
+                      copy[i].responsible = e.target.value;
+                      props.setCorrectiveActions(copy);
+                    }}
+                    placeholder="Arjun Mehra"
+                  />
+                </Field>
               </div>
               <div className="sm:col-span-2">
-                <label className="block text-[8px] font-bold uppercase text-slate-400 font-mono mb-1">Deadline Date</label>
-                <input
-                  type="date"
-                  value={ca.deadline}
-                  onChange={(e) => {
-                    const copy = [...props.correctiveActions];
-                    copy[i].deadline = e.target.value;
-                    props.setCorrectiveActions(copy);
-                  }}
-                  className="w-full bg-slate-50/50 border border-slate-200 rounded-xl px-2 py-1 text-xs"
-                />
+                <Field label="Deadline date">
+                  <Input
+                    type="date"
+                    value={ca.deadline}
+                    onChange={(e) => {
+                      const copy = [...props.correctiveActions];
+                      copy[i].deadline = e.target.value;
+                      props.setCorrectiveActions(copy);
+                    }}
+                  />
+                </Field>
               </div>
               <div className="sm:col-span-2">
-                <label className="block text-[8px] font-bold uppercase text-slate-400 font-mono mb-1">Status</label>
-                <select
-                  value={ca.status}
-                  onChange={(e) => {
-                    const copy = [...props.correctiveActions];
-                    copy[i].status = e.target.value as any;
-                    props.setCorrectiveActions(copy);
-                  }}
-                  className="w-full bg-slate-50/50 border border-slate-200 rounded-xl px-2 py-1 text-xs font-mono font-bold text-slate-700"
-                >
-                  <option value="planned">Planned</option>
-                  <option value="in-progress">In-Progress</option>
-                  <option value="completed">Completed</option>
-                  <option value="proven">Proven (verified)</option>
-                </select>
+                <Field label="Status">
+                  <Select
+                    value={ca.status}
+                    onChange={(e) => {
+                      const copy = [...props.correctiveActions];
+                      copy[i].status = e.target.value as any;
+                      props.setCorrectiveActions(copy);
+                    }}
+                  >
+                    <option value="planned">Planned</option>
+                    <option value="in-progress">In-Progress</option>
+                    <option value="completed">Completed</option>
+                    <option value="proven">Proven (verified)</option>
+                  </Select>
+                </Field>
               </div>
-            </div>
+            </Card>
           ))}
         </div>
-      </div>
+      </Card>
 
-      {/* Step 4.2: Evidence of Effectiveness */}
-      <div className="bg-slate-50 p-6 rounded-2xl border border-slate-200 space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200 pb-3">
-          <div>
-            <h4 className="text-xs font-black text-slate-800 uppercase tracking-widest font-mono flex items-center gap-1.5">
-              <span>📊 Step 4.2: Evidence &amp; Verification Options</span>
-            </h4>
-          </div>
+      <Card className="bg-sunken/30 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-line pb-3">
+          <h4 className="text-sm font-semibold text-ink">Step 4.2: Evidence &amp; effectiveness verification</h4>
 
-          <div className="flex bg-white p-1 rounded-xl border border-slate-200 shadow-3xs font-mono text-xs font-bold">
-            <button
-              type="button"
+          <div className="flex items-center gap-1.5 bg-surface p-1 rounded-md border border-line">
+            <Button
+              size="sm"
+              variant={props.evidenceType === 'data' ? 'primary' : 'ghost'}
+              icon={TrendingDown}
               onClick={() => props.setEvidenceType('data')}
-              className={`px-3 py-1.5 rounded-lg transition flex items-center space-x-1.5 ${props.evidenceType === 'data'
-                ? 'bg-emerald-600 text-white shadow-xs font-black'
-                : 'text-slate-600 hover:text-slate-900'
-                }`}
             >
-              <TrendingDown className="w-3.5 h-3.5" />
-              <span>Option 1: Data (Date &amp; Defects)</span>
-            </button>
-
-            <button
-              type="button"
+              Data (date &amp; defects)
+            </Button>
+            <Button
+              size="sm"
+              variant={props.evidenceType === 'photo' ? 'primary' : 'ghost'}
+              icon={Camera}
               onClick={() => props.setEvidenceType('photo')}
-              className={`px-3 py-1.5 rounded-lg transition flex items-center space-x-1.5 ${props.evidenceType === 'photo'
-                ? 'bg-indigo-600 text-white shadow-xs font-black'
-                : 'text-slate-600 hover:text-slate-900'
-                }`}
             >
-              <Camera className="w-3.5 h-3.5" />
-              <span>Option 2: Photo Upload</span>
-            </button>
+              Photo upload
+            </Button>
           </div>
         </div>
 
-        <div>
-          <label className="block text-xs font-bold text-slate-500 uppercase font-mono mb-1">Effectiveness Summary Statement</label>
-          <textarea
+        <Field label="Effectiveness summary statement">
+          <Textarea
             value={props.effectivenessEvidence}
             onChange={(e) => props.setEffectivenessEvidence(e.target.value)}
             rows={2}
-            placeholder="Describe post-implementation defect reduction (e.g., Defect count dropped from 6.2 to 0.1 after PLC cycle tune)..."
-            className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs focus:bg-white focus:outline-none text-slate-800"
+            placeholder="Describe post-implementation defect reduction (e.g., Defect count dropped from 6.2 to 0.1)..."
           />
-        </div>
+        </Field>
 
         {(props.evidenceType === 'data' || props.evidenceType === 'both') && (
-          <div className="space-y-4 bg-white p-4 rounded-xl border border-slate-200 shadow-3xs animate-fade-in">
-            <div className="flex items-center justify-between border-b pb-2">
-              <div>
-                <span className="text-xs font-black uppercase text-emerald-700 font-mono tracking-wider flex items-center space-x-1">
-                  <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                  <span>Option 1: Defect Trend Data Input</span>
-                </span>
-              </div>
-              <button
-                type="button"
-                onClick={props.handleAddDefectRow}
-                className="bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs px-2.5 py-1.5 rounded-lg font-bold font-mono transition border border-emerald-200 flex items-center space-x-1"
-              >
-                <span>+ Add Data Point</span>
-              </button>
+          <Card className="space-y-4">
+            <div className="flex items-center justify-between border-b border-line pb-2">
+              <span className="text-xs font-semibold text-ink">Defect trend data input</span>
+              <Button size="sm" variant="secondary" icon={Plus} onClick={props.handleAddDefectRow}>
+                Add data point
+              </Button>
             </div>
 
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs font-mono">
-                <thead>
-                  <tr className="bg-slate-50 text-slate-500 border-b border-slate-200">
-                    <th className="p-2 w-8">#</th>
-                    <th className="p-2">Date / Stage Name</th>
-                    <th className="p-2 w-36">Number of Defects</th>
-                    <th className="p-2 text-right w-12">Action</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {props.defectTrendData.map((row, idx) => (
-                    <tr key={idx} className="hover:bg-slate-50/80">
-                      <td className="p-2 font-bold text-slate-400">{idx + 1}</td>
-                      <td className="p-2">
-                        <input
-                          type="text"
-                          value={row.date}
-                          onChange={(e) => props.handleUpdateDefectRow(idx, 'date', e.target.value)}
-                          placeholder="e.g. Day 1 (Initial)"
-                          className="w-full bg-slate-50 border border-slate-200 rounded-lg px-2 py-1 text-xs font-semibold text-slate-800"
-                        />
-                      </td>
-                      <td className="p-2">
-                        <input
-                          type="number"
-                          step="0.1"
-                          value={row.defectsCount}
-                          onChange={(e) => props.handleUpdateDefectRow(idx, 'defectsCount', parseFloat(e.target.value) || 0)}
-                          className="w-28 bg-slate-50 border border-slate-200 rounded-lg px-2 py-1 text-xs font-bold text-emerald-700"
-                        />
-                      </td>
-                      <td className="p-2 text-right">
-                        <button
-                          type="button"
-                          onClick={() => props.handleRemoveDefectRow(idx)}
-                          className="text-slate-300 hover:text-rose-600 p-1 transition"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <Table>
+              <thead>
+                <tr>
+                  <Th className="w-10">#</Th>
+                  <Th>Date / stage name</Th>
+                  <Th className="w-40">Number of defects</Th>
+                  <Th className="text-right w-16">Action</Th>
+                </tr>
+              </thead>
+              <tbody>
+                {props.defectTrendData.map((row, idx) => (
+                  <Tr key={idx}>
+                    <Td className="text-ink-muted tabular-nums">{idx + 1}</Td>
+                    <Td>
+                      <Input
+                        type="text"
+                        value={row.date}
+                        onChange={(e) => props.handleUpdateDefectRow(idx, 'date', e.target.value)}
+                        placeholder="e.g. Day 1 (initial)"
+                      />
+                    </Td>
+                    <Td>
+                      <Input
+                        type="number"
+                        step="0.1"
+                        value={row.defectsCount}
+                        onChange={(e) => props.handleUpdateDefectRow(idx, 'defectsCount', parseFloat(e.target.value) || 0)}
+                        className="w-28"
+                      />
+                    </Td>
+                    <Td className="text-right">
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        icon={Trash2}
+                        aria-label="Remove defect row"
+                        onClick={() => props.handleRemoveDefectRow(idx)}
+                      />
+                    </Td>
+                  </Tr>
+                ))}
+              </tbody>
+            </Table>
 
-            <div className="mt-4 pt-3 border-t border-slate-200 space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-black uppercase text-slate-700 font-mono tracking-wider flex items-center space-x-1">
-                  <TrendingDown className="w-3.5 h-3.5 text-emerald-600" />
-                  <span>Defect Reduction Trend Chart (Generated Graph)</span>
-                </span>
+            <div className="pt-2 space-y-2">
+              <div className="flex items-center gap-1.5 text-xs font-semibold text-ink">
+                <TrendingDown className="w-3.5 h-3.5 text-ok" />
+                <span>Defect reduction trend chart</span>
               </div>
 
-              <div className="bg-slate-50/50 p-4 rounded-xl border border-slate-200">
+              <Card className="bg-sunken/30 p-3">
                 <ResponsiveContainer width="100%" height={220}>
                   <LineChart data={props.defectTrendData.map(d => ({ name: d.date, defects: d.defectsCount }))}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                    <XAxis dataKey="name" stroke="#64748b" fontSize={10} tickLine={false} />
-                    <YAxis stroke="#64748b" fontSize={10} tickLine={false} />
+                    <CartesianGrid strokeDasharray="3 3" stroke="var(--color-line)" />
+                    <XAxis dataKey="name" stroke="var(--color-ink-muted)" fontSize={12} tickLine={false} />
+                    <YAxis stroke="var(--color-ink-muted)" fontSize={12} tickLine={false} />
                     <Tooltip
-                      contentStyle={{ backgroundColor: '#0f172a', borderColor: '#334155', borderRadius: '8px', color: '#fff', fontSize: '11px' }}
-                      formatter={(val: any) => [`${val} Defects`, 'Defects']}
+                      contentStyle={{
+                        backgroundColor: 'var(--color-surface)',
+                        borderColor: 'var(--color-line)',
+                        borderRadius: '6px',
+                        color: 'var(--color-ink)',
+                        fontSize: '12px'
+                      }}
+                      formatter={(val: any) => [`${val} defects`, 'Defects']}
                     />
                     <Line
                       type="monotone"
                       dataKey="defects"
-                      stroke="#059669"
-                      strokeWidth={3}
-                      dot={{ r: 6, fill: '#059669', stroke: '#ffffff', strokeWidth: 2 }}
-                      activeDot={{ r: 8, fill: '#10b981' }}
+                      stroke="var(--color-ok)"
+                      strokeWidth={2.5}
+                      dot={{ r: 5, fill: 'var(--color-ok)', stroke: 'var(--color-surface)', strokeWidth: 2 }}
+                      activeDot={{ r: 7, fill: 'var(--color-brand)' }}
                     />
                   </LineChart>
                 </ResponsiveContainer>
-              </div>
+              </Card>
             </div>
 
             <SpecLimitInputPanel
@@ -282,21 +255,21 @@ export function PpsrFormStep4(props: PpsrFormStep4Props) {
               onUslChange={props.setEffSpecUsl}
               onLslChange={props.setEffSpecLsl}
               onMeasurementsChange={props.setEffSpecMeasurements}
-              title="Specification-Limit Trend Graph (Effectiveness Verification)"
+              title="Specification-limit trend graph (effectiveness verification)"
             />
-          </div>
+          </Card>
         )}
 
         {(props.evidenceType === 'photo' || props.evidenceType === 'both') && (
-          <div className="space-y-4 bg-white p-4 rounded-xl border border-slate-200 shadow-3xs animate-fade-in">
-            <h5 className="text-xs font-bold text-slate-800 font-mono uppercase flex items-center space-x-1.5">
-              <Camera className="w-4 h-4 text-indigo-600" />
-              <span>Option 2: Photo Upload &amp; Visual Evidence</span>
-            </h5>
+          <Card className="space-y-4">
+            <div className="flex items-center gap-1.5 text-xs font-semibold text-ink">
+              <Camera className="w-4 h-4 text-brand" />
+              <span>Photo upload &amp; visual evidence</span>
+            </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="space-y-1">
-                <label className="block text-xs font-bold text-slate-500 uppercase font-mono">Upload Image File</label>
+              <div className="space-y-1.5">
+                <span className="block text-sm font-medium text-ink">Upload image file</span>
                 <input
                   type="file"
                   accept="image/*"
@@ -313,43 +286,39 @@ export function PpsrFormStep4(props: PpsrFormStep4Props) {
                 />
                 <label
                   htmlFor="photo-upload-step4"
-                  className="w-full bg-slate-50 hover:bg-slate-100 border border-dashed border-slate-300 rounded-xl px-4 py-3 flex items-center justify-center space-x-2 cursor-pointer transition text-xs font-bold text-indigo-600 font-mono"
+                  className="w-full h-[var(--control-h)] bg-sunken/40 hover:bg-sunken border border-dashed border-control rounded-md px-4 flex items-center justify-center gap-2 cursor-pointer transition-colors text-xs font-medium text-brand-ink"
                 >
-                  <Upload className="w-4 h-4 text-indigo-500" />
-                  <span>Choose Photo File</span>
+                  <Upload className="w-4 h-4" />
+                  <span>Choose photo file</span>
                 </label>
               </div>
 
-              <div className="space-y-1">
-                <label className="block text-xs font-bold text-slate-500 uppercase font-mono">Or Visual Image URL</label>
-                <input
+              <Field label="Or visual image URL">
+                <Input
                   type="text"
                   value={props.sketchPhoto}
                   onChange={(e) => props.setSketchPhoto(e.target.value)}
                   placeholder="Paste image URL..."
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs"
                 />
-              </div>
+              </Field>
             </div>
 
             {props.sketchPhoto && (
-              <div className="mt-3 flex items-center space-x-3 pt-3 border-t border-slate-100">
-                <img src={props.sketchPhoto} alt="Evidence" className="w-20 h-20 object-cover rounded-lg border border-slate-200" />
-                <div>
-                  <span className="text-xs font-black uppercase text-emerald-600 font-mono block">PHOTO ATTACHED</span>
-                  <button
-                    type="button"
-                    onClick={() => props.setSketchPhoto('')}
-                    className="text-xs font-mono text-rose-600 hover:underline font-bold"
-                  >
-                    Remove
-                  </button>
+              <div className="mt-3 flex items-center gap-3 pt-3 border-t border-line">
+                <img src={props.sketchPhoto} alt="Evidence" className="w-20 h-20 object-cover rounded-md border border-line" />
+                <div className="space-y-1">
+                  <Badge tone="ok">Photo attached</Badge>
+                  <div>
+                    <Button size="sm" variant="danger" onClick={() => props.setSketchPhoto('')}>
+                      Remove
+                    </Button>
+                  </div>
                 </div>
               </div>
             )}
-          </div>
+          </Card>
         )}
-      </div>
+      </Card>
     </div>
   );
 }

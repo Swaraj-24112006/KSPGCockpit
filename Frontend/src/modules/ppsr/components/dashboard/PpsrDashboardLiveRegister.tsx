@@ -1,8 +1,10 @@
 import React from 'react';
 import { PpsrReport } from '../../../../types';
-import { Eye, Compass } from 'lucide-react';
-import { formatIndianRupees } from '../../../../utils';
-import { PowerBiVisualCard } from '../../../../dashboard/common/SfcPowerBiShared';
+import { Eye, Compass, Plus } from 'lucide-react';
+import { Badge, Button, Table, Th, Tr, Td, TableEmpty } from '../../../../ui';
+import { cx } from '../../../../lib/cx';
+import { formatIndianRupees } from '../../../../lib/format';
+import { PpsrChartCard } from './PpsrChartCard';
 import {
   cleanLeaderName,
   shortPlantName,
@@ -36,162 +38,143 @@ export const PpsrDashboardLiveRegister: React.FC<PpsrDashboardLiveRegisterProps>
   onPresentReport,
   onNavigateToTab
 }) => {
-  const { darkTheme, selectedYear } = data;
+  const { selectedYear } = data;
   const { filteredReports, isPre2026YearSelected } = analytics;
 
   return (
-    <PowerBiVisualCard
-      darkTheme={darkTheme}
-      title="9. Live PPSR 8D Drill-Through Register (Click Any Row to Select or Inspect Full-Screen 8D Sheet)"
-      badge={`${filteredReports.length} LIVE 8D REPORTS`}
-      accentColor="indigo"
+    <PpsrChartCard
+      title="10. Live PPSR 8D register"
+      badge={`${filteredReports.length} reports`}
       headerRight={
         onNavigateToTab && (
-          <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => onNavigateToTab('initiate')}
-              className="px-2.5 py-1 rounded text-xs font-mono font-bold bg-[#0D9488] hover:bg-[#0F766E] text-white cursor-pointer transition"
-            >
-              + Initiate 8D
-            </button>
-          </div>
+          <Button size="sm" variant="primary" icon={Plus} onClick={() => onNavigateToTab('initiate')}>
+            Initiate 8D
+          </Button>
         )
       }
     >
       {(isExpanded) => (
         <div className={isExpanded ? 'flex-1 min-h-0 overflow-auto h-full' : 'overflow-x-auto max-h-72'}>
-          <table className={`w-full text-left border-collapse font-mono ${isExpanded ? 'text-sm' : 'text-xs'}`}>
+          <Table>
             <thead>
-              <tr className={`border-b ${isExpanded ? 'text-xs' : 'text-xs'} uppercase ${darkTheme ? 'border-slate-800 text-slate-400' : 'border-[#CBD5E1] text-[#475569] bg-[#F8FAFC]'}`}>
-                <th className={isExpanded ? 'py-3.5 px-4' : 'py-2.5 px-3'}>PPSR ID</th>
-                <th className={isExpanded ? 'py-3.5 px-4' : 'py-2.5 px-3'}>Problem Title &amp; Component</th>
-                <th className={isExpanded ? 'py-3.5 px-4' : 'py-2.5 px-3'}>Project Leader</th>
-                <th className={isExpanded ? 'py-3.5 px-4' : 'py-2.5 px-3'}>Plant / Station</th>
-                <th className={`${isExpanded ? 'py-3.5 px-4' : 'py-2.5 px-3'} text-center`}>Defect % (Before â†’ After)</th>
-                <th className={`${isExpanded ? 'py-3.5 px-4' : 'py-2.5 px-3'} text-right`}>Annualized Saved</th>
-                <th className={`${isExpanded ? 'py-3.5 px-4' : 'py-2.5 px-3'} text-center`}>Status</th>
-                <th className={`${isExpanded ? 'py-3.5 px-4' : 'py-2.5 px-3'} text-center`}>Opened / Closed</th>
-                <th className={`${isExpanded ? 'py-3.5 px-4' : 'py-2.5 px-3'} text-center`}>Actions</th>
+              <tr>
+                <Th>PPSR ID</Th>
+                <Th>Problem title &amp; component</Th>
+                <Th>Project leader</Th>
+                <Th>Plant / station</Th>
+                <Th className="text-center">Defect % (before → after)</Th>
+                <Th numeric>Annualized saved</Th>
+                <Th className="text-center">Status</Th>
+                <Th className="text-center">Opened / closed</Th>
+                <Th className="text-right">Actions</Th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-200/70">
+            <tbody>
               {filteredReports.map(r => {
                 const isCurrent = selectedReport?.id === r.id;
                 const rowSavings = getReportSavings(r);
                 const hasDefect = typeof r.pctBefore === 'number' || typeof r.pctAfter === 'number';
+                const rowStatus =
+                  r.status === 'Closed' ? 'ok' : r.status === 'In-Progress' ? undefined : 'warn';
+
                 return (
-                  <tr
+                  <Tr
                     key={r.id}
+                    status={rowStatus}
                     onClick={() => onSelectReport(r)}
-                    className={`cursor-pointer transition ${
-                      isCurrent
-                        ? darkTheme
-                          ? 'bg-sky-950/50'
-                          : 'bg-[#EFF6FF]'
-                        : darkTheme
-                        ? 'hover:bg-slate-800/60'
-                        : 'hover:bg-[#EFF6FF]/60'
-                    }`}
+                    className={cx('cursor-pointer', isCurrent && 'bg-brand-tint/60')}
                   >
-                    <td className={`${isExpanded ? 'py-3.5 px-4' : 'py-2.5 px-3'} font-black text-[#005EB8] whitespace-nowrap`}>{r.ppsrNo}</td>
-                    <td className={`${isExpanded ? 'py-3.5 px-4 max-w-2xl' : 'py-2.5 px-3 max-w-md'} font-sans font-semibold truncate`}>
+                    <Td className="font-code font-semibold text-brand-ink whitespace-nowrap">{r.ppsrNo}</Td>
+                    <Td className="max-w-md font-medium truncate text-ink">
                       {r.title || 'Untitled PPSR'}
-                    </td>
-                    <td className={`${isExpanded ? 'py-3.5 px-4' : 'py-2.5 px-3'} font-bold whitespace-nowrap`}>
+                    </Td>
+                    <Td className="font-medium whitespace-nowrap text-ink">
                       {cleanLeaderName(r.projectLeader || r.leadOwner)}
-                    </td>
-                    <td className={`${isExpanded ? 'py-3.5 px-4' : 'py-2.5 px-3'} whitespace-nowrap`}>
-                      <span className="font-bold">{shortPlantName(r.plant)}</span>
-                      {r.lineStation && <span className="text-slate-400"> Â· {r.lineStation}</span>}
-                    </td>
-                    <td className={`${isExpanded ? 'py-3.5 px-4' : 'py-2.5 px-3'} text-center whitespace-nowrap`}>
+                    </Td>
+                    <Td className="whitespace-nowrap">
+                      <span className="font-medium text-ink">{shortPlantName(r.plant)}</span>
+                      {r.lineStation && <span className="text-ink-muted"> · {r.lineStation}</span>}
+                    </Td>
+                    <Td className="text-center whitespace-nowrap tabular-nums">
                       {hasDefect ? (
                         <>
-                          <span className="text-rose-600 font-bold">
-                            {r.pctBefore !== undefined ? `${r.pctBefore}%` : 'â€”'}
+                          <span className="text-danger-ink font-medium">
+                            {r.pctBefore !== undefined ? `${r.pctBefore}%` : '—'}
                           </span>
-                          <span className="mx-1 text-slate-400">â†’</span>
-                          <span className="text-[#0D9488] font-black">
-                            {r.pctAfter !== undefined ? `${r.pctAfter}%` : 'â€”'}
+                          <span className="mx-1 text-ink-muted">→</span>
+                          <span className="text-ok-ink font-semibold">
+                            {r.pctAfter !== undefined ? `${r.pctAfter}%` : '—'}
                           </span>
                         </>
                       ) : (
-                        <span className="text-xs text-slate-400 font-medium">Pending Audit</span>
+                        <span className="text-xs text-ink-muted">Pending audit</span>
                       )}
-                    </td>
-                    <td className={`${isExpanded ? 'py-3.5 px-4' : 'py-2.5 px-3'} text-right font-black tabular-nums whitespace-nowrap ${
-                      rowSavings > 0 ? 'text-[#0D9488]' : 'text-slate-400'
-                    }`}>
-                      {rowSavings > 0 ? formatIndianRupees(rowSavings) : 'â‚¹0'}
-                    </td>
-                    <td className={`${isExpanded ? 'py-3.5 px-4' : 'py-2.5 px-3'} text-center whitespace-nowrap`}>
-                      <span className={`px-2 py-0.5 rounded-xs ${isExpanded ? 'text-xs' : 'text-xs'} font-black uppercase ${
-                        r.status === 'Closed'
-                          ? 'bg-[#F0FDFA] text-[#0F766E] border border-[#99F6E4]'
-                          : r.status === 'In-Progress'
-                            ? 'bg-[#EFF6FF] text-[#005EB8] border border-[#BFDBFE]'
-                            : 'bg-[#FFFBEB] text-[#B45309] border border-[#FDE68A]'
-                      }`}>
+                    </Td>
+                    <Td numeric className={cx('font-semibold whitespace-nowrap', rowSavings > 0 ? 'text-ok-ink' : 'text-ink-muted')}>
+                      {rowSavings > 0 ? formatIndianRupees(rowSavings) : '₹0'}
+                    </Td>
+                    <Td className="text-center whitespace-nowrap">
+                      <Badge
+                        dot
+                        tone={r.status === 'Closed' ? 'ok' : r.status === 'In-Progress' ? 'info' : 'warn'}
+                      >
                         {r.status}
-                      </span>
-                    </td>
-                    <td className={`${isExpanded ? 'py-3.5 px-4' : 'py-2.5 px-3'} text-center whitespace-nowrap text-xs font-mono`}>
-                      <div className="font-bold text-[#005EB8]">
+                      </Badge>
+                    </Td>
+                    <Td className="text-center whitespace-nowrap text-xs tabular-nums">
+                      <div className="font-medium text-brand-ink">
                         O: {formatShortDateLabel(getEffectiveOpeningDateStr(r))}
                       </div>
-                      <div className={r.status === 'Closed' ? 'font-bold text-[#0F766E]' : 'text-slate-400'}>
+                      <div className={r.status === 'Closed' ? 'font-medium text-ok-ink' : 'text-ink-muted'}>
                         {r.status === 'Closed'
                           ? `C: ${formatShortDateLabel(getEffectiveClosingDateStr(r))}`
                           : 'C: Pending'}
                       </div>
-                    </td>
-                    <td className={`${isExpanded ? 'py-3.5 px-4' : 'py-2.5 px-3'} text-center whitespace-nowrap`}>
-                      <div className="inline-flex items-center gap-1.5">
+                    </Td>
+                    <Td className="text-right whitespace-nowrap">
+                      <div className="inline-flex items-center justify-end gap-1.5">
                         {onInspectReport && (
-                          <button
-                            type="button"
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            icon={Eye}
                             onClick={(e) => {
                               e.stopPropagation();
                               onInspectReport(r);
                             }}
-                            className={`${isExpanded ? 'px-3 py-1.5 text-xs' : 'px-2 py-1 text-xs'} rounded bg-[#051C2C] hover:bg-[#005EB8] text-white font-bold inline-flex items-center gap-1 cursor-pointer`}
                           >
-                            <Eye className="w-3 h-3" />
-                            <span>8D Sheet</span>
-                          </button>
+                            8D sheet
+                          </Button>
                         )}
                         {onPresentReport && (
-                          <button
-                            type="button"
+                          <Button
+                            size="sm"
+                            variant="primary"
+                            icon={Compass}
                             onClick={(e) => {
                               e.stopPropagation();
                               onPresentReport(r);
                             }}
-                            className={`${isExpanded ? 'px-3 py-1.5 text-xs' : 'px-2 py-1 text-xs'} rounded bg-[#005EB8] hover:bg-[#004C97] text-white font-bold inline-flex items-center gap-1 cursor-pointer`}
                           >
-                            <Compass className="w-3 h-3" />
-                            <span>Present</span>
-                          </button>
+                            Present
+                          </Button>
                         )}
                       </div>
-                    </td>
-                  </tr>
+                    </Td>
+                  </Tr>
                 );
               })}
               {filteredReports.length === 0 && (
-                <tr>
-                  <td colSpan={9} className="py-8 text-center text-slate-400">
-                    {isPre2026YearSelected
-                      ? `Pre-2026 static year (${selectedYear}) selected. Switch to ALL or 2026 Live to inspect live PostgreSQL 8D reports.`
-                      : 'No live 8D reports match the active filter combination.'}
-                  </td>
-                </tr>
+                <TableEmpty colSpan={9}>
+                  {isPre2026YearSelected
+                    ? `Pre-2026 static year (${selectedYear}) selected. Switch to All or 2026 live to inspect live 8D reports.`
+                    : 'No live 8D reports match the active filter combination.'}
+                </TableEmpty>
               )}
             </tbody>
-          </table>
+          </Table>
         </div>
       )}
-    </PowerBiVisualCard>
+    </PpsrChartCard>
   );
 };

@@ -59,9 +59,10 @@ export const PpsrDashboard: React.FC<PpsrDashboardProps> = ({
   });
 
   return (
-    <div className={`rounded-2xl transition-colors duration-200 font-sans ${
-      data.darkTheme ? 'bg-[#060E1A] text-white p-3 sm:p-5' : 'bg-[#F4F6F9] text-[#051C2C] p-3 sm:p-5'
-    }`}>
+    <div
+      data-theme={data.darkTheme ? 'control-room' : undefined}
+      className="bg-canvas text-ink rounded-lg p-3 sm:p-5"
+    >
       <div className="max-w-[1600px] mx-auto space-y-4">
         <PpsrDashboardRibbon data={data} analytics={analytics} />
 

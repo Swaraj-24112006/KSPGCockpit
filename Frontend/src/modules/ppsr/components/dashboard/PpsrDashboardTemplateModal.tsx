@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import {
   Database,
   X,
@@ -9,7 +9,8 @@ import {
   Trash2,
   Save
 } from 'lucide-react';
-import { formatIndianRupees, formatIndianRupeesCompact } from '../../../../utils';
+import { Card, Badge, Button, Input, Table, Th, Tr, Td } from '../../../../ui';
+import { formatIndianRupees, formatIndianRupeesCompact } from '../../../../lib/format';
 import { usePpsrDashboardData } from '../../hooks/usePpsrDashboardData';
 import { usePpsrDashboardAnalytics } from '../../hooks/usePpsrDashboardAnalytics';
 
@@ -36,78 +37,79 @@ export const PpsrDashboardTemplateModal: React.FC<PpsrDashboardTemplateModalProp
 
   const { live2026Stats } = analytics;
 
+  useEffect(() => {
+    if (!showTemplateModal) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setShowTemplateModal(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [showTemplateModal, setShowTemplateModal]);
+
   if (!showTemplateModal) return null;
 
   return (
-    <div className="fixed inset-0 z-[9999] bg-[#051C2C]/80 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4">
-      <div className="bg-white rounded-2xl w-[96vw] max-w-[96vw] h-[94vh] max-h-[94vh] shadow-2xl border border-[#CBD5E1] flex flex-col overflow-hidden text-[#051C2C]">
-        {/* Modal Top Header */}
-        <div className="bg-[#051C2C] text-white px-6 py-4 flex items-center justify-between shrink-0">
-          <div className="flex items-center gap-3">
-            <div className="p-2 rounded-xl bg-[#005EB8] text-white">
-              <Database className="w-5 h-5" />
+    <div
+      className="fixed inset-0 z-50 bg-ink/40 flex items-center justify-center p-4"
+      onClick={() => setShowTemplateModal(false)}
+    >
+      <Card
+        padding="none"
+        className="w-[96vw] max-w-6xl max-h-[92vh] shadow-overlay flex flex-col overflow-hidden text-ink"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="px-6 py-4 border-b border-line bg-surface flex items-center justify-between shrink-0">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="p-2 rounded-md bg-brand-tint text-brand-ink">
+              <Database className="w-5 h-5" strokeWidth={1.75} />
             </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="text-xs font-mono font-black uppercase px-2 py-0.5 rounded bg-[#0D9488] text-white">
-                  2026 GO-LIVE DATA ARCHITECTURE
-                </span>
-                <span className="text-xs font-mono text-sky-300">
-                  Pre-2026 Static Historical Baseline vs. 2026+ Live Operational Stream
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge tone="info">2026 go-live baseline</Badge>
+                <span className="text-xs text-ink-muted">
+                  Pre-2026 static baseline vs. 2026+ live stream
                 </span>
               </div>
-              <h2 className="text-base sm:text-lg font-black uppercase tracking-tight mt-0.5">
-                PPSR 8D Pre-2026 Historical Baseline Template &amp; Upload Manager
+              <h2 className="text-base sm:text-lg font-semibold text-ink mt-0.5 truncate">
+                PPSR 8D pre-2026 baseline template &amp; upload manager
               </h2>
             </div>
           </div>
 
-          <button
-            type="button"
+          <Button
+            variant="ghost"
+            size="sm"
+            icon={X}
+            aria-label="Close baseline manager"
             onClick={() => setShowTemplateModal(false)}
-            className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white cursor-pointer"
-          >
-            <X className="w-5 h-5" />
-          </button>
+          />
         </div>
 
-        {/* Modal Body */}
-        <div className="flex-1 overflow-y-auto p-6 space-y-6 bg-[#F4F6F9]">
+        <div className="flex-1 overflow-y-auto p-6 space-y-6 bg-canvas">
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-            {/* Step 1: Download Template */}
-            <div className="bg-white p-5 rounded-xl border border-[#CBD5E1] border-t-4 border-t-[#051C2C] flex flex-col justify-between space-y-3">
+            <Card className="flex flex-col justify-between space-y-3">
               <div>
-                <span className="text-xs font-mono font-black uppercase px-2 py-0.5 rounded bg-[#EFF6FF] text-[#005EB8]">
-                  STEP 1 Â· OFFICIAL CSV TEMPLATE
-                </span>
-                <h3 className="text-sm font-black mt-2 text-[#051C2C]">
-                  Download Pre-2026 PPSR Historical Template (.CSV)
+                <Badge tone="neutral">Step 1 · CSV template</Badge>
+                <h3 className="text-sm font-semibold mt-2 text-ink">
+                  Download pre-2026 template (.csv)
                 </h3>
-                <p className="text-xs text-[#475569] mt-1 leading-relaxed">
-                  Since this application goes live in <strong>2026</strong>, all 8D problem-solving data prior to 2026 (2021â€“2025) is maintained as a static historical baseline. Download the pre-formatted CSV template to populate your plant&apos;s pre-2026 yearly figures in Excel.
+                <p className="text-xs text-ink-muted mt-1 leading-relaxed">
+                  All 8D data prior to 2026 (2021–2025) is stored as a static baseline. Download the template to populate your plant&apos;s pre-2026 yearly figures in Excel.
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={handleDownloadPre2026Template}
-                className="w-full py-2.5 px-4 rounded-xl bg-[#051C2C] hover:bg-slate-800 text-white font-mono text-xs font-black flex items-center justify-center gap-2 cursor-pointer transition"
-              >
-                <Download className="w-4 h-4 text-sky-400" />
-                <span>Download Pre-2026 CSV Template</span>
-              </button>
-            </div>
+              <Button variant="secondary" icon={Download} className="w-full" onClick={handleDownloadPre2026Template}>
+                Download CSV template
+              </Button>
+            </Card>
 
-            {/* Step 2: Upload Filled Template */}
-            <div className="bg-white p-5 rounded-xl border border-[#CBD5E1] border-t-4 border-t-[#005EB8] flex flex-col justify-between space-y-3">
+            <Card className="flex flex-col justify-between space-y-3">
               <div>
-                <span className="text-xs font-mono font-black uppercase px-2 py-0.5 rounded bg-[#EFF6FF] text-[#005EB8]">
-                  STEP 2 Â· UPLOAD STATIC PRE-2026 DATA
-                </span>
-                <h3 className="text-sm font-black mt-2 text-[#051C2C]">
-                  Upload Completed Pre-2026 CSV File
+                <Badge tone="info">Step 2 · Upload CSV</Badge>
+                <h3 className="text-sm font-semibold mt-2 text-ink">
+                  Upload completed pre-2026 CSV
                 </h3>
-                <p className="text-xs text-[#475569] mt-1 leading-relaxed">
-                  Upload your edited CSV file here. All Year-on-Year 8D closure charts, residual defect rate benchmarks, and historical savings comparisons will update immediately.
+                <p className="text-xs text-ink-muted mt-1 leading-relaxed">
+                  Upload your edited CSV file. Year-on-year closure charts, defect rate benchmarks, and historical savings comparisons update immediately.
                 </p>
               </div>
               <div>
@@ -118,59 +120,54 @@ export const PpsrDashboardTemplateModal: React.FC<PpsrDashboardTemplateModalProp
                   onChange={handleUploadPre2026Csv}
                   className="hidden"
                 />
-                <button
-                  type="button"
-                  onClick={() => fileInputRef.current?.click()}
-                  className="w-full py-2.5 px-4 rounded-xl bg-[#005EB8] hover:bg-[#004C97] text-white font-mono text-xs font-black flex items-center justify-center gap-2 cursor-pointer transition"
-                >
-                  <Upload className="w-4 h-4" />
-                  <span>Select &amp; Upload Pre-2026 CSV File</span>
-                </button>
+                <Button variant="primary" icon={Upload} className="w-full" onClick={() => fileInputRef.current?.click()}>
+                  Select &amp; upload CSV file
+                </Button>
               </div>
-            </div>
+            </Card>
 
-            {/* Step 3: 2026+ Live Stream Status */}
-            <div className="bg-white p-5 rounded-xl border border-[#CBD5E1] border-t-4 border-t-[#0D9488] flex flex-col justify-between space-y-3">
+            <Card stripe="ok" className="flex flex-col justify-between space-y-3">
               <div>
-                <span className="text-xs font-mono font-black uppercase px-2 py-0.5 rounded bg-[#F0FDFA] text-[#0F766E] border border-[#99F6E4]">
-                  STEP 3 Â· 2026 ONWARDS LIVE STREAM
-                </span>
-                <h3 className="text-sm font-black mt-2 text-[#051C2C]">
-                  2026+ Live Shopfloor Data Integration
+                <Badge tone="ok">Step 3 · 2026+ live stream</Badge>
+                <h3 className="text-sm font-semibold mt-2 text-ink">
+                  2026+ live shopfloor integration
                 </h3>
-                <p className="text-xs text-[#475569] mt-1 leading-relaxed">
-                  From <strong>2026 onwards</strong>, no manual upload is required. Every 8D PPSR report initiated or closed in PostgreSQL automatically feeds the <strong>2026 YTD (Live)</strong> series.
+                <p className="text-xs text-ink-muted mt-1 leading-relaxed">
+                  From <strong className="font-semibold text-ink">2026 onwards</strong>, no upload is needed. Every initiated or closed 8D automatically feeds the 2026 live series.
                 </p>
               </div>
-              <div className="p-3 rounded-xl bg-[#F0FDFA] border border-[#99F6E4] font-mono text-xs flex items-center justify-between">
+              <div className="p-3 rounded-md bg-ok-tint border border-ok/30 text-xs flex items-center justify-between gap-2">
                 <div>
-                  <span className="text-xs text-[#0F766E] font-bold block uppercase">2026 Live 8Ds</span>
-                  <span className="text-base font-black text-[#051C2C]">
-                    {live2026Stats.totalLogged} Logged ({live2026Stats.closedCount} Closed)
+                  <span className="text-xs text-ok-ink font-medium block">2026 live 8Ds</span>
+                  <span className="text-sm font-semibold text-ink tabular-nums">
+                    {live2026Stats.totalLogged} logged ({live2026Stats.closedCount} closed)
                   </span>
                 </div>
                 <div className="text-right">
-                  <span className="text-xs text-[#0F766E] font-bold block uppercase">2026 Live Savings</span>
-                  <span className="text-base font-black text-[#0D9488]">{formatIndianRupeesCompact(live2026Stats.costSavedINR)}</span>
+                  <span className="text-xs text-ok-ink font-medium block">2026 live savings</span>
+                  <span className="text-sm font-semibold text-ok-ink tabular-nums">
+                    {formatIndianRupeesCompact(live2026Stats.costSavedINR)}
+                  </span>
                 </div>
               </div>
-            </div>
+            </Card>
           </div>
 
-          {/* Interactive In-Browser Pre-2026 Template Table Editor */}
-          <div className="bg-white rounded-xl border border-[#CBD5E1] overflow-hidden shadow-2xs">
-            <div className="px-5 py-3.5 bg-[#F8FAFC] border-b border-[#CBD5E1] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <Card padding="none" className="overflow-hidden">
+            <div className="px-4 py-3 bg-sunken border-b border-line flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
-                <h3 className="text-xs font-black uppercase font-mono text-[#051C2C]">
-                  Interactive Pre-2026 PPSR Baseline Editor (Edit Cells Directly or Upload CSV Above)
+                <h3 className="text-sm font-semibold text-ink">
+                  Interactive pre-2026 baseline editor
                 </h3>
-                <p className="text-xs text-[#475569]">
-                  Modify any pre-2026 historical year below and click &ldquo;Save &amp; Apply Baseline&rdquo; to update the dashboard immediately.
+                <p className="text-xs text-ink-muted">
+                  Edit cells directly below and click &ldquo;Save baseline&rdquo; to apply changes.
                 </p>
               </div>
               <div className="flex items-center gap-2">
-                <button
-                  type="button"
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  icon={Plus}
                   onClick={() => {
                     setDraftPre2026(prev => [
                       ...prev,
@@ -189,82 +186,73 @@ export const PpsrDashboardTemplateModal: React.FC<PpsrDashboardTemplateModalProp
                       }
                     ]);
                   }}
-                  className="px-3 py-1.5 rounded-lg border border-[#CBD5E1] bg-white hover:bg-slate-50 text-xs font-mono font-bold flex items-center gap-1 cursor-pointer"
                 >
-                  <Plus className="w-3.5 h-3.5 text-[#005EB8]" />
-                  <span>Add Pre-2026 Year</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={handleResetDefaultBaseline}
-                  className="px-3 py-1.5 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-mono font-bold flex items-center gap-1 cursor-pointer"
-                >
-                  <RotateCcw className="w-3.5 h-3.5" />
-                  <span>Reset Default</span>
-                </button>
+                  Add year
+                </Button>
+                <Button size="sm" variant="danger" icon={RotateCcw} onClick={handleResetDefaultBaseline}>
+                  Reset default
+                </Button>
               </div>
             </div>
 
             <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse font-mono text-xs">
+              <Table>
                 <thead>
-                  <tr className="bg-[#051C2C] text-white text-xs uppercase">
-                    <th className="py-2.5 px-3">Year</th>
-                    <th className="py-2.5 px-3">Data Mode</th>
-                    <th className="py-2.5 px-3">Closed 8Ds</th>
-                    <th className="py-2.5 px-3">Active Leaders</th>
-                    <th className="py-2.5 px-3">Residual Defect %</th>
-                    <th className="py-2.5 px-3">Cost Saved (â‚¹ INR)</th>
-                    <th className="py-2.5 px-3">Chassis</th>
-                    <th className="py-2.5 px-3">Welding</th>
-                    <th className="py-2.5 px-3">Assembly</th>
-                    <th className="py-2.5 px-3">Top Problem Solver</th>
-                    <th className="py-2.5 px-3 text-center">Remove</th>
+                  <tr>
+                    <Th>Year</Th>
+                    <Th>Data mode</Th>
+                    <Th numeric>Closed 8Ds</Th>
+                    <Th numeric>Active leaders</Th>
+                    <Th numeric>Residual defect %</Th>
+                    <Th numeric>Cost saved (₹ INR)</Th>
+                    <Th numeric>Chassis</Th>
+                    <Th numeric>Welding</Th>
+                    <Th numeric>Assembly</Th>
+                    <Th>Top problem solver</Th>
+                    <Th className="text-center">Remove</Th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-200">
+                <tbody>
                   {draftPre2026.map((row, idx) => (
-                    <tr key={`${row.year}-${idx}`} className="hover:bg-slate-50">
-                      <td className="py-2 px-3">
-                        <input
+                    <Tr key={`${row.year}-${idx}`}>
+                      <Td>
+                        <Input
                           type="text"
                           value={row.year}
                           onChange={(e) => {
                             const val = e.target.value;
                             setDraftPre2026(prev => prev.map((r, i) => i === idx ? { ...r, year: val } : r));
                           }}
-                          className="w-16 px-2 py-1 border border-[#CBD5E1] rounded font-black text-[#051C2C]"
+                          className="w-20 font-semibold"
                         />
-                      </td>
-                      <td className="py-2 px-3">
-                        <span className="px-2 py-0.5 rounded-xs text-xs font-bold bg-[#EFF6FF] text-[#005EB8] border border-[#BFDBFE]">
-                          STATIC TEMPLATE
-                        </span>
-                      </td>
-                      <td className="py-2 px-3">
-                        <input
+                      </Td>
+                      <Td>
+                        <Badge tone="neutral">Static baseline</Badge>
+                      </Td>
+                      <Td>
+                        <Input
                           type="number"
                           value={row.totalClosed}
                           onChange={(e) => {
                             const totalClosed = Number(e.target.value) || 0;
                             setDraftPre2026(prev => prev.map((r, i) => i === idx ? { ...r, totalClosed } : r));
                           }}
-                          className="w-20 px-2 py-1 border border-[#CBD5E1] rounded font-bold text-[#005EB8]"
+                          className="w-20"
                         />
-                      </td>
-                      <td className="py-2 px-3">
-                        <input
+                      </Td>
+                      <Td>
+                        <Input
                           type="number"
                           value={row.activeLeaders}
                           onChange={(e) => {
                             const activeLeaders = Number(e.target.value) || 0;
                             setDraftPre2026(prev => prev.map((r, i) => i === idx ? { ...r, activeLeaders } : r));
                           }}
-                          className="w-20 px-2 py-1 border border-[#CBD5E1] rounded"
+                          className="w-20"
                         />
-                      </td>
-                      <td className="py-2 px-3">
-                        <input
+                      </Td>
+                      <Td>
+                        <Input
                           type="number"
                           step="0.01"
                           value={row.avgResidualDefectPct}
@@ -272,131 +260,122 @@ export const PpsrDashboardTemplateModal: React.FC<PpsrDashboardTemplateModalProp
                             const avgResidualDefectPct = Number(e.target.value) || 0;
                             setDraftPre2026(prev => prev.map((r, i) => i === idx ? { ...r, avgResidualDefectPct } : r));
                           }}
-                          className="w-20 px-2 py-1 border border-[#CBD5E1] rounded font-bold"
+                          className="w-20"
                         />
-                      </td>
-                      <td className="py-2 px-3">
-                        <input
+                      </Td>
+                      <Td>
+                        <Input
                           type="number"
                           value={row.costSavedINR}
                           onChange={(e) => {
                             const costSavedINR = Number(e.target.value) || 0;
                             setDraftPre2026(prev => prev.map((r, i) => i === idx ? { ...r, costSavedINR } : r));
                           }}
-                          className="w-28 px-2 py-1 border border-[#CBD5E1] rounded font-bold text-[#0D9488]"
+                          className="w-32"
                         />
-                      </td>
-                      <td className="py-2 px-3">
-                        <input
+                      </Td>
+                      <Td>
+                        <Input
                           type="number"
                           value={row.chassisCount}
                           onChange={(e) => {
                             const chassisCount = Number(e.target.value) || 0;
                             setDraftPre2026(prev => prev.map((r, i) => i === idx ? { ...r, chassisCount } : r));
                           }}
-                          className="w-16 px-2 py-1 border border-[#CBD5E1] rounded"
+                          className="w-16"
                         />
-                      </td>
-                      <td className="py-2 px-3">
-                        <input
+                      </Td>
+                      <Td>
+                        <Input
                           type="number"
                           value={row.weldingCount}
                           onChange={(e) => {
                             const weldingCount = Number(e.target.value) || 0;
                             setDraftPre2026(prev => prev.map((r, i) => i === idx ? { ...r, weldingCount } : r));
                           }}
-                          className="w-16 px-2 py-1 border border-[#CBD5E1] rounded"
+                          className="w-16"
                         />
-                      </td>
-                      <td className="py-2 px-3">
-                        <input
+                      </Td>
+                      <Td>
+                        <Input
                           type="number"
                           value={row.paintAssemblyCount}
                           onChange={(e) => {
                             const paintAssemblyCount = Number(e.target.value) || 0;
                             setDraftPre2026(prev => prev.map((r, i) => i === idx ? { ...r, paintAssemblyCount } : r));
                           }}
-                          className="w-16 px-2 py-1 border border-[#CBD5E1] rounded"
+                          className="w-16"
                         />
-                      </td>
-                      <td className="py-2 px-3">
-                        <input
+                      </Td>
+                      <Td>
+                        <Input
                           type="text"
                           value={row.topProblemSolver}
                           onChange={(e) => {
                             const topProblemSolver = e.target.value;
                             setDraftPre2026(prev => prev.map((r, i) => i === idx ? { ...r, topProblemSolver } : r));
                           }}
-                          className="w-36 px-2 py-1 border border-[#CBD5E1] rounded font-bold"
+                          className="w-40"
                         />
-                      </td>
-                      <td className="py-2 px-3 text-center">
-                        <button
-                          type="button"
+                      </Td>
+                      <Td className="text-center">
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          icon={Trash2}
+                          aria-label="Remove baseline row"
                           onClick={() => setDraftPre2026(prev => prev.filter((_, i) => i !== idx))}
-                          className="p-1 text-slate-400 hover:text-rose-600 cursor-pointer"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      </td>
-                    </tr>
+                        />
+                      </Td>
+                    </Tr>
                   ))}
 
-                  {/* Live 2026 Row (Auto-Calculated Read-Only Reference) */}
-                  <tr className="bg-[#F0FDFA] border-t-2 border-[#0D9488] font-bold">
-                    <td className="py-2.5 px-3 font-black text-[#0F766E]">2026 YTD</td>
-                    <td className="py-2.5 px-3">
-                      <span className="px-2 py-0.5 rounded-xs text-xs font-black bg-[#0D9488] text-white">
-                        LIVE DATA (AUTO)
-                      </span>
-                    </td>
-                    <td className="py-2.5 px-3 text-[#0F766E]">
-                      {live2026Stats.closedCount} Closed ({live2026Stats.totalLogged} Total)
-                    </td>
-                    <td className="py-2.5 px-3">{live2026Stats.activeLeaders} Active</td>
-                    <td className="py-2.5 px-3">
-                      {live2026Stats.avgResidualDefectPct !== null ? `${live2026Stats.avgResidualDefectPct}%` : 'Pending Audit'}
-                    </td>
-                    <td className="py-2.5 px-3 text-[#0D9488]">{formatIndianRupees(live2026Stats.costSavedINR)}</td>
-                    <td className="py-2.5 px-3">{live2026Stats.chassisCount}</td>
-                    <td className="py-2.5 px-3">{live2026Stats.weldingCount}</td>
-                    <td className="py-2.5 px-3">{live2026Stats.paintAssemblyCount}</td>
-                    <td className="py-2.5 px-3">{live2026Stats.topProblemSolver}</td>
-                    <td className="py-2.5 px-3 text-center text-xs text-[#0F766E]">Live Stream</td>
-                  </tr>
+                  <Tr status="ok" className="bg-ok-tint/40 font-medium">
+                    <Td className="font-semibold text-ok-ink">2026 YTD</Td>
+                    <Td>
+                      <Badge tone="ok" dot>Live data</Badge>
+                    </Td>
+                    <Td numeric className="text-ok-ink">
+                      {live2026Stats.closedCount} closed ({live2026Stats.totalLogged} total)
+                    </Td>
+                    <Td numeric>{live2026Stats.activeLeaders} active</Td>
+                    <Td numeric>
+                      {live2026Stats.avgResidualDefectPct !== null ? `${live2026Stats.avgResidualDefectPct}%` : 'Pending audit'}
+                    </Td>
+                    <Td numeric className="text-ok-ink font-semibold">{formatIndianRupees(live2026Stats.costSavedINR)}</Td>
+                    <Td numeric>{live2026Stats.chassisCount}</Td>
+                    <Td numeric>{live2026Stats.weldingCount}</Td>
+                    <Td numeric>{live2026Stats.paintAssemblyCount}</Td>
+                    <Td>{live2026Stats.topProblemSolver}</Td>
+                    <Td className="text-center text-xs text-ok-ink">Live stream</Td>
+                  </Tr>
                 </tbody>
-              </table>
+              </Table>
             </div>
-          </div>
+          </Card>
         </div>
 
-        {/* Modal Footer */}
-        <div className="px-6 py-4 bg-white border-t border-[#CBD5E1] flex items-center justify-between shrink-0">
-          <span className="text-xs font-mono text-[#475569]">
-            Template Format: <strong className="text-[#051C2C]">CSV (Excel Compatible)</strong> Â· Persisted to Browser Storage
+        <div className="px-6 py-3.5 bg-surface border-t border-line flex items-center justify-between gap-3 shrink-0">
+          <span className="text-xs text-ink-muted">
+            Format: <strong className="font-semibold text-ink">CSV (Excel compatible)</strong> · Saved to browser storage
           </span>
-          <div className="flex items-center gap-3">
-            <button
-              type="button"
-              onClick={() => setShowTemplateModal(false)}
-              className="px-4 py-2 rounded-xl border border-[#CBD5E1] text-xs font-mono font-bold text-[#334155] hover:bg-slate-100 cursor-pointer"
-            >
-              Close Window
-            </button>
-            <button
-              type="button"
+          <div className="flex items-center gap-2">
+            <Button variant="secondary" onClick={() => setShowTemplateModal(false)}>
+              Close
+            </Button>
+            <Button
+              variant="primary"
+              icon={Save}
               onClick={() => {
                 handleSaveDraftBaseline();
                 setShowTemplateModal(false);
               }}
-              className="px-5 py-2 rounded-xl bg-[#051C2C] hover:bg-[#005EB8] text-white text-xs font-mono font-black flex items-center gap-2 cursor-pointer transition shadow-md"
             >
-              <Save className="w-4 h-4 text-sky-400" />
-              <span>Save &amp; Apply Pre-2026 Baseline</span>
-            </button>
+              Save baseline
+            </Button>
           </div>
         </div>
-      </div>
+      </Card>
     </div>
   );
 };

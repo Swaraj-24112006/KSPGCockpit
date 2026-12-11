@@ -1,6 +1,7 @@
 import React from 'react';
 import { PpsrReport } from '../../../../types';
-import { ChevronRight, Compass, Printer, Search, SlidersHorizontal } from 'lucide-react';
+import { ChevronRight, Compass, Printer, Search } from 'lucide-react';
+import { Badge, Button, Card, Input, Select, Table, TableEmpty, Td, Th, Tr } from '../../../../ui';
 
 interface PpsrRegisterTabProps {
   filteredReports: PpsrReport[];
@@ -28,128 +29,126 @@ export function PpsrRegisterTab({
   setSelectedReport,
 }: PpsrRegisterTabProps) {
   return (
-    <div className="bg-white border border-slate-200 rounded-3xl p-6 shadow-2xs space-y-6">
-      {/* Filtering row */}
-      <div className="flex flex-col md:flex-row gap-4 items-center justify-between bg-slate-50 p-4 rounded-2xl border border-slate-150">
+    <Card className="space-y-4">
+      <div className="flex flex-col md:flex-row gap-3 items-center justify-between bg-sunken/50 p-3 rounded-lg border border-line">
         <div className="relative w-full md:max-w-xs">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
-          <input
+          <Search className="w-4 h-4 text-ink-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <Input
             type="text"
-            placeholder="Search Title, Report ID or Lead..."
+            placeholder="Search title, report ID or lead..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full bg-white border border-slate-200 rounded-xl pl-9 pr-4 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-violet-500 font-medium"
+            className="pl-9"
           />
         </div>
 
-        <div className="flex items-center space-x-3 w-full md:w-auto">
-          <div className="flex items-center space-x-1 shrink-0 text-slate-400">
-            <SlidersHorizontal className="w-4 h-4" />
-            <span className="text-xs font-bold uppercase font-mono">Filters:</span>
+        <div className="flex items-center gap-2.5 w-full md:w-auto">
+          <span className="text-xs font-medium text-ink-muted shrink-0">Filters:</span>
+
+          <div className="w-40">
+            <Select value={plantFilter} onChange={(e) => setPlantFilter(e.target.value)} aria-label="Filter by plant">
+              <option value="all">All plants</option>
+              <option value="Pune">Pune plant</option>
+              <option value="Chennai">Chennai plant</option>
+              <option value="Hosur">Hosur plant</option>
+            </Select>
           </div>
 
-          <select
-            value={plantFilter}
-            onChange={(e) => setPlantFilter(e.target.value)}
-            className="bg-white border border-slate-200 rounded-xl px-3 py-1.5 text-xs focus:outline-none"
-          >
-            <option value="all">All Plants</option>
-            <option value="Pune">Pune Plant</option>
-            <option value="Chennai">Chennai Plant</option>
-            <option value="Hosur">Hosur Plant</option>
-          </select>
-
-          <select
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-            className="bg-white border border-slate-200 rounded-xl px-3 py-1.5 text-xs focus:outline-none"
-          >
-            <option value="all">All Statuses</option>
-            <option value="Open">Open</option>
-            <option value="In-Progress">In-Progress</option>
-            <option value="Closed">Closed</option>
-          </select>
+          <div className="w-40">
+            <Select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} aria-label="Filter by status">
+              <option value="all">All statuses</option>
+              <option value="Open">Open</option>
+              <option value="In-Progress">In-Progress</option>
+              <option value="Closed">Closed</option>
+            </Select>
+          </div>
         </div>
       </div>
 
-      {/* Master spreadsheet table */}
-      <div className="overflow-x-auto border border-slate-200 rounded-2xl">
-        <table className="w-full text-xs text-left border-collapse">
-          <thead className="bg-slate-900 text-slate-200 text-xs uppercase font-mono tracking-wider">
-            <tr className="divide-x divide-slate-800 border-b border-slate-800">
-              <th className="p-3 text-center w-24">Report ID</th>
-              <th className="p-3">Problem Title &amp; Location</th>
-              <th className="p-3">Discovered By &amp; On</th>
-              <th className="p-3">Primary Root Cause</th>
-              <th className="p-3 text-center">Status</th>
-              <th className="p-3 text-center w-36">Actions</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-100">
-            {filteredReports.length === 0 ? (
-              <tr>
-                <td colSpan={6} className="p-8 text-center text-slate-400 font-mono">No reports matching filters found.</td>
-              </tr>
-            ) : (
-              filteredReports.map((r, i) => (
-                <tr key={r.id} className={`hover:bg-slate-50/50 transition divide-x divide-slate-100 ${i % 2 === 0 ? 'bg-white' : 'bg-slate-50/20'}`}>
-                  <td className="p-3 text-center font-black font-mono text-slate-900">{r.ppsrNo}</td>
-                  <td className="p-3 space-y-0.5">
-                    <span className="font-bold text-slate-800 text-[13px] block">{r.title}</span>
-                    <span className="text-xs text-slate-400 font-mono font-medium block">
-                      ðŸ­ {r.plant || 'Pune'} â€¢ Line: {r.lineStation || 'ST-3'}
+      <Table>
+        <thead>
+          <tr>
+            <Th>Report ID</Th>
+            <Th>Problem title &amp; location</Th>
+            <Th>Discovered by &amp; on</Th>
+            <Th>Primary root cause</Th>
+            <Th className="text-center">Status</Th>
+            <Th className="text-right">Actions</Th>
+          </tr>
+        </thead>
+        <tbody>
+          {filteredReports.length === 0 ? (
+            <TableEmpty colSpan={6}>No PPSR reports match the active filters.</TableEmpty>
+          ) : (
+            filteredReports.map((r) => {
+              const rowStatus =
+                r.status === 'Open' ? 'danger' : r.status === 'In-Progress' ? 'warn' : 'ok';
+              const badgeTone =
+                r.status === 'Open' ? 'danger' : r.status === 'In-Progress' ? 'warn' : 'ok';
+
+              return (
+                <Tr key={r.id} status={rowStatus}>
+                  <Td className="font-code font-semibold text-brand-ink whitespace-nowrap">{r.ppsrNo}</Td>
+                  <Td className="space-y-0.5">
+                    <span className="font-semibold text-ink text-sm block">{r.title}</span>
+                    <span className="text-xs text-ink-muted block">
+                      {r.plant || 'Pune'} · Line: {r.lineStation || 'ST-3'}
                     </span>
-                  </td>
-                  <td className="p-3 font-mono text-xs text-slate-600">
-                    <span className="block font-bold">ðŸ‘¤ {r.discoveredBy || r.leadOwner}</span>
-                    <span className="block text-slate-500">Opened: {r.openingDate || (r.createdAt ? r.createdAt.split('T')[0] : r.discoveredOn || 'â€”')}</span>
+                  </Td>
+                  <Td className="text-xs text-ink-muted whitespace-nowrap">
+                    <span className="block font-medium text-ink">{r.discoveredBy || r.leadOwner}</span>
+                    <span className="block tabular-nums">
+                      Opened: {r.openingDate || (r.createdAt ? r.createdAt.split('T')[0] : r.discoveredOn || '—')}
+                    </span>
                     {r.status === 'Closed' && (
-                      <span className="block text-emerald-700 font-bold">Closed: {r.closingDate || r.committeeDecisionDate || r.ppsrEndDate || 'â€”'}</span>
+                      <span className="block text-ok-ink font-medium tabular-nums">
+                        Closed: {r.closingDate || r.committeeDecisionDate || r.ppsrEndDate || '—'}
+                      </span>
                     )}
-                  </td>
-                  <td className="p-3">
-                    <p className="text-xs font-mono text-slate-600 line-clamp-2 max-w-sm whitespace-pre-wrap">{r.rootCauseAnalysis || 'Investigation in progress.'}</p>
-                  </td>
-                  <td className="p-3 text-center">
-                    <span className={`px-2 py-0.5 rounded text-xs font-bold uppercase font-mono ${r.status === 'Open' ? 'bg-rose-50 text-rose-700 border border-rose-100' :
-                      r.status === 'In-Progress' ? 'bg-amber-50 text-amber-700 border border-amber-100' :
-                        'bg-emerald-50 text-emerald-700 border border-emerald-100'
-                      }`}>
-                      {r.status}
-                    </span>
-                  </td>
-                  <td className="p-3">
-                    <div className="flex items-center justify-center space-x-1.5">
-                      <button
+                  </Td>
+                  <Td>
+                    <p className="text-xs text-ink-muted line-clamp-2 max-w-sm whitespace-pre-wrap">
+                      {r.rootCauseAnalysis || 'Investigation in progress.'}
+                    </p>
+                  </Td>
+                  <Td className="text-center whitespace-nowrap">
+                    <Badge dot tone={badgeTone}>{r.status}</Badge>
+                  </Td>
+                  <Td className="text-right whitespace-nowrap">
+                    <div className="inline-flex items-center justify-end gap-1.5">
+                      <Button
+                        size="sm"
+                        variant="primary"
+                        icon={Compass}
                         onClick={() => setPresentingReport(r)}
-                        className="px-2 py-1 bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 text-white rounded-lg transition-all text-xs font-bold font-mono flex items-center space-x-1 cursor-pointer"
-                        title="Step-by-Step Committee Presentation Mode"
+                        title="Open committee presentation mode"
                       >
-                        <Compass className="w-3.5 h-3.5" />
-                        <span>Present</span>
-                      </button>
-                      <button
+                        Present
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        icon={Printer}
+                        aria-label="Inspect sheet and print"
                         onClick={() => onInspectReport && onInspectReport(r)}
-                        className="p-1.5 bg-violet-50 text-violet-600 rounded-lg hover:bg-violet-100 transition-all cursor-pointer"
-                        title="Inspect Sheet & Print"
-                      >
-                        <Printer className="w-4 h-4" />
-                      </button>
-                      <button
+                        title="Inspect sheet & print"
+                      />
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        icon={ChevronRight}
+                        aria-label="Select report"
                         onClick={() => setSelectedReport(r)}
-                        className="p-1.5 bg-slate-100 text-slate-600 rounded-lg hover:bg-slate-200 transition-all cursor-pointer"
-                        title="Open on Solver Board"
-                      >
-                        <ChevronRight className="w-4 h-4" />
-                      </button>
+                        title="Select report"
+                      />
                     </div>
-                  </td>
-                </tr>
-              ))
-            )}
-          </tbody>
-        </table>
-      </div>
-    </div>
+                  </Td>
+                </Tr>
+              );
+            })
+          )}
+        </tbody>
+      </Table>
+    </Card>
   );
 }

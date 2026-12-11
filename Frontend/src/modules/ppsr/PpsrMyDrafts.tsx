@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { PpsrReport } from '../../types';
 import { Search, FileEdit, Trash2, Clock, ArrowRight, PlusCircle } from 'lucide-react';
+import { Badge, Button, Card, EmptyState, Input } from '../../ui';
+import { cx } from '../../lib/cx';
 
 interface PpsrMyDraftsProps {
   drafts: PpsrReport[];
@@ -25,7 +27,6 @@ export default function PpsrMyDrafts({
     (d.plant || '').toLowerCase().includes(searchTerm.toLowerCase())
   );
 
-  // Compute how complete a draft is (0-100%)
   const getDraftCompleteness = (draft: PpsrReport) => {
     let score = 0;
     const total = 10;
@@ -55,81 +56,71 @@ export default function PpsrMyDrafts({
   };
 
   const stepLabels: Record<number, string> = {
-    1: 'General Parameters',
-    2: 'Facts Analysis (IS/IS NOT)',
-    3: 'Root Cause & Ishikawa',
-    4: 'Actions & Standardization',
-    5: 'Effectiveness & Evidence',
+    1: 'General parameters',
+    2: 'Facts analysis (IS / IS NOT)',
+    3: 'Root cause & Ishikawa',
+    4: 'Actions & standardization',
+    5: 'Effectiveness & evidence',
   };
 
   return (
     <div className="space-y-4">
-      {/* Header */}
-      <div className="bg-gradient-to-r from-amber-50 via-orange-50 to-amber-50 border border-amber-200/60 rounded-2xl p-6 shadow-xs">
+      <Card className="space-y-4">
         <div className="flex items-center justify-between flex-wrap gap-3">
           <div>
-            <div className="inline-flex items-center space-x-2 bg-amber-100 text-amber-800 px-3 py-1 rounded-full text-xs font-black uppercase tracking-widest font-mono mb-2">
-              <FileEdit className="w-3 h-3" />
-              <span>ðŸ“ PPSR Draft Repository</span>
-              <span className="bg-amber-800 text-amber-100 px-1.5 rounded-full text-xs">
+            <div className="flex items-center gap-2 mb-1">
+              <Badge tone="warn">Draft repository</Badge>
+              <Badge tone="neutral">
                 {drafts.length} {drafts.length === 1 ? 'draft' : 'drafts'} saved
-              </span>
+              </Badge>
             </div>
-            <h2 className="text-xl font-black text-slate-900 leading-tight">
-              My Saved PPSR Drafts
+            <h2 className="text-lg font-semibold text-ink">
+              My saved PPSR drafts
             </h2>
           </div>
-          <button
-            onClick={onStartNew}
-            className="flex items-center space-x-2 bg-violet-600 hover:bg-violet-700 text-white px-4 py-2.5 rounded-xl text-xs font-black uppercase font-mono shadow-md transition"
-          >
-            <PlusCircle className="w-4 h-4" />
-            <span>Start New PPSR</span>
-          </button>
+          <Button variant="primary" icon={PlusCircle} onClick={onStartNew}>
+            Start new PPSR
+          </Button>
         </div>
 
-        {/* Search */}
         {drafts.length > 0 && (
-          <div className="mt-4 relative max-w-md">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
-            <input
+          <div className="relative max-w-md">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-ink-muted pointer-events-none" />
+            <Input
               type="text"
               value={searchTerm}
               onChange={e => setSearchTerm(e.target.value)}
               placeholder="Search drafts by title, PPSR#, plant, owner..."
-              className="w-full pl-9 pr-3 py-2 bg-white border border-slate-200 rounded-lg text-xs focus:outline-none focus:ring-2 focus:ring-amber-400/50 focus:border-amber-400"
+              className="pl-9"
             />
           </div>
         )}
+
         {drafts.length > 0 && (
-          <p className="text-xs text-slate-400 font-mono mt-2">
-            Showing <span className="font-bold text-slate-800">{filteredDrafts.length}</span> of {drafts.length} drafts
+          <p className="text-xs text-ink-muted">
+            Showing <strong className="font-semibold text-ink">{filteredDrafts.length}</strong> of {drafts.length} drafts
           </p>
         )}
-      </div>
+      </Card>
 
-      {/* Drafts List */}
       {filteredDrafts.length === 0 ? (
-        <div className="flex flex-col items-center justify-center py-16 space-y-4 bg-white border border-dashed border-slate-300 rounded-2xl">
-          <div className="text-5xl">ðŸ“„</div>
-          <h3 className="text-lg font-bold text-slate-600">
-            {searchTerm ? 'No drafts match your search' : 'No Saved Drafts Found'}
-          </h3>
-          <p className="text-xs text-slate-400 max-w-sm text-center">
-            {searchTerm
-              ? 'Try a different search term.'
-              : 'You have no incomplete drafts. Click below to start drafting a new PPSR report.'}
-          </p>
-          {!searchTerm && (
-            <button
-              onClick={onStartNew}
-              className="flex items-center space-x-2 bg-violet-600 hover:bg-violet-700 text-white px-5 py-2.5 rounded-xl text-xs font-bold transition"
-            >
-              <PlusCircle className="w-4 h-4" />
-              <span>Start New PPSR</span>
-            </button>
-          )}
-        </div>
+        <Card>
+          <EmptyState
+            title={searchTerm ? 'No drafts match your search' : 'No saved drafts found'}
+            body={
+              searchTerm
+                ? 'Try clearing or adjusting your search query.'
+                : 'You have no incomplete drafts. Start drafting a new PPSR 8D report below.'
+            }
+            action={
+              !searchTerm ? (
+                <Button variant="primary" icon={PlusCircle} onClick={onStartNew}>
+                  Start new PPSR
+                </Button>
+              ) : undefined
+            }
+          />
+        </Card>
       ) : (
         <div className="space-y-3">
           {filteredDrafts.map((draft) => {
@@ -137,89 +128,76 @@ export default function PpsrMyDrafts({
             const isDeleting = deletingId === draft.id;
             const step = draft.lastSavedStep || 1;
             return (
-              <div
-                key={draft.id}
-                className="bg-white border border-slate-200 rounded-xl p-4 hover:shadow-md transition-all group"
-              >
+              <Card key={draft.id} className="hover:bg-sunken/30 transition-colors">
                 <div className="flex items-start justify-between gap-4">
-                  {/* Left: Draft info */}
                   <div className="flex-1 min-w-0 space-y-2">
-                    <div className="flex items-center space-x-2 text-xs font-mono text-slate-400">
-                      <span className="bg-amber-100 text-amber-700 px-2 py-0.5 rounded font-bold">
-                        {draft.ppsrNo || 'DRAFT'}
-                      </span>
-                      <span className="flex items-center space-x-1">
-                        <Clock className="w-3 h-3" />
+                    <div className="flex flex-wrap items-center gap-2 text-xs text-ink-muted">
+                      <Badge tone="warn">
+                        <span className="font-code">{draft.ppsrNo || 'DRAFT'}</span>
+                      </Badge>
+                      <span className="inline-flex items-center gap-1">
+                        <Clock className="w-3.5 h-3.5" />
                         <span>{formatTimestamp(draft.updatedAt || draft.createdAt)}</span>
                       </span>
                     </div>
 
-                    <h3 className="text-sm font-bold text-slate-900 truncate">
-                      {draft.title || <span className="text-slate-400 italic">Untitled PPSR Draft</span>}
+                    <h3 className="text-sm font-semibold text-ink truncate">
+                      {draft.title || <span className="text-ink-muted font-normal">Untitled PPSR draft</span>}
                     </h3>
 
-                    <p className="text-xs text-slate-500 line-clamp-2">
-                      {draft.problemStatement || <span className="text-slate-400 italic">No problem statement entered yet...</span>}
+                    <p className="text-xs text-ink-muted line-clamp-2">
+                      {draft.problemStatement || 'No problem statement entered yet.'}
                     </p>
 
-                    {/* Tags */}
                     <div className="flex items-center flex-wrap gap-1.5 text-xs">
-                      {draft.plant && (
-                        <span className="bg-slate-100 text-slate-600 px-2 py-0.5 rounded font-medium">
-                          ðŸ­ {draft.plant}
-                        </span>
-                      )}
-                      {draft.leadOwner && (
-                        <span className="bg-blue-50 text-blue-600 px-2 py-0.5 rounded font-medium">
-                          ðŸ‘¤ {draft.leadOwner}
-                        </span>
-                      )}
-                      <span className="bg-violet-50 text-violet-600 px-2 py-0.5 rounded font-bold">
-                        ðŸ“‹ Step {step}/5: {stepLabels[step] || 'Unknown'}
-                      </span>
+                      {draft.plant && <Badge tone="neutral">{draft.plant}</Badge>}
+                      {draft.leadOwner && <Badge tone="info">{draft.leadOwner}</Badge>}
+                      <Badge tone="neutral">
+                        Step {step}/5: {stepLabels[step] || 'Unknown'}
+                      </Badge>
                     </div>
 
-                    {/* Completeness bar */}
-                    <div className="flex items-center space-x-3">
-                      <div className="flex-1 bg-slate-100 rounded-full h-1.5 overflow-hidden max-w-[200px]">
+                    <div className="flex items-center gap-3">
+                      <div className="flex-1 bg-sunken rounded-full h-1.5 overflow-hidden max-w-[200px]">
                         <div
-                          className={`h-full rounded-full transition-all ${
-                            completeness >= 80 ? 'bg-emerald-500' :
-                            completeness >= 40 ? 'bg-amber-500' : 'bg-slate-400'
-                          }`}
+                          className={cx(
+                            'h-full rounded-full transition-all',
+                            completeness >= 80 ? 'bg-ok' :
+                            completeness >= 40 ? 'bg-warn' : 'bg-brand'
+                          )}
                           style={{ width: `${completeness}%` }}
                         />
                       </div>
-                      <span className="text-xs font-bold text-slate-500 font-mono">{completeness}%</span>
+                      <span className="text-xs font-semibold text-ink-muted tabular-nums">{completeness}%</span>
                     </div>
                   </div>
 
-                  {/* Right: Action buttons */}
-                  <div className="flex flex-col items-end space-y-2 shrink-0">
-                    <button
+                  <div className="flex flex-col items-end gap-2 shrink-0">
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      icon={Trash2}
+                      aria-label="Delete draft"
+                      disabled={isDeleting}
                       onClick={() => {
                         if (window.confirm(`Are you sure you want to delete draft "${draft.title || draft.ppsrNo}"?`)) {
                           setDeletingId(draft.id);
                           onDeleteDraft(draft.id);
                         }
                       }}
-                      disabled={isDeleting}
-                      title="Delete Draft"
-                      className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition opacity-0 group-hover:opacity-100"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                    <button
+                    />
+                    <Button
+                      size="sm"
+                      variant="primary"
+                      icon={FileEdit}
                       onClick={() => onContinueEditing(draft)}
-                      className="flex items-center space-x-1.5 bg-amber-500 hover:bg-amber-600 text-white px-4 py-2 rounded-lg text-xs font-bold transition shadow-xs"
                     >
-                      <FileEdit className="w-3.5 h-3.5" />
-                      <span>Continue Editing</span>
-                      <ArrowRight className="w-3 h-3" />
-                    </button>
+                      <span>Continue editing</span>
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </Button>
                   </div>
                 </div>
-              </div>
+              </Card>
             );
           })}
         </div>

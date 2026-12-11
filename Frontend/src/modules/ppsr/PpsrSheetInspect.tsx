@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { PpsrReport } from '../../types';
-import { X, Printer, Compass, Download, Loader2 } from 'lucide-react';
+import { X, Printer, Compass, Download } from 'lucide-react';
 import { downloadElementAsPdf, triggerA4Print } from '../../lib/pdfExporter';
+import { Badge, Button } from '../../ui';
 import { PpsrInspectSectionsTop } from './components/inspect/PpsrInspectSectionsTop';
 import { PpsrInspectSectionsMiddle } from './components/inspect/PpsrInspectSectionsMiddle';
 import { PpsrInspectSectionsBottom } from './components/inspect/PpsrInspectSectionsBottom';
@@ -92,63 +93,61 @@ export default function PpsrSheetInspect({ report, onClose }: PpsrSheetInspectPr
   };
 
   return (
-    <div className="fixed inset-0 bg-slate-900/70 backdrop-blur-xs flex items-center justify-center z-50 p-4 overflow-y-auto print:absolute print:inset-0 print:bg-white print:p-0 print:m-0 print:overflow-visible" id="ppsr-inspect-modal">
-      <div className="bg-slate-100 rounded-3xl w-full max-w-5xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col my-4 max-h-[95vh] print:border-none print:shadow-none print:rounded-none print:max-h-none print:max-w-none print:w-full print:m-0 print:p-0 print:overflow-visible">
-
-        {/* Sticky Action Bar */}
-        <div className="bg-slate-950 text-white px-6 py-4 flex items-center justify-between shrink-0 print:hidden">
-          <div className="flex items-center space-x-3">
-            <div className="p-2 bg-violet-600/30 rounded-lg">
-              <Compass className="w-5 h-5 text-violet-400" />
+    <div
+      className="fixed inset-0 bg-ink/60 flex items-center justify-center z-50 p-4 overflow-y-auto print:static print:inset-auto print:bg-surface print:p-0 print:m-0 print:overflow-visible"
+      id="ppsr-inspect-modal"
+    >
+      <div className="bg-canvas rounded-lg w-full max-w-5xl shadow-overlay border border-line overflow-hidden flex flex-col my-4 max-h-[95vh] print:border-none print:shadow-none print:rounded-none print:max-h-none print:max-w-none print:w-full print:m-0 print:p-0 print:overflow-visible">
+        <div className="bg-surface text-ink px-6 py-4 flex items-center justify-between gap-3 border-b border-line shrink-0 print:hidden">
+          <div className="flex items-center gap-3">
+            <div className="p-2 bg-brand-tint rounded-md text-brand-ink">
+              <Compass className="w-5 h-5" />
             </div>
             <div>
-              <span className="font-mono text-xs font-black text-violet-400 uppercase tracking-widest block">Quality Assurance Audit</span>
-              <h3 className="text-sm font-black uppercase tracking-tight">BE PPSR Document: {report.ppsrNo}</h3>
+              <Badge tone="info">Quality assurance audit</Badge>
+              <h3 className="text-sm font-semibold text-ink mt-1">
+                BE PPSR document: <span className="font-code">{report.ppsrNo}</span>
+              </h3>
             </div>
           </div>
-          <div className="flex items-center space-x-3">
-            <button
+
+          <div className="flex items-center gap-2">
+            <Button
               type="button"
-              disabled={isPdfExporting}
+              variant="secondary"
+              size="sm"
+              loading={isPdfExporting}
+              icon={Download}
               onClick={handleDownloadPdf}
-              className="flex items-center space-x-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white rounded-xl text-xs font-black uppercase tracking-wider font-mono shadow-md cursor-pointer transition-all hover:scale-105"
             >
-              {isPdfExporting ? (
-                <>
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                  <span>Generating PDF...</span>
-                </>
-              ) : (
-                <>
-                  <Download className="w-4 h-4" />
-                  <span>Download PDF</span>
-                </>
-              )}
-            </button>
+              {isPdfExporting ? 'Generating PDF...' : 'Download PDF'}
+            </Button>
 
-            <button
+            <Button
               type="button"
+              variant="primary"
+              size="sm"
+              icon={Printer}
               onClick={() => triggerA4Print('ppsr-sheet-content', `PPSR Report - ${report.ppsrNo}`)}
-              className="flex items-center space-x-2 px-4 py-2 bg-violet-600 hover:bg-violet-700 text-white rounded-xl text-xs font-black uppercase tracking-wider font-mono shadow-md cursor-pointer transition-all hover:scale-105"
             >
-              <Printer className="w-4 h-4" />
-              <span>Print A4 Sheet</span>
-            </button>
+              Print A4 sheet
+            </Button>
 
-            <button
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              icon={X}
               onClick={onClose}
-              className="p-2 bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white rounded-xl transition"
-            >
-              <X className="w-5 h-5" />
-            </button>
+              aria-label="Close PPSR inspect view"
+            />
           </div>
         </div>
 
-        {/* Outer Scrollable Container */}
-        <div className="flex-1 overflow-y-auto p-4 md:p-8 bg-slate-100 print:p-0 print:bg-white print:overflow-visible">
+        <div className="flex-1 overflow-y-auto p-4 md:p-8 bg-sunken print:p-0 print:bg-surface print:overflow-visible">
           <div
             id="ppsr-sheet-content"
-            className="max-w-4xl mx-auto bg-white border border-slate-300 rounded-2xl shadow-sm p-6 md:p-8 space-y-8 text-slate-800 font-sans print:border print:border-slate-400 print:rounded-none print:shadow-none print:p-0 print:m-0 print:space-y-6"
+            className="max-w-4xl mx-auto bg-surface border border-control rounded-lg shadow-sm p-6 md:p-8 space-y-8 text-ink print:border print:border-ink print:rounded-none print:shadow-none print:p-0 print:m-0 print:space-y-6"
           >
             <PpsrInspectSectionsTop
               report={report}

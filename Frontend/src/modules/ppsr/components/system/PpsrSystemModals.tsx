@@ -1,6 +1,7 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { PpsrReport } from '../../../../types';
 import { X } from 'lucide-react';
+import { Badge, Button, Card, Checkbox, Dialog, Field, Input, Select, Textarea } from '../../../../ui';
 
 interface PpsrSystemModalsProps {
   reports: PpsrReport[];
@@ -57,331 +58,294 @@ interface PpsrSystemModalsProps {
 }
 
 export function PpsrSystemModals(props: PpsrSystemModalsProps) {
+  useEffect(() => {
+    if (!props.editingReport) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') props.setEditingReport(null);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [props.editingReport, props.setEditingReport]);
+
   return (
     <>
-      {props.showAddMeeting && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-3xl w-full max-w-lg shadow-2xl border border-slate-200 overflow-hidden flex flex-col">
-            <div className="bg-slate-900 text-white px-6 py-4 flex items-center justify-between border-b border-slate-800">
-              <span className="font-mono text-xs font-bold text-slate-300">LOG MINUTES OF REVIEW MEETING</span>
-              <button onClick={() => props.setShowAddMeeting(false)} className="text-slate-400 hover:text-white transition p-1 bg-slate-800 rounded-lg">
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <form onSubmit={props.handleSaveMeetingMinutes} className="p-6 space-y-4 max-h-[80vh] overflow-y-auto">
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-bold text-slate-400 uppercase font-mono mb-1">Meeting Date *</label>
-                  <input
-                    type="date"
-                    required
-                    value={props.mtgDate}
-                    onChange={(e) => props.setMtgDate(e.target.value)}
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 focus:outline-hidden focus:border-slate-900"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-bold text-slate-400 uppercase font-mono mb-1">Next Review Date</label>
-                  <input
-                    type="date"
-                    value={props.mtgNextReviewDate}
-                    onChange={(e) => props.setMtgNextReviewDate(e.target.value)}
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 focus:outline-hidden focus:border-slate-900"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-slate-400 uppercase font-mono mb-1">Meeting Chairperson / Lead *</label>
-                <input
-                  type="text"
-                  required
-                  placeholder="e.g. Amit Mehta (Plant Quality Head)"
-                  value={props.mtgChairperson}
-                  onChange={(e) => props.setMtgChairperson(e.target.value)}
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs font-medium text-slate-800 focus:outline-hidden focus:border-slate-900"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-slate-400 uppercase font-mono mb-1">Attendees (Comma separated) *</label>
-                <input
-                  type="text"
-                  required
-                  placeholder="e.g. Sunita Rao, Arjun Mehra, Rajesh Patil"
-                  value={props.mtgAttendees}
-                  onChange={(e) => props.setMtgAttendees(e.target.value)}
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs font-medium text-slate-800 focus:outline-hidden focus:border-slate-900"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-slate-400 uppercase font-mono mb-1">Associate Reviewed PPSRs</label>
-                <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 grid grid-cols-2 gap-2 max-h-[110px] overflow-y-auto">
-                  {props.reports.map(r => (
-                    <label key={r.id} className="flex items-center space-x-2 text-xs font-bold text-slate-700 cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={props.mtgSelectedPpsrIds.includes(r.id)}
-                        onChange={(e) => {
-                          if (e.target.checked) {
-                            props.setMtgSelectedPpsrIds([...props.mtgSelectedPpsrIds, r.id]);
-                          } else {
-                            props.setMtgSelectedPpsrIds(props.mtgSelectedPpsrIds.filter(id => id !== r.id));
-                          }
-                        }}
-                        className="rounded-sm border-slate-300 text-slate-900 focus:ring-slate-900"
-                      />
-                      <span>{r.ppsrNo}</span>
-                    </label>
-                  ))}
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-slate-400 uppercase font-mono mb-1">Key Decisions &amp; Action Plan *</label>
-                <textarea
-                  required
-                  rows={4}
-                  placeholder="Review findings, status updates, roadblocks, and next actions to drive to completion ASAP..."
-                  value={props.mtgKeyDiscussionPoints}
-                  onChange={(e) => props.setMtgKeyDiscussionPoints(e.target.value)}
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs font-medium text-slate-800 focus:outline-hidden focus:border-slate-900 resize-none"
-                />
-              </div>
-
-              <div className="flex justify-end space-x-3 pt-2">
-                <button
-                  type="button"
-                  onClick={() => props.setShowAddMeeting(false)}
-                  className="px-4 py-2 text-xs font-bold text-slate-500 hover:bg-slate-50 rounded-xl transition"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="bg-slate-900 hover:bg-slate-800 text-white text-xs font-black uppercase tracking-wider font-mono px-5 py-2 rounded-xl transition animate-pulse-subtle"
-                >
-                  Save Minutes
-                </button>
-              </div>
-            </form>
+      <Dialog
+        open={props.showAddMeeting}
+        onClose={() => props.setShowAddMeeting(false)}
+        title="Log minutes of review meeting"
+        size="md"
+      >
+        <form onSubmit={props.handleSaveMeetingMinutes} className="space-y-4 max-h-[75vh] overflow-y-auto pr-1">
+          <div className="grid grid-cols-2 gap-4">
+            <Field label="Meeting date" required>
+              <Input
+                type="date"
+                required
+                value={props.mtgDate}
+                onChange={(e) => props.setMtgDate(e.target.value)}
+              />
+            </Field>
+            <Field label="Next review date">
+              <Input
+                type="date"
+                value={props.mtgNextReviewDate}
+                onChange={(e) => props.setMtgNextReviewDate(e.target.value)}
+              />
+            </Field>
           </div>
-        </div>
-      )}
+
+          <Field label="Meeting chairperson / lead" required>
+            <Input
+              type="text"
+              required
+              placeholder="e.g. Amit Mehta (Plant Quality Head)"
+              value={props.mtgChairperson}
+              onChange={(e) => props.setMtgChairperson(e.target.value)}
+            />
+          </Field>
+
+          <Field label="Attendees (comma separated)" required>
+            <Input
+              type="text"
+              required
+              placeholder="e.g. Sunita Rao, Arjun Mehra, Rajesh Patil"
+              value={props.mtgAttendees}
+              onChange={(e) => props.setMtgAttendees(e.target.value)}
+            />
+          </Field>
+
+          <div className="space-y-1.5">
+            <span className="block text-sm font-medium text-ink">Associate reviewed PPSRs</span>
+            <div className="bg-sunken/40 border border-line rounded-md p-3 grid grid-cols-2 gap-1.5 max-h-[120px] overflow-y-auto">
+              {props.reports.map(r => (
+                <Checkbox
+                  key={r.id}
+                  label={r.ppsrNo}
+                  checked={props.mtgSelectedPpsrIds.includes(r.id)}
+                  onChange={(e) => {
+                    if (e.target.checked) {
+                      props.setMtgSelectedPpsrIds([...props.mtgSelectedPpsrIds, r.id]);
+                    } else {
+                      props.setMtgSelectedPpsrIds(props.mtgSelectedPpsrIds.filter(id => id !== r.id));
+                    }
+                  }}
+                />
+              ))}
+            </div>
+          </div>
+
+          <Field label="Key decisions & action plan" required>
+            <Textarea
+              required
+              rows={4}
+              placeholder="Review findings, status updates, roadblocks, and next actions..."
+              value={props.mtgKeyDiscussionPoints}
+              onChange={(e) => props.setMtgKeyDiscussionPoints(e.target.value)}
+            />
+          </Field>
+
+          <div className="flex justify-end gap-2 pt-2 border-t border-line">
+            <Button variant="secondary" onClick={() => props.setShowAddMeeting(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" variant="primary">
+              Save minutes
+            </Button>
+          </div>
+        </form>
+      </Dialog>
 
       {props.editingReport && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-end z-50">
-          <div className="bg-white h-full w-full max-w-xl shadow-2xl border-l border-slate-200 flex flex-col animate-slideIn">
-            <div className="bg-slate-900 text-white px-6 py-5 flex items-center justify-between shrink-0">
+        <div
+          className="fixed inset-0 bg-ink/40 flex items-center justify-end z-50"
+          onClick={() => props.setEditingReport(null)}
+        >
+          <div
+            className="bg-surface h-full w-full max-w-xl shadow-overlay border-l border-line flex flex-col"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-6 py-4 flex items-center justify-between border-b border-line bg-surface shrink-0">
               <div>
-                <span className="bg-yellow-400 text-yellow-950 px-2.5 py-0.5 rounded-md text-xs font-mono font-black uppercase tracking-widest">
-                  SPREADSHEET METRICS LOG
-                </span>
-                <h3 className="text-sm font-black font-mono tracking-tight text-white mt-1">
-                  UPDATE REVIEW â€¢ {props.editingReport.ppsrNo}
+                <Badge tone="warn">Spreadsheet metrics log</Badge>
+                <h3 className="text-base font-semibold text-ink mt-1">
+                  Update review · <span className="font-code">{props.editingReport.ppsrNo}</span>
                 </h3>
               </div>
-              <button onClick={() => props.setEditingReport(null)} className="text-slate-400 hover:text-white transition p-1.5 bg-slate-800 rounded-lg">
-                <X className="w-4 h-4" />
-              </button>
+              <Button
+                size="sm"
+                variant="ghost"
+                icon={X}
+                aria-label="Close drawer"
+                onClick={() => props.setEditingReport(null)}
+              />
             </div>
 
-            <form onSubmit={props.handleSaveSpreadsheetMetrics} className="flex-1 overflow-y-auto p-6 space-y-5">
-              <div className="bg-slate-50 border border-slate-200 p-4 rounded-2xl">
-                <h4 className="text-xs font-black uppercase font-mono tracking-wide text-slate-800 mb-2">
-                  BE Problem Context Info
-                </h4>
+            <form onSubmit={props.handleSaveSpreadsheetMetrics} className="flex-1 overflow-y-auto p-6 space-y-5 bg-canvas">
+              <Card className="space-y-2">
+                <h4 className="text-xs font-semibold text-ink-muted">PPSR context info</h4>
                 <div className="grid grid-cols-2 gap-3 text-xs">
                   <div>
-                    <span className="text-xs font-mono text-slate-400 uppercase block font-bold">Standard No:</span>
-                    <span className="font-bold text-slate-700">{props.editingReport.ppsrNo}</span>
+                    <span className="text-ink-muted block">Standard no:</span>
+                    <span className="font-code font-semibold text-ink">{props.editingReport.ppsrNo}</span>
                   </div>
                   <div>
-                    <span className="text-xs font-mono text-slate-400 uppercase block font-bold">Project Title:</span>
-                    <span className="font-bold text-slate-700 truncate block" title={props.editingReport.title}>{props.editingReport.title}</span>
+                    <span className="text-ink-muted block">Project title:</span>
+                    <span className="font-semibold text-ink truncate block" title={props.editingReport.title}>
+                      {props.editingReport.title}
+                    </span>
                   </div>
                 </div>
-              </div>
+              </Card>
 
               <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-bold text-slate-400 uppercase font-mono mb-1">JIRA Reference No</label>
-                  <input
+                <Field label="JIRA reference no">
+                  <Input
                     type="text"
                     placeholder="e.g. JIRA-QA-1082"
                     value={props.editJiraNumber}
                     onChange={(e) => props.setEditJiraNumber(e.target.value)}
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 focus:outline-hidden focus:border-slate-900"
                   />
-                </div>
-                <div>
-                  <label className="block text-xs font-bold text-slate-400 uppercase font-mono mb-1">PPSR Review Week</label>
-                  <input
+                </Field>
+                <Field label="PPSR review week">
+                  <Input
                     type="text"
                     placeholder="e.g. WK-28"
                     value={props.editWeek}
                     onChange={(e) => props.setEditWeek(e.target.value)}
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 focus:outline-hidden"
                   />
-                </div>
+                </Field>
               </div>
 
               <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-bold text-slate-400 uppercase font-mono mb-1">Team Coach / Sponsor</label>
-                  <input
+                <Field label="Team coach / sponsor">
+                  <Input
                     type="text"
                     placeholder="e.g. Amit Mehta"
                     value={props.editCoach}
                     onChange={(e) => props.setEditCoach(e.target.value)}
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 focus:outline-hidden"
                   />
-                </div>
-                <div>
-                  <label className="block text-xs font-bold text-slate-400 uppercase font-mono mb-1">Cross Functional Team (CFT)</label>
-                  <input
+                </Field>
+                <Field label="Cross functional team (CFT)">
+                  <Input
                     type="text"
                     placeholder="e.g. Assembly CFT"
                     value={props.editCft}
                     onChange={(e) => props.setEditCft(e.target.value)}
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 focus:outline-hidden"
                   />
-                </div>
+                </Field>
               </div>
 
-              <div className="grid grid-cols-2 gap-4 bg-slate-50/50 p-4 rounded-2xl border border-slate-100">
-                <div>
-                  <label className="block text-xs font-bold text-slate-400 uppercase font-mono mb-1">Standard (MF) Status</label>
-                  <select
+              <Card className="grid grid-cols-2 gap-4 bg-sunken/30">
+                <Field label="Standard (MF) status">
+                  <Select
                     value={props.editStdStatusMF}
                     onChange={(e: any) => props.setEditStdStatusMF(e.target.value)}
-                    className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 focus:outline-hidden"
                   >
                     <option value="Pending">Pending</option>
                     <option value="Completed">Completed</option>
                     <option value="N/A">N/A</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-xs font-bold text-slate-400 uppercase font-mono mb-1">Standard (MF) Date</label>
-                  <input
+                  </Select>
+                </Field>
+                <Field label="Standard (MF) date">
+                  <Input
                     type="date"
                     value={props.editStdDate}
                     onChange={(e) => props.setEditStdDate(e.target.value)}
-                    className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 focus:outline-hidden"
                   />
-                </div>
-              </div>
+                </Field>
+              </Card>
 
               <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-bold text-slate-400 uppercase font-mono mb-1">Lead Responsibility</label>
-                  <input
+                <Field label="Lead responsibility" required>
+                  <Input
                     type="text"
                     required
                     value={props.editResponsibility}
                     onChange={(e) => props.setEditResponsibility(e.target.value)}
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 focus:outline-hidden"
                   />
-                </div>
-                <div>
-                  <label className="block text-xs font-bold text-amber-600 uppercase font-mono mb-1">PPSR End Date (Yellow Column)</label>
-                  <input
+                </Field>
+                <Field label="PPSR end date">
+                  <Input
                     type="date"
                     value={props.editPpsrEndDate}
                     onChange={(e) => props.setEditPpsrEndDate(e.target.value)}
-                    className="w-full bg-yellow-50 border border-yellow-200 rounded-xl px-3 py-2 text-xs font-bold text-amber-900 focus:outline-hidden focus:border-yellow-500"
                   />
-                </div>
+                </Field>
               </div>
 
-              <div className="bg-slate-50/50 p-4 rounded-2xl border border-slate-200 space-y-4">
-                <h4 className="text-xs font-black uppercase font-mono tracking-wide text-slate-800 border-b pb-2">
-                  Production vs Rejection Sizing
+              <Card className="space-y-4">
+                <h4 className="text-sm font-semibold text-ink border-b border-line pb-2">
+                  Production vs rejection sizing
                 </h4>
 
                 <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-xs font-bold text-slate-400 uppercase font-mono mb-1">Prod Qty (Before)</label>
-                    <input
+                  <Field label="Prod qty (before)">
+                    <Input
                       type="number"
                       value={props.editProdQtyBefore}
                       onChange={(e) => props.setEditProdQtyBefore(Math.max(0, Number(e.target.value)))}
-                      className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800"
                     />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-bold text-slate-400 uppercase font-mono mb-1">Rejected Qty (Before)</label>
-                    <input
+                  </Field>
+                  <Field label="Rejected qty (before)">
+                    <Input
                       type="number"
                       value={props.editRejectedQtyBefore}
                       onChange={(e) => props.setEditRejectedQtyBefore(Math.max(0, Number(e.target.value)))}
-                      className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800"
                     />
-                  </div>
+                  </Field>
                 </div>
 
                 <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-xs font-bold text-slate-400 uppercase font-mono mb-1">Prod Qty (After)</label>
-                    <input
+                  <Field label="Prod qty (after)">
+                    <Input
                       type="number"
                       value={props.editProdQtyAfter}
                       onChange={(e) => props.setEditProdQtyAfter(Math.max(0, Number(e.target.value)))}
-                      className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800"
                     />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-bold text-slate-400 uppercase font-mono mb-1">Rejected Qty (After)</label>
-                    <input
+                  </Field>
+                  <Field label="Rejected qty (after)">
+                    <Input
                       type="number"
                       value={props.editRejectedQtyAfter}
                       onChange={(e) => props.setEditRejectedQtyAfter(Math.max(0, Number(e.target.value)))}
-                      className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800"
                     />
-                  </div>
+                  </Field>
                 </div>
 
-                <div className="grid grid-cols-2 gap-4 pt-2 border-t border-slate-200/60">
-                  <div>
-                    <label className="block text-xs font-bold text-slate-400 uppercase font-mono mb-1">Monthly Cust Demand</label>
-                    <input
+                <div className="grid grid-cols-2 gap-4 pt-2 border-t border-line">
+                  <Field label="Monthly customer demand">
+                    <Input
                       type="number"
                       value={props.editCustDemandQtyMonth}
                       onChange={(e) => props.setEditCustDemandQtyMonth(Math.max(0, Number(e.target.value)))}
-                      className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800"
                     />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-bold text-slate-400 uppercase font-mono mb-1">Per Set Rejection Cost (â‚¹)</label>
-                    <input
+                  </Field>
+                  <Field label="Per set rejection cost (₹)">
+                    <Input
                       type="number"
                       value={props.editPerSetRejectionCost}
                       onChange={(e) => props.setEditPerSetRejectionCost(Math.max(0, Number(e.target.value)))}
-                      className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800"
                     />
-                  </div>
+                  </Field>
                 </div>
 
-                <div className="bg-slate-900 text-slate-300 p-4 rounded-xl space-y-1.5 text-xs font-mono">
+                <div className="bg-sunken border border-line p-4 rounded-md space-y-1.5 text-xs">
                   <div className="flex justify-between">
-                    <span>% Rej (Before):</span>
-                    <span className="text-red-400 font-bold">
+                    <span className="text-ink-muted">% rejection (before):</span>
+                    <span className="text-danger-ink font-semibold tabular-nums">
                       {(props.editProdQtyBefore > 0 ? (props.editRejectedQtyBefore / props.editProdQtyBefore * 100) : 0).toFixed(2)}%
                     </span>
                   </div>
                   <div className="flex justify-between">
-                    <span>% Rej (After):</span>
-                    <span className="text-emerald-400 font-bold">
+                    <span className="text-ink-muted">% rejection (after):</span>
+                    <span className="text-ok-ink font-semibold tabular-nums">
                       {(props.editProdQtyAfter > 0 ? (props.editRejectedQtyAfter / props.editProdQtyAfter * 100) : 0).toFixed(2)}%
                     </span>
                   </div>
-                  <div className="flex justify-between border-t border-slate-800 pt-1.5 mt-1.5 font-bold">
-                    <span className="text-white">PROJECTED SAVINGS / MONTH:</span>
-                    <span className="text-emerald-400">
-                      â‚¹{Math.round(
+                  <div className="flex justify-between border-t border-line pt-1.5 mt-1.5 font-semibold">
+                    <span className="text-ink">Projected savings / month:</span>
+                    <span className="text-ok-ink tabular-nums">
+                      ₹{Math.round(
                         Math.max(0,
                           (props.editProdQtyBefore > 0 ? (props.editRejectedQtyBefore / props.editProdQtyBefore) : 0) -
                           (props.editProdQtyAfter > 0 ? (props.editRejectedQtyAfter / props.editProdQtyAfter) : 0)
@@ -390,44 +354,33 @@ export function PpsrSystemModals(props: PpsrSystemModalsProps) {
                     </span>
                   </div>
                 </div>
-              </div>
+              </Card>
 
-              <div>
-                <label className="block text-xs font-bold text-slate-400 uppercase font-mono mb-1">Effectivity Results Summary</label>
-                <input
+              <Field label="Effectivity results summary">
+                <Input
                   type="text"
                   placeholder="e.g. Zero defects achieved after implementation."
                   value={props.editEffectivityText}
                   onChange={(e) => props.setEditEffectivityText(e.target.value)}
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs font-medium text-slate-800 focus:outline-hidden"
                 />
-              </div>
+              </Field>
 
-              <div>
-                <label className="block text-xs font-bold text-slate-400 uppercase font-mono mb-1">Remarks</label>
-                <textarea
+              <Field label="Remarks">
+                <Textarea
                   rows={2}
                   placeholder="Any additional feedback or validation results..."
                   value={props.editRemarks}
                   onChange={(e) => props.setEditRemarks(e.target.value)}
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs font-medium text-slate-800 focus:outline-hidden resize-none"
                 />
-              </div>
+              </Field>
 
-              <div className="flex space-x-3 shrink-0 pt-4 border-t border-slate-100 justify-end">
-                <button
-                  type="button"
-                  onClick={() => props.setEditingReport(null)}
-                  className="bg-slate-100 hover:bg-slate-200 text-slate-600 px-5 py-2.5 rounded-xl text-xs font-black uppercase font-mono tracking-wider transition"
-                >
+              <div className="flex gap-2 shrink-0 pt-4 border-t border-line justify-end">
+                <Button variant="secondary" onClick={() => props.setEditingReport(null)}>
                   Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="bg-emerald-600 hover:bg-emerald-700 text-white px-7 py-2.5 rounded-xl text-xs font-black uppercase font-mono tracking-wider transition"
-                >
-                  Save Metrics
-                </button>
+                </Button>
+                <Button type="submit" variant="primary">
+                  Save metrics
+                </Button>
               </div>
             </form>
           </div>

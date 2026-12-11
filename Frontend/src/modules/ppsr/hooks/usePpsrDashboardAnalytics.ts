@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import { PpsrReport } from '../../../types';
-import { DrillBreadcrumbItem, SFC_PALETTE } from '../../../dashboard/common/SfcPowerBiShared';
+import { DrillBreadcrumbItem, PPSR_CHART_TOKENS } from '../components/dashboard/PpsrChartCard';
 import {
   Pre2026PpsrHistoricalRow,
   SHORT_MONTH_NAMES,
@@ -224,7 +224,7 @@ export function usePpsrDashboardAnalytics(p: UsePpsrDashboardAnalyticsParams) {
       const isCurrentMonth = activeYear === currentCalYear && mIdx === currentCalMonth;
       return {
         monthIndex: mIdx, monthShort: shortName,
-        monthAxisLabel: isCurrentMonth ? `${shortName} â˜…` : shortName,
+        monthAxisLabel: isCurrentMonth ? `${shortName} *` : shortName,
         monthFull: `${shortName} ${activeYear}`, isCurrentMonth,
         openedCount: 0, closedCount: 0, netFlow: 0,
       };
@@ -407,26 +407,26 @@ export function usePpsrDashboardAnalytics(p: UsePpsrDashboardAnalyticsParams) {
     });
     const tot = filteredReports.length || 1;
     return Object.values(counts).sort((a, b) => b.value - a.value).map((item, idx) => ({
-      ...item, pct: Math.round((item.value / tot) * 100), color: SFC_PALETTE.categorical[idx % SFC_PALETTE.categorical.length]
+      ...item, pct: Math.round((item.value / tot) * 100), color: PPSR_CHART_TOKENS[idx % PPSR_CHART_TOKENS.length]
     }));
   }, [filteredReports]);
 
   const sixMDonutData = useMemo(() => {
     const pillars = [
-      { key: 'Man', label: 'Manpower', color: '#051C2C' },
-      { key: 'Machine', label: 'Machine / Jig', color: '#005EB8' },
-      { key: 'Material', label: 'Material', color: '#0D9488' },
-      { key: 'Method', label: 'Method / SOP', color: '#0284C7' },
-      { key: 'Milieu', label: 'Environment', color: '#D97706' },
-      { key: 'Measure', label: 'Measurement', color: '#475569' }
+      { key: 'Man', label: 'Manpower', color: 'var(--color-ink)' },
+      { key: 'Machine', label: 'Machine / Jig', color: 'var(--color-brand)' },
+      { key: 'Material', label: 'Material', color: 'var(--color-ok)' },
+      { key: 'Method', label: 'Method / SOP', color: 'var(--color-brand-strong)' },
+      { key: 'Milieu', label: 'Environment', color: 'var(--color-warn)' },
+      { key: 'Measure', label: 'Measurement', color: 'var(--color-ink-muted)' }
     ];
     return pillars.map(pil => ({ ...pil, value: filteredReports.filter(r => has6MCategory(r, pil.key)).length }));
   }, [filteredReports]);
 
   const statusDonutData = useMemo(() => [
-    { name: 'Closed', statusKey: 'Closed', value: closedCount, color: '#0D9488' },
-    { name: 'In-Progress', statusKey: 'In-Progress', value: inProgressCount, color: '#0284C7' },
-    { name: 'Open', statusKey: 'Open', value: openCount, color: '#D97706' }
+    { name: 'Closed', statusKey: 'Closed', value: closedCount, color: 'var(--color-ok)' },
+    { name: 'In-Progress', statusKey: 'In-Progress', value: inProgressCount, color: 'var(--color-brand)' },
+    { name: 'Open', statusKey: 'Open', value: openCount, color: 'var(--color-warn)' }
   ].filter(s => s.value > 0), [closedCount, inProgressCount, openCount]);
 
   const plantMatrixRows = useMemo(() => {

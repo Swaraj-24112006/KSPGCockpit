@@ -1,13 +1,14 @@
 import React, { useState } from 'react';
 import { StandardWorksheetRow } from '../../types';
 import { SAMPLE_STANDARD_WORKSHEET } from './components/tree/standardWorksheetData';
+import { Badge, Banner, Button, Card, EmptyState, Input, Select, Table, Td, Th, Tr } from '../../ui';
+import { cx } from '../../lib/cx';
 import {
-  Table,
+  Table as TableIcon,
   Plus,
   Trash2,
   Zap,
-  CheckCircle2,
-  Sparkles,
+  FileSpreadsheet,
   Flame
 } from 'lucide-react';
 
@@ -28,8 +29,6 @@ export const StandardWorksheetEditor: React.FC<StandardWorksheetEditorProps> = (
   onChange,
   onAutoGenerateTree,
   isEditable = true,
-  compact = false,
-  onSyncRealtimeChange,
   realtimeSync = true
 }) => {
   const [successMessage, setSuccessMessage] = useState<string>('');
@@ -79,7 +78,7 @@ export const StandardWorksheetEditor: React.FC<StandardWorksheetEditorProps> = (
     if (onAutoGenerateTree) {
       onAutoGenerateTree(SAMPLE_STANDARD_WORKSHEET);
     }
-    setSuccessMessage('Sample standard worksheet loaded and Elimination Tree generated!');
+    setSuccessMessage('Sample standard worksheet loaded and elimination tree generated.');
     setTimeout(() => setSuccessMessage(''), 3500);
   };
 
@@ -96,7 +95,7 @@ export const StandardWorksheetEditor: React.FC<StandardWorksheetEditorProps> = (
   const handleTriggerAutoGenerate = () => {
     if (onAutoGenerateTree) {
       onAutoGenerateTree(worksheet);
-      setSuccessMessage('âš¡ Elimination Tree automatically generated from worksheet rows!');
+      setSuccessMessage('Elimination tree generated from worksheet rows.');
       setTimeout(() => setSuccessMessage(''), 3500);
     }
   };
@@ -106,329 +105,249 @@ export const StandardWorksheetEditor: React.FC<StandardWorksheetEditorProps> = (
   const pendingCount = worksheet.filter(r => r.status === 'pending' || r.status === 'suspect').length;
 
   return (
-    <div className="space-y-4 font-sans select-none text-slate-800" id="standard-worksheet-container">
-      {/* Header & Control Bar */}
-      <div className="bg-white border border-slate-300 rounded-2xl p-4 shadow-2xs flex flex-col md:flex-row md:items-center justify-between gap-3">
-        <div className="flex items-center space-x-3">
-          <div className="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center font-black shadow-xs shrink-0">
-            <Table className="w-5 h-5" />
+    <div className="space-y-4 select-none text-ink" id="standard-worksheet-container">
+      <Card className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <div className="w-9 h-9 rounded-md bg-brand-tint text-brand-ink flex items-center justify-center shrink-0">
+            <TableIcon className="w-5 h-5" />
           </div>
           <div>
-            <div className="flex items-center space-x-2">
-              <span className="bg-indigo-100 text-indigo-800 text-xs font-black uppercase font-mono px-2 py-0.5 rounded-md">
-                Standard Worksheet
-              </span>
-              <span className="text-xs font-mono text-slate-500 font-bold">
-                Process Parameters &amp; Verification Matrix
+            <div className="flex items-center gap-2">
+              <Badge tone="info">Standard worksheet</Badge>
+              <span className="text-xs text-ink-muted">
+                Process parameters &amp; verification matrix
               </span>
             </div>
-            <h3 className="text-base font-black text-slate-900 uppercase tracking-tight">
-              Standard Work Elements &amp; Elimination Inputs
+            <h3 className="text-base font-semibold text-ink mt-0.5">
+              Standard work elements &amp; elimination inputs
             </h3>
           </div>
         </div>
 
-        {/* Action Controls */}
         <div className="flex flex-wrap items-center gap-2">
-          {/* Summary counters */}
-          <div className="flex items-center space-x-1.5 text-xs font-mono font-bold bg-slate-100 px-3 py-1.5 rounded-xl border border-slate-200">
-            <span className="text-emerald-700 font-extrabold">{eliminatedCount} Eliminated âŒ</span>
-            <span className="text-slate-300">|</span>
-            <span className="text-red-700 font-extrabold">{targetCount} Red X ðŸŽ¯</span>
-            <span className="text-slate-300">|</span>
-            <span className="text-amber-700 font-extrabold">{pendingCount} Pending</span>
+          <div className="flex items-center gap-1.5 text-xs font-medium bg-sunken px-3 py-1.5 rounded-md border border-line">
+            <span className="text-ok-ink">{eliminatedCount} eliminated</span>
+            <span className="text-line">|</span>
+            <span className="text-danger-ink">{targetCount} Red X</span>
+            <span className="text-line">|</span>
+            <span className="text-warn-ink">{pendingCount} pending</span>
           </div>
 
           {isEditable && (
             <>
-              <button
-                type="button"
-                onClick={handleAddRow}
-                className="bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-mono font-bold px-3 py-1.5 rounded-xl flex items-center space-x-1.5 transition cursor-pointer shadow-xs"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                <span>Add Element Row</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={handleTriggerAutoGenerate}
-                className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-mono font-bold px-3.5 py-1.5 rounded-xl flex items-center space-x-1.5 transition cursor-pointer shadow-xs animate-pulse"
-                title="Generate Elimination Tree from these worksheet rows"
-              >
-                <Zap className="w-3.5 h-3.5" />
-                <span>Auto-Generate Tree âš¡</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={handleLoadSample}
-                className="bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-mono font-bold px-3 py-1.5 rounded-xl flex items-center space-x-1.5 transition cursor-pointer border border-slate-300"
-                title="Load standard worksheet sample"
-              >
-                <Sparkles className="w-3.5 h-3.5 text-amber-500" />
-                <span>Load Sample</span>
-              </button>
-
+              <Button size="sm" variant="primary" icon={Plus} onClick={handleAddRow}>
+                Add element row
+              </Button>
+              <Button size="sm" variant="secondary" icon={Zap} onClick={handleTriggerAutoGenerate}>
+                Generate tree
+              </Button>
+              <Button size="sm" variant="secondary" icon={FileSpreadsheet} onClick={handleLoadSample}>
+                Load sample
+              </Button>
               {worksheet.length > 0 && (
-                <button
-                  type="button"
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  icon={Trash2}
+                  aria-label="Clear worksheet"
                   onClick={handleClearWorksheet}
-                  className="bg-slate-100 hover:bg-rose-50 text-slate-500 hover:text-rose-600 text-xs font-mono font-bold px-2.5 py-1.5 rounded-xl transition cursor-pointer border border-slate-200"
-                  title="Clear worksheet"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                </button>
+                />
               )}
             </>
           )}
         </div>
-      </div>
+      </Card>
 
-      {/* Success Notification Alert */}
       {successMessage && (
-        <div className="bg-emerald-50 border border-emerald-300 text-emerald-900 text-xs font-mono font-bold p-3 rounded-xl flex items-center space-x-2 animate-fade-in">
-          <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-          <span>{successMessage}</span>
-        </div>
+        <Banner tone="ok">{successMessage}</Banner>
       )}
 
-      {/* Standard Worksheet Table */}
-      <div className="border border-slate-300 rounded-2xl overflow-hidden bg-white shadow-xs">
-        <div className="overflow-x-auto">
-          <table className="w-full text-xs font-mono border-collapse">
-            <thead className="bg-slate-900 text-white font-black text-xs border-b border-slate-800">
-              <tr>
-                <th className="p-2.5 text-center w-14">Op #</th>
-                <th className="p-2.5 text-left w-52">Work Element / Parameter</th>
-                <th className="p-2.5 text-left w-36">Category</th>
-                <th className="p-2.5 text-left w-48">Standard Spec / Tolerance</th>
-                <th className="p-2.5 text-left w-44 bg-emerald-950/90 text-emerald-200">BOB Observed (Good)</th>
-                <th className="p-2.5 text-left w-44 bg-rose-950/90 text-rose-200">WOW Observed (Bad)</th>
-                <th className="p-2.5 text-center w-36">Verification Status</th>
-                <th className="p-2.5 text-left">Findings / Elimination Rationale</th>
-                {isEditable && <th className="p-2.5 text-center w-12 bg-slate-900">Act</th>}
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-200 text-slate-800">
-              {worksheet.length === 0 ? (
-                <tr>
-                  <td colSpan={isEditable ? 9 : 8} className="p-8 text-center bg-slate-50/50">
-                    <div className="max-w-md mx-auto space-y-3">
-                      <div className="w-12 h-12 rounded-full bg-slate-200 text-slate-500 mx-auto flex items-center justify-center">
-                        <Table className="w-6 h-6" />
+      <Table>
+        <thead>
+          <tr>
+            <Th className="text-center w-16">Op #</Th>
+            <Th className="w-52">Work element / parameter</Th>
+            <Th className="w-36">Category</Th>
+            <Th className="w-48">Standard spec / tolerance</Th>
+            <Th className="w-44 text-ok-ink">BOB observed (good)</Th>
+            <Th className="w-44 text-danger-ink">WOW observed (bad)</Th>
+            <Th className="text-center w-36">Verification status</Th>
+            <Th>Findings / elimination rationale</Th>
+            {isEditable && <Th className="text-center w-12">Act</Th>}
+          </tr>
+        </thead>
+        <tbody>
+          {worksheet.length === 0 ? (
+            <tr>
+              <td colSpan={isEditable ? 9 : 8} className="p-4">
+                <EmptyState
+                  title="Standard worksheet is blank"
+                  body='Add rows to log process parameters and observations, or click "Load sample" to test with fuel pump data.'
+                  action={
+                    isEditable ? (
+                      <div className="flex items-center gap-2">
+                        <Button size="sm" variant="primary" icon={Plus} onClick={handleAddRow}>
+                          Add first element
+                        </Button>
+                        <Button size="sm" variant="secondary" icon={FileSpreadsheet} onClick={handleLoadSample}>
+                          Load sample
+                        </Button>
                       </div>
-                      <p className="text-xs font-bold font-mono text-slate-600">
-                        Standard Worksheet is currently blank.
-                      </p>
-                      <p className="text-xs text-slate-400">
-                        Add rows to log process parameters and observations, or click &quot;Load Sample&quot; to test with high-pressure fuel pump data.
-                      </p>
-                      {isEditable && (
-                        <div className="flex items-center justify-center gap-2 pt-2">
-                          <button
-                            type="button"
-                            onClick={handleAddRow}
-                            className="bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-mono font-bold px-3.5 py-1.5 rounded-xl inline-flex items-center space-x-1.5 transition"
-                          >
-                            <Plus className="w-3.5 h-3.5" />
-                            <span>Add First Element</span>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={handleLoadSample}
-                            className="bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs font-mono font-bold px-3.5 py-1.5 rounded-xl inline-flex items-center space-x-1.5 transition"
-                          >
-                            <Sparkles className="w-3.5 h-3.5 text-amber-600" />
-                            <span>Load Sample</span>
-                          </button>
-                        </div>
-                      )}
+                    ) : undefined
+                  }
+                />
+              </td>
+            </tr>
+          ) : (
+            worksheet.map((row, idx) => (
+              <Tr
+                key={row.id || idx}
+                status={row.status === 'target' ? 'danger' : row.status === 'eliminated' ? 'ok' : undefined}
+              >
+                <Td className="text-center font-code font-semibold text-ink">
+                  {isEditable ? (
+                    <Input
+                      type="text"
+                      value={row.stepNo}
+                      onChange={(e) => handleUpdateRow(idx, { stepNo: e.target.value })}
+                      placeholder="OP 10"
+                      className="text-center font-code"
+                    />
+                  ) : (
+                    row.stepNo
+                  )}
+                </Td>
+
+                <Td>
+                  {isEditable ? (
+                    <Input
+                      type="text"
+                      value={row.operationName}
+                      onChange={(e) => handleUpdateRow(idx, { operationName: e.target.value })}
+                      placeholder="Element / parameter..."
+                    />
+                  ) : (
+                    <div className="flex items-center gap-1.5">
+                      {row.status === 'target' && <Flame className="w-3.5 h-3.5 text-danger shrink-0" />}
+                      <span className="font-semibold text-ink">{row.operationName}</span>
                     </div>
-                  </td>
-                </tr>
-              ) : (
-                worksheet.map((row, idx) => (
-                  <tr
-                    key={row.id || idx}
-                    className={`hover:bg-slate-50/80 transition ${
-                      row.status === 'target'
-                        ? 'bg-rose-50/90 font-medium'
-                        : row.status === 'eliminated'
-                        ? 'bg-slate-50/40'
-                        : ''
-                    }`}
-                  >
-                    {/* Step No */}
-                    <td className="p-2.5 text-center font-bold text-slate-900 border-r border-slate-200 bg-slate-100/50">
-                      {isEditable ? (
-                        <input
-                          type="text"
-                          value={row.stepNo}
-                          onChange={(e) => handleUpdateRow(idx, { stepNo: e.target.value })}
-                          placeholder="OP 10"
-                          className="w-full text-center bg-white border border-slate-300 rounded px-1 py-0.5 font-mono font-bold text-slate-900 text-xs"
-                        />
-                      ) : (
-                        row.stepNo
-                      )}
-                    </td>
+                  )}
+                </Td>
 
-                    {/* Work Element Name */}
-                    <td className="p-2.5 border-r border-slate-200">
-                      {isEditable ? (
-                        <input
-                          type="text"
-                          value={row.operationName}
-                          onChange={(e) => handleUpdateRow(idx, { operationName: e.target.value })}
-                          placeholder="Element / Parameter..."
-                          className="w-full bg-white border border-slate-300 rounded px-2 py-1 font-bold text-slate-900 text-xs"
-                        />
-                      ) : (
-                        <div className="flex items-center space-x-1.5">
-                          {row.status === 'target' && <Flame className="w-3.5 h-3.5 text-red-600 shrink-0 animate-pulse" />}
-                          <span className="font-bold text-slate-900">{row.operationName}</span>
-                        </div>
-                      )}
-                    </td>
+                <Td>
+                  {isEditable ? (
+                    <Select
+                      value={row.category}
+                      onChange={(e) => handleUpdateRow(idx, { category: e.target.value as any })}
+                    >
+                      <option value="measurement">Measurement (ΔM)</option>
+                      <option value="assembly">Assembly process</option>
+                      <option value="component">Child part</option>
+                      <option value="parameter">Machine param</option>
+                    </Select>
+                  ) : (
+                    <Badge tone="neutral">{row.category}</Badge>
+                  )}
+                </Td>
 
-                    {/* Category */}
-                    <td className="p-2.5 border-r border-slate-200">
-                      {isEditable ? (
-                        <select
-                          value={row.category}
-                          onChange={(e) => handleUpdateRow(idx, { category: e.target.value as any })}
-                          className="w-full bg-white border border-slate-300 rounded px-1.5 py-1 text-xs font-bold text-slate-800"
-                        >
-                          <option value="measurement">ðŸ“ Measurement (Î”M)</option>
-                          <option value="assembly">ðŸ”§ Assembly Process</option>
-                          <option value="component">ðŸ”© Child Part</option>
-                          <option value="parameter">âš™ï¸ Machine Param</option>
-                        </select>
-                      ) : (
-                        <span className={`inline-block px-2 py-0.5 rounded text-xs font-bold uppercase ${
-                          row.category === 'measurement' ? 'bg-blue-100 text-blue-800' :
-                          row.category === 'assembly' ? 'bg-amber-100 text-amber-800' :
-                          row.category === 'component' ? 'bg-purple-100 text-purple-800' :
-                          'bg-slate-100 text-slate-800'
-                        }`}>
-                          {row.category}
-                        </span>
-                      )}
-                    </td>
+                <Td>
+                  {isEditable ? (
+                    <Input
+                      type="text"
+                      value={row.standardSpec}
+                      onChange={(e) => handleUpdateRow(idx, { standardSpec: e.target.value })}
+                      placeholder="e.g. 25 ± 2 Nm / spec"
+                    />
+                  ) : (
+                    <span className="text-ink-muted">{row.standardSpec || '—'}</span>
+                  )}
+                </Td>
 
-                    {/* Standard Spec */}
-                    <td className="p-2.5 border-r border-slate-200">
-                      {isEditable ? (
-                        <input
-                          type="text"
-                          value={row.standardSpec}
-                          onChange={(e) => handleUpdateRow(idx, { standardSpec: e.target.value })}
-                          placeholder="e.g. 25 Â± 2 Nm / Spec"
-                          className="w-full bg-white border border-slate-300 rounded px-2 py-1 text-slate-800 text-xs"
-                        />
-                      ) : (
-                        <span className="text-slate-700">{row.standardSpec || 'â€”'}</span>
-                      )}
-                    </td>
+                <Td className="bg-ok-tint/20">
+                  {isEditable ? (
+                    <Input
+                      type="text"
+                      value={row.bobObserved}
+                      onChange={(e) => handleUpdateRow(idx, { bobObserved: e.target.value })}
+                      placeholder="e.g. 215 bar (Good)"
+                    />
+                  ) : (
+                    <span className="text-ok-ink font-medium">{row.bobObserved || '—'}</span>
+                  )}
+                </Td>
 
-                    {/* BOB Observed */}
-                    <td className="p-2.5 border-r border-slate-200 bg-emerald-50/40">
-                      {isEditable ? (
-                        <input
-                          type="text"
-                          value={row.bobObserved}
-                          onChange={(e) => handleUpdateRow(idx, { bobObserved: e.target.value })}
-                          placeholder="e.g. 215 bar (Good)"
-                          className="w-full bg-white border border-emerald-300 rounded px-2 py-1 text-emerald-800 font-bold text-xs"
-                        />
-                      ) : (
-                        <span className="text-emerald-800 font-bold">{row.bobObserved || 'â€”'}</span>
-                      )}
-                    </td>
+                <Td className="bg-danger-tint/20">
+                  {isEditable ? (
+                    <Input
+                      type="text"
+                      value={row.wowObserved}
+                      onChange={(e) => handleUpdateRow(idx, { wowObserved: e.target.value })}
+                      placeholder="e.g. 142 bar (Bad)"
+                    />
+                  ) : (
+                    <span className="text-danger-ink font-medium">{row.wowObserved || '—'}</span>
+                  )}
+                </Td>
 
-                    {/* WOW Observed */}
-                    <td className="p-2.5 border-r border-slate-200 bg-rose-50/40">
-                      {isEditable ? (
-                        <input
-                          type="text"
-                          value={row.wowObserved}
-                          onChange={(e) => handleUpdateRow(idx, { wowObserved: e.target.value })}
-                          placeholder="e.g. 142 bar (Bad)"
-                          className="w-full bg-white border border-rose-300 rounded px-2 py-1 text-rose-800 font-bold text-xs"
-                        />
-                      ) : (
-                        <span className="text-rose-800 font-bold">{row.wowObserved || 'â€”'}</span>
-                      )}
-                    </td>
+                <Td className="text-center">
+                  {isEditable ? (
+                    <Select
+                      value={row.status}
+                      onChange={(e) => handleUpdateRow(idx, { status: e.target.value as any })}
+                    >
+                      <option value="eliminated">Eliminated (OK)</option>
+                      <option value="target">Red X target</option>
+                      <option value="suspect">Suspect</option>
+                      <option value="pending">Pending</option>
+                    </Select>
+                  ) : (
+                    <Badge
+                      tone={
+                        row.status === 'eliminated'
+                          ? 'info'
+                          : row.status === 'target'
+                          ? 'danger'
+                          : row.status === 'suspect'
+                          ? 'warn'
+                          : 'neutral'
+                      }
+                    >
+                      {row.status === 'eliminated' ? 'Eliminated' :
+                       row.status === 'target' ? 'Red X' :
+                       row.status === 'suspect' ? 'Suspect' : 'Pending'}
+                    </Badge>
+                  )}
+                </Td>
 
-                    {/* Verification Status */}
-                    <td className="p-2.5 text-center border-r border-slate-200">
-                      {isEditable ? (
-                        <select
-                          value={row.status}
-                          onChange={(e) => handleUpdateRow(idx, { status: e.target.value as any })}
-                          className={`w-full border rounded px-2 py-1 text-xs font-black uppercase text-center ${
-                            row.status === 'eliminated' ? 'bg-blue-100 text-blue-900 border-blue-400' :
-                            row.status === 'target' ? 'bg-red-600 text-white border-red-700 animate-pulse' :
-                            row.status === 'suspect' ? 'bg-amber-100 text-amber-900 border-amber-400' :
-                            'bg-slate-100 text-slate-700 border-slate-300'
-                          }`}
-                        >
-                          <option value="eliminated">âŒ Eliminated (OK)</option>
-                          <option value="target">ðŸŽ¯ Red X Target</option>
-                          <option value="suspect">ðŸ” Suspect</option>
-                          <option value="pending">â³ Pending</option>
-                        </select>
-                      ) : (
-                        <span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-black uppercase ${
-                          row.status === 'eliminated' ? 'bg-blue-100 text-blue-900' :
-                          row.status === 'target' ? 'bg-red-600 text-white' :
-                          row.status === 'suspect' ? 'bg-amber-100 text-amber-900' :
-                          'bg-slate-100 text-slate-700'
-                        }`}>
-                          {row.status === 'eliminated' ? 'âŒ Eliminated' :
-                           row.status === 'target' ? 'ðŸŽ¯ Red X' :
-                           row.status === 'suspect' ? 'ðŸ” Suspect' : 'â³ Pending'}
-                        </span>
-                      )}
-                    </td>
+                <Td>
+                  {isEditable ? (
+                    <Input
+                      type="text"
+                      value={row.notes || ''}
+                      onChange={(e) => handleUpdateRow(idx, { notes: e.target.value })}
+                      placeholder="Evidence, notes, elimination rationale..."
+                    />
+                  ) : (
+                    <span className="text-ink-muted text-xs">{row.notes || '—'}</span>
+                  )}
+                </Td>
 
-                    {/* Findings & Notes */}
-                    <td className="p-2.5">
-                      {isEditable ? (
-                        <input
-                          type="text"
-                          value={row.notes || ''}
-                          onChange={(e) => handleUpdateRow(idx, { notes: e.target.value })}
-                          placeholder="Evidence, measurement notes, elimination reason..."
-                          className="w-full bg-white border border-slate-300 rounded px-2 py-1 text-slate-700 text-xs"
-                        />
-                      ) : (
-                        <span className="text-slate-600 text-xs">{row.notes || 'â€”'}</span>
-                      )}
-                    </td>
-
-                    {/* Act Delete */}
-                    {isEditable && (
-                      <td className="p-2 text-center align-middle">
-                        <button
-                          type="button"
-                          onClick={() => handleRemoveRow(idx)}
-                          className="text-slate-400 hover:text-red-600 transition p-1 cursor-pointer"
-                          title="Delete row"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      </td>
-                    )}
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
+                {isEditable && (
+                  <Td className="text-center">
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      icon={Trash2}
+                      aria-label="Delete row"
+                      onClick={() => handleRemoveRow(idx)}
+                    />
+                  </Td>
+                )}
+              </Tr>
+            ))
+          )}
+        </tbody>
+      </Table>
     </div>
   );
 };

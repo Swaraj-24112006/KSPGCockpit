@@ -1,6 +1,8 @@
 import React from 'react';
-import { PsqComponentSearchData, PsqChildPartSwapItem } from '../../types';
-import { Target, Flame, GitFork, Printer, Sparkles, CheckCircle2, XCircle } from 'lucide-react';
+import { PsqComponentSearchData } from '../../types';
+import { Target, Flame, GitFork } from 'lucide-react';
+import { Badge, Button, Card } from '../../ui';
+import { cx } from '../../lib/cx';
 
 interface PsqGraphicTreeProps {
   swapData: PsqComponentSearchData;
@@ -14,7 +16,6 @@ interface PsqGraphicTreeProps {
 export const PsqGraphicTree: React.FC<PsqGraphicTreeProps> = ({
   swapData,
   activeStageFocus = 'all',
-  compact = false,
   isEditable = false,
   onOpenStage,
   onToggleNode
@@ -27,248 +28,204 @@ export const PsqGraphicTree: React.FC<PsqGraphicTreeProps> = ({
   const targetPart = childParts.find(p => p.isDefective || p.status === 'target');
 
   return (
-    <div className="bg-white border-2 border-slate-200 rounded-2xl p-3.5 sm:p-4 shadow-2xs space-y-3.5 text-slate-900 font-sans" id="psq-graphic-elimination-tree">
-      
-      {/* Header Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-2 border-b border-slate-200 gap-2">
-        <div className="flex items-center space-x-2">
-          <div className="w-6 h-6 rounded-lg bg-slate-950 text-white flex items-center justify-center font-bold shadow-2xs">
-            <GitFork className="w-3.5 h-3.5 text-emerald-400" />
+    <Card className="space-y-3.5 text-ink" id="psq-graphic-elimination-tree">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-2.5 border-b border-line gap-2">
+        <div className="flex items-center gap-2">
+          <div className="w-6 h-6 rounded-md bg-brand-tint text-brand-ink flex items-center justify-center">
+            <GitFork className="w-3.5 h-3.5" strokeWidth={1.75} />
           </div>
-          <div>
-            <h3 className="text-xs sm:text-sm font-black uppercase tracking-wider font-mono text-slate-900 flex items-center gap-1.5">
-              <span>PSQ Elimination Tree Canvas</span>
-              {isEditable && (
-                <span className="bg-indigo-50 text-indigo-700 border border-indigo-200 text-xs font-bold px-1.5 py-0.2 rounded">
-                  Interactive
-                </span>
-              )}
-            </h3>
-          </div>
+          <h3 className="text-sm font-semibold text-ink flex items-center gap-2">
+            <span>PSQ elimination tree canvas</span>
+            {isEditable && <Badge tone="info">Interactive</Badge>}
+          </h3>
         </div>
 
-        {/* Legend */}
-        <div className="flex flex-wrap items-center gap-1.5 text-xs font-mono">
-          <span className="bg-sky-50 text-sky-900 border border-sky-300 px-2 py-0.5 rounded-lg font-bold text-xs flex items-center gap-1">
-            <span className="text-sky-600 font-black">/</span> Slash = Eliminated
-          </span>
-          <span className="bg-amber-100 text-amber-950 border border-amber-400 px-2 py-0.5 rounded-lg font-bold text-xs flex items-center gap-1">
-            <Flame className="w-2.5 h-2.5 text-amber-600" /> Gold = Red X
-          </span>
+        <div className="flex flex-wrap items-center gap-1.5 text-xs">
+          <Badge tone="info">/ Slash = Eliminated</Badge>
+          <Badge tone="warn">Red X = Root cause</Badge>
         </div>
       </div>
 
-      {/* ========================================================================= */}
-      {/* TREE PURE WHITE CANVAS CONTAINER */}
-      {/* ========================================================================= */}
-      <div className="bg-white border border-slate-200 rounded-xl p-4 sm:p-6 flex flex-col items-center overflow-x-auto min-w-[320px] select-none">
-        
-        {/* LEVEL 0: ROOT Mone(Y) */}
+      <div className="bg-surface border border-line rounded-lg p-4 sm:p-6 flex flex-col items-center overflow-x-auto min-w-[320px] select-none">
         <div className="flex flex-col items-center">
-          <div className="px-6 py-2.5 bg-slate-950 text-white font-black font-mono text-sm rounded-2xl border-2 border-slate-800 shadow-md tracking-wider flex items-center space-x-2">
-            <span>Mone(Y) : Total Defect Variation</span>
+          <div className="px-5 py-2.5 bg-brand text-white font-semibold text-sm rounded-lg border border-brand-strong flex items-center gap-2">
+            <span>Mone(Y): Total defect variation</span>
           </div>
-          <span className="text-xs font-mono text-slate-500 mt-1 font-bold">
-            {swapData.productName || 'Final Assembled Unit'} ({swapData.testResultSpecification || 'Output Spec'})
+          <span className="text-xs text-ink-muted mt-1 font-medium">
+            {swapData.productName || 'Final assembled unit'} ({swapData.testResultSpecification || 'Output spec'})
           </span>
-          
-          {/* Vertical Stem Down */}
-          <div className="w-0.5 h-6 bg-slate-800"></div>
+          <div className="w-0.5 h-6 bg-control" />
         </div>
 
-        {/* LEVEL 1: Delta M and Delta P */}
         <div className="w-full max-w-xl flex flex-col items-center">
-          {/* Horizontal Branch Bar */}
-          <div className="w-64 sm:w-72 h-0.5 bg-slate-800 relative">
-            <div className="absolute left-0 top-0 w-0.5 h-6 bg-slate-800"></div>
-            <div className="absolute right-0 top-0 w-0.5 h-6 bg-slate-800"></div>
+          <div className="w-64 sm:w-72 h-0.5 bg-control relative">
+            <div className="absolute left-0 top-0 w-0.5 h-6 bg-control" />
+            <div className="absolute right-0 top-0 w-0.5 h-6 bg-control" />
           </div>
 
           <div className="flex items-start justify-between w-full max-w-[420px] pt-6 gap-6 sm:gap-10">
-            
-            {/* LEFT: Delta M (Measurement) */}
             <div className="flex flex-col items-center flex-1">
-              <div 
+              <div
                 onClick={() => isEditable && onToggleNode && onToggleNode('deltaM')}
-                className={`relative px-4 py-3 rounded-2xl font-mono text-xs font-black border-2 text-center w-full transition shadow-xs ${
-                  isEditable ? 'cursor-pointer hover:scale-105' : ''
-                } ${
+                className={cx(
+                  'relative px-4 py-3 rounded-lg text-xs font-semibold border-2 text-center w-full transition-colors',
+                  isEditable && 'cursor-pointer',
                   deltaM === 'eliminated'
-                    ? 'bg-sky-50 text-sky-950 border-sky-400'
+                    ? 'bg-brand-tint text-brand-ink border-brand/40'
                     : deltaM === 'target'
-                    ? 'bg-rose-100 text-rose-950 border-rose-500 ring-4 ring-rose-200'
-                    : 'bg-white text-slate-700 border-slate-300'
-                }`}
+                    ? 'bg-danger-tint text-danger-ink border-danger'
+                    : 'bg-surface text-ink border-line'
+                )}
               >
-                <span className="text-sm sm:text-base font-black">&Delta;M</span>
-                <span className="block text-xs font-medium text-slate-600 mt-0.5">Measurement System</span>
-
-                {/* Clean Diagonal Slash if eliminated */}
+                <span className="text-sm font-semibold">&Delta;M</span>
+                <span className="block text-xs font-normal text-ink-muted mt-0.5">Measurement system</span>
                 {deltaM === 'eliminated' && (
-                  <svg className="absolute inset-0 w-full h-full pointer-events-none stroke-sky-700 stroke-2">
+                  <svg className="absolute inset-0 w-full h-full pointer-events-none stroke-brand stroke-2">
                     <line x1="6" y1="88%" x2="94%" y2="12%" />
                   </svg>
                 )}
               </div>
 
-              <span className={`text-xs font-mono mt-1.5 font-bold ${
-                deltaM === 'eliminated' ? 'text-sky-700' : deltaM === 'target' ? 'text-rose-700' : 'text-slate-400'
-              }`}>
-                {deltaM === 'eliminated' ? 'âœ… Eliminated (Repeatable)' : deltaM === 'target' ? 'ðŸš¨ Measurement Defect' : 'Stage 0 Testing'}
+              <span className={cx(
+                'text-xs mt-1.5 font-medium',
+                deltaM === 'eliminated' ? 'text-brand-ink' : deltaM === 'target' ? 'text-danger-ink' : 'text-ink-muted'
+              )}>
+                {deltaM === 'eliminated' ? 'Eliminated (repeatable)' : deltaM === 'target' ? 'Measurement defect' : 'Stage 0 testing'}
               </span>
 
               {onOpenStage && (
                 <button
                   type="button"
                   onClick={() => onOpenStage(0)}
-                  className="mt-1 text-xs text-indigo-600 hover:text-indigo-800 underline font-mono cursor-pointer font-bold"
+                  className="mt-1 text-xs text-brand-ink hover:underline cursor-pointer font-medium"
                 >
-                  Stage 0 Card &rarr;
+                  Stage 0 card &rarr;
                 </button>
               )}
             </div>
 
-            {/* RIGHT: Delta P (Process & Product) */}
             <div className="flex flex-col items-center flex-1">
-              <div 
+              <div
                 onClick={() => isEditable && onToggleNode && onToggleNode('deltaP')}
-                className={`px-4 py-3 rounded-2xl font-mono text-xs font-black border-2 text-center w-full transition shadow-xs ${
-                  isEditable ? 'cursor-pointer hover:scale-105' : ''
-                } ${
+                className={cx(
+                  'px-4 py-3 rounded-lg text-xs font-semibold border-2 text-center w-full transition-colors',
+                  isEditable && 'cursor-pointer',
                   deltaP === 'active'
-                    ? 'bg-violet-50 text-violet-950 border-violet-500 ring-2 ring-violet-200'
-                    : 'bg-white text-slate-500 border-slate-300'
-                }`}
+                    ? 'bg-brand-tint text-brand-ink border-brand'
+                    : 'bg-surface text-ink-muted border-line'
+                )}
               >
-                <span className="text-sm sm:text-base font-black">&Delta;P</span>
-                <span className="block text-xs font-medium text-slate-600 mt-0.5">Process &amp; Product</span>
+                <span className="text-sm font-semibold">&Delta;P</span>
+                <span className="block text-xs font-normal text-ink-muted mt-0.5">Process &amp; product</span>
               </div>
 
-              <span className={`text-xs font-mono mt-1.5 font-bold ${
-                deltaP === 'active' ? 'text-violet-700' : 'text-slate-400'
-              }`}>
-                {deltaP === 'active' ? 'âš¡ Active Problem Branch' : 'Pending'}
+              <span className={cx('text-xs mt-1.5 font-medium', deltaP === 'active' ? 'text-brand-ink' : 'text-ink-muted')}>
+                {deltaP === 'active' ? 'Active problem branch' : 'Pending'}
               </span>
 
-              {/* Stem Down from Delta P to Stage 1 */}
               {(activeStageFocus === 'all' || activeStageFocus === 'stage1' || activeStageFocus === 'stage2') && (
-                <div className="w-0.5 h-6 bg-slate-800 mt-2"></div>
+                <div className="w-0.5 h-6 bg-control mt-2" />
               )}
             </div>
-
           </div>
         </div>
 
-        {/* LEVEL 2: Under Delta P -> Parts vs Assembly Process */}
         {(activeStageFocus === 'all' || activeStageFocus === 'stage1' || activeStageFocus === 'stage2') && (
           <div className="w-full max-w-xl flex flex-col items-center -mt-2">
-            {/* Horizontal Branch Bar */}
-            <div className="w-72 sm:w-80 h-0.5 bg-slate-800 relative">
-              <div className="absolute left-0 top-0 w-0.5 h-6 bg-slate-800"></div>
-              <div className="absolute right-0 top-0 w-0.5 h-6 bg-slate-800"></div>
+            <div className="w-72 sm:w-80 h-0.5 bg-control relative">
+              <div className="absolute left-0 top-0 w-0.5 h-6 bg-control" />
+              <div className="absolute right-0 top-0 w-0.5 h-6 bg-control" />
             </div>
 
             <div className="flex items-start justify-between w-full max-w-[460px] pt-6 gap-6 sm:gap-10">
-              
-              {/* LEFT: Parts (Product) */}
               <div className="flex flex-col items-center flex-1">
-                <div 
+                <div
                   onClick={() => isEditable && onToggleNode && onToggleNode('parts')}
-                  className={`px-4 py-3 rounded-2xl font-mono text-xs font-black border-2 text-center w-full transition shadow-xs ${
-                    isEditable ? 'cursor-pointer hover:scale-105' : ''
-                  } ${
+                  className={cx(
+                    'px-4 py-3 rounded-lg text-xs font-semibold border-2 text-center w-full transition-colors',
+                    isEditable && 'cursor-pointer',
                     parts === 'active'
-                      ? 'bg-emerald-50 text-emerald-950 border-emerald-600 ring-2 ring-emerald-200'
-                      : 'bg-white text-slate-600 border-slate-300'
-                  }`}
+                      ? 'bg-ok-tint text-ok-ink border-ok'
+                      : 'bg-surface text-ink-muted border-line'
+                  )}
                 >
-                  <span className="text-sm sm:text-base font-black">Child Parts</span>
-                  <span className="block text-xs font-medium text-slate-600 mt-0.5">Component Matrix</span>
+                  <span className="text-sm font-semibold">Child parts</span>
+                  <span className="block text-xs font-normal text-ink-muted mt-0.5">Component matrix</span>
                 </div>
 
-                <span className={`text-xs font-mono mt-1.5 font-bold ${
-                  parts === 'active' ? 'text-emerald-700' : 'text-slate-400'
-                }`}>
-                  {parts === 'active' ? 'âš¡ Active to Stage 2' : 'Pending'}
+                <span className={cx('text-xs mt-1.5 font-medium', parts === 'active' ? 'text-ok-ink' : 'text-ink-muted')}>
+                  {parts === 'active' ? 'Active to stage 2' : 'Pending'}
                 </span>
 
-                {/* Stem Down to Child Parts */}
                 {(activeStageFocus === 'all' || activeStageFocus === 'stage2') && (
-                  <div className="w-0.5 h-6 bg-slate-800 mt-2"></div>
+                  <div className="w-0.5 h-6 bg-control mt-2" />
                 )}
               </div>
 
-              {/* RIGHT: Assembly Process */}
               <div className="flex flex-col items-center flex-1">
-                <div 
+                <div
                   onClick={() => isEditable && onToggleNode && onToggleNode('assembly')}
-                  className={`relative px-4 py-3 rounded-2xl font-mono text-xs font-black border-2 text-center w-full transition shadow-xs ${
-                    isEditable ? 'cursor-pointer hover:scale-105' : ''
-                  } ${
+                  className={cx(
+                    'relative px-4 py-3 rounded-lg text-xs font-semibold border-2 text-center w-full transition-colors',
+                    isEditable && 'cursor-pointer',
                     assembly === 'eliminated'
-                      ? 'bg-sky-50 text-sky-950 border-sky-400'
+                      ? 'bg-brand-tint text-brand-ink border-brand/40'
                       : assembly === 'target'
-                      ? 'bg-rose-100 text-rose-950 border-rose-500 ring-4 ring-rose-200'
-                      : 'bg-white text-slate-700 border-slate-300'
-                  }`}
+                      ? 'bg-danger-tint text-danger-ink border-danger'
+                      : 'bg-surface text-ink border-line'
+                  )}
                 >
-                  <span className="text-sm sm:text-base font-black">Assembly Process</span>
-                  <span className="block text-xs font-medium text-slate-600 mt-0.5">Torque / Fixture / Method</span>
+                  <span className="text-sm font-semibold">Assembly process</span>
+                  <span className="block text-xs font-normal text-ink-muted mt-0.5">Torque / fixture / method</span>
 
-                  {/* Clean Diagonal Slash if eliminated */}
                   {assembly === 'eliminated' && (
-                    <svg className="absolute inset-0 w-full h-full pointer-events-none stroke-sky-700 stroke-2">
+                    <svg className="absolute inset-0 w-full h-full pointer-events-none stroke-brand stroke-2">
                       <line x1="6" y1="88%" x2="94%" y2="12%" />
                     </svg>
                   )}
                 </div>
 
-                <span className={`text-xs font-mono mt-1.5 font-bold ${
-                  assembly === 'eliminated' ? 'text-sky-700' : assembly === 'target' ? 'text-rose-700' : 'text-slate-400'
-                }`}>
-                  {assembly === 'eliminated' ? 'âœ… Eliminated (Method OK)' : assembly === 'target' ? 'ðŸš¨ Assembly Defect' : 'Stage 1 Testing'}
+                <span className={cx(
+                  'text-xs mt-1.5 font-medium',
+                  assembly === 'eliminated' ? 'text-brand-ink' : assembly === 'target' ? 'text-danger-ink' : 'text-ink-muted'
+                )}>
+                  {assembly === 'eliminated' ? 'Eliminated (method OK)' : assembly === 'target' ? 'Assembly defect' : 'Stage 1 testing'}
                 </span>
 
                 {onOpenStage && (
                   <button
                     type="button"
                     onClick={() => onOpenStage(1)}
-                    className="mt-1 text-xs text-indigo-600 hover:text-indigo-800 underline font-mono cursor-pointer font-bold"
+                    className="mt-1 text-xs text-brand-ink hover:underline cursor-pointer font-medium"
                   >
-                    Stage 1 Card &rarr;
+                    Stage 1 card &rarr;
                   </button>
                 )}
               </div>
-
             </div>
           </div>
         )}
 
-        {/* LEVEL 3: Under Parts -> Child Parts Swaps */}
         {(activeStageFocus === 'all' || activeStageFocus === 'stage2') && (
           <div className="w-full flex flex-col items-center -mt-2">
             {childParts.length > 0 && (
-              <div className="w-full max-w-lg h-0.5 bg-slate-800 relative">
-                <div className="absolute left-0 top-0 w-0.5 h-6 bg-slate-800"></div>
-                <div className="absolute right-0 top-0 w-0.5 h-6 bg-slate-800"></div>
-                <div className="absolute left-1/2 top-0 w-0.5 h-6 bg-slate-800 -translate-x-1/2"></div>
+              <div className="w-full max-w-lg h-0.5 bg-control relative">
+                <div className="absolute left-0 top-0 w-0.5 h-6 bg-control" />
+                <div className="absolute right-0 top-0 w-0.5 h-6 bg-control" />
+                <div className="absolute left-1/2 top-0 w-0.5 h-6 bg-control -translate-x-1/2" />
               </div>
             )}
 
             {childParts.length === 0 ? (
-              <div className="p-5 bg-slate-50 rounded-2xl border-2 border-dashed border-slate-300 text-center max-w-sm mt-4 shadow-2xs">
-                <p className="text-xs font-bold text-slate-700 font-mono">No child parts added yet.</p>
-                <p className="text-xs text-slate-500 mt-1">Add components in Stage 2 to populate individual branch nodes.</p>
+              <Card className="bg-sunken/40 text-center max-w-sm mt-4 space-y-2">
+                <p className="text-xs font-semibold text-ink">No child parts added yet.</p>
+                <p className="text-xs text-ink-muted">Add components in Stage 2 to populate branch nodes.</p>
                 {onOpenStage && (
-                  <button
-                    type="button"
-                    onClick={() => onOpenStage(2)}
-                    className="mt-2.5 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold font-mono px-4 py-1.5 rounded-xl transition cursor-pointer"
-                  >
-                    Go to Stage 2 &rarr;
-                  </button>
+                  <Button size="sm" variant="primary" onClick={() => onOpenStage(2)}>
+                    Go to stage 2 &rarr;
+                  </Button>
                 )}
-              </div>
+              </Card>
             ) : (
               <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3 pt-6 w-full max-w-4xl">
                 {childParts.map((part, pIdx) => {
@@ -277,41 +234,36 @@ export const PsqGraphicTree: React.FC<PsqGraphicTreeProps> = ({
 
                   return (
                     <div key={part.id || pIdx} className="flex flex-col items-center">
-                      <div 
+                      <div
                         onClick={() => isEditable && onToggleNode && onToggleNode('childPart', pIdx)}
-                        className={`relative px-3 py-3 rounded-2xl font-mono text-xs font-bold border-2 text-center w-full transition shadow-xs ${
-                          isEditable ? 'cursor-pointer hover:scale-105' : ''
-                        } ${
+                        className={cx(
+                          'relative px-3 py-3 rounded-lg text-xs font-medium border-2 text-center w-full transition-colors',
+                          isEditable && 'cursor-pointer',
                           isRedX
-                            ? 'bg-amber-100 text-slate-950 border-amber-500 shadow-lg ring-4 ring-amber-400/50 scale-105 z-10'
+                            ? 'bg-warn-tint text-ink border-warn'
                             : isElim
-                            ? 'bg-sky-50/90 text-sky-950 border-sky-300'
-                            : 'bg-white text-slate-800 border-slate-300'
-                        }`}
+                            ? 'bg-brand-tint text-brand-ink border-brand/40'
+                            : 'bg-surface text-ink border-line'
+                        )}
                       >
-                        <span className="block truncate font-black text-xs" title={part.partName}>
+                        <span className="block truncate font-semibold text-xs" title={part.partName}>
                           {part.partName || `Part #${pIdx + 1}`}
                         </span>
-                        
-                        <div className="mt-1.5">
+
+                        <div className="mt-1.5 flex justify-center">
                           {isRedX ? (
-                            <span className="bg-amber-500 text-slate-950 text-xs font-black px-2 py-0.5 rounded-lg uppercase inline-flex items-center gap-1 shadow-2xs">
-                              <Flame className="w-3 h-3" /> RED X
-                            </span>
+                            <Badge tone="warn">
+                              <Flame className="w-3 h-3" /> Red X
+                            </Badge>
                           ) : isElim ? (
-                            <span className="text-xs text-sky-800 font-bold bg-sky-100/60 px-1.5 py-0.5 rounded">
-                              Eliminated
-                            </span>
+                            <Badge tone="info">Eliminated</Badge>
                           ) : (
-                            <span className="text-xs text-slate-500">
-                              Testing
-                            </span>
+                            <span className="text-xs text-ink-muted">Testing</span>
                           )}
                         </div>
 
-                        {/* Clean Diagonal Slash for eliminated child part */}
                         {isElim && !isRedX && (
-                          <svg className="absolute inset-0 w-full h-full pointer-events-none stroke-sky-700 stroke-2">
+                          <svg className="absolute inset-0 w-full h-full pointer-events-none stroke-brand stroke-2">
                             <line x1="4" y1="90%" x2="96%" y2="10%" />
                           </svg>
                         )}
@@ -323,39 +275,32 @@ export const PsqGraphicTree: React.FC<PsqGraphicTreeProps> = ({
             )}
           </div>
         )}
-
       </div>
 
-      {/* Big X Target Isolated Banner */}
       {targetPart && (
-        <div className="bg-amber-50 border-2 border-amber-500 rounded-3xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs">
-          <div className="flex items-center space-x-3.5">
-            <div className="w-12 h-12 rounded-2xl bg-amber-500 text-slate-950 flex items-center justify-center font-black shrink-0 shadow-xs">
-              <Target className="w-6 h-6" />
+        <Card stripe="warn" className="bg-warn-tint/50 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-center gap-3.5">
+            <div className="w-10 h-10 rounded-md bg-warn text-white flex items-center justify-center shrink-0">
+              <Target className="w-5 h-5" />
             </div>
             <div>
-              <span className="text-xs font-black text-amber-800 uppercase font-mono block">
-                Verified Root Cause Isolated (Red X)
+              <span className="text-xs font-medium text-warn-ink block">
+                Verified root cause isolated (Red X)
               </span>
-              <h4 className="text-base sm:text-lg font-black text-slate-950 font-mono">
-                {targetPart.partName}
-              </h4>
-              <p className="text-xs text-slate-600 font-mono mt-0.5">
+              <h4 className="text-sm font-semibold text-ink">{targetPart.partName}</h4>
+              <p className="text-xs text-ink-muted mt-0.5">
                 Swapping this component from WOW unit into BOB unit transferred the defect signature.
               </p>
             </div>
           </div>
-          <span className="bg-amber-500 text-slate-950 text-xs font-black font-mono px-4 py-2 rounded-xl uppercase tracking-wider self-start sm:self-auto shadow-xs shrink-0">
-            ðŸŽ¯ Red X Confirmed
-          </span>
-        </div>
+          <Badge tone="warn">Red X confirmed</Badge>
+        </Card>
       )}
 
-      {/* Bottom Methodology Footnote */}
-      <div className="border-t border-slate-200 pt-3 text-xs font-mono text-slate-500 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-        <span>Method: Mone(Y) &rarr; &Delta;M (Measurement) &rarr; &Delta;P (Process vs Parts) &rarr; Child Parts Swap</span>
-        <span className="font-bold text-slate-700">Shainin PSQ Standardization &bull; AI Studio Quality Suite</span>
+      <div className="border-t border-line pt-3 text-xs text-ink-muted flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <span>Method: Mone(Y) &rarr; &Delta;M (Measurement) &rarr; &Delta;P (Process vs parts) &rarr; Child parts swap</span>
+        <span className="font-medium text-ink">Shainin PSQ standardization</span>
       </div>
-    </div>
+    </Card>
   );
 };

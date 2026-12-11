@@ -1,5 +1,6 @@
 import React from 'react';
 import { PpsrReport } from '../../../../types';
+import { Badge, Button } from '../../../../ui';
 import IshikawaFishbone from '../../IshikawaFishbone';
 import { PsqEliminationTree, DEFAULT_PSQ_TREE_DATA } from '../../PsqEliminationTree';
 
@@ -29,62 +30,64 @@ export function PpsrInspectSectionsMiddle({
 }: PpsrInspectSectionsMiddleProps) {
   return (
     <>
-      {/* Section 4a: Cause Localization (Fishbone & PSQ Approach) */}
+      {/* Section 4a: Cause Localization */}
       <div className="space-y-2 pt-6 print:pt-0">
-        <div className="flex flex-wrap items-center justify-between border-b border-slate-800 pb-1 gap-2">
-          <div className="flex items-center space-x-2">
-            <h3 className="text-xs font-black text-slate-900 uppercase tracking-widest font-mono">
-              4a Cause localization (Fishbone / PSQ Elimination Tree)
+        <div className="flex flex-wrap items-center justify-between border-b border-ink pb-1 gap-2">
+          <div className="flex items-center gap-2">
+            <h3 className="text-xs font-semibold text-ink">
+              4a. Cause localization (Fishbone / PSQ elimination tree)
             </h3>
-            <span className="text-xs font-normal text-slate-400 lowercase italic">BE Step 4a</span>
+            <span className="text-xs font-normal text-ink-muted">BE step 4a</span>
           </div>
 
-          <div className="flex items-center space-x-1 print:hidden">
-            <button
+          <div className="flex items-center gap-1 print:hidden">
+            <Button
               type="button"
+              size="sm"
+              variant={activeApproach === 'fishbone' ? 'primary' : 'secondary'}
               onClick={() => setActiveApproach('fishbone')}
-              className={`px-2 py-0.5 rounded text-xs font-mono font-bold transition ${activeApproach === 'fishbone' ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                }`}
             >
-              Ishikawa Fishbone
-            </button>
-            <button
+              Ishikawa fishbone
+            </Button>
+            <Button
               type="button"
+              size="sm"
+              variant={activeApproach === 'psq' ? 'primary' : 'secondary'}
               onClick={() => setActiveApproach('psq')}
-              className={`px-2 py-0.5 rounded text-xs font-mono font-bold transition ${activeApproach === 'psq' ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                }`}
             >
-              PSQ Elimination Tree
-            </button>
-            <button
+              PSQ elimination tree
+            </Button>
+            <Button
               type="button"
+              size="sm"
+              variant={activeApproach === 'both' ? 'primary' : 'secondary'}
               onClick={() => setActiveApproach('both')}
-              className={`px-2 py-0.5 rounded text-xs font-mono font-bold transition ${activeApproach === 'both' ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                }`}
             >
-              Both Approaches
-            </button>
+              Both approaches
+            </Button>
           </div>
         </div>
 
         {(activeApproach === 'fishbone' || activeApproach === 'both') && (
-          <div className="space-y-1">
+          <div className="space-y-2">
             {activeApproach === 'both' && (
-              <span className="text-xs font-black uppercase text-indigo-700 font-mono block">
-                Approach 1: Ishikawa 6M Cause-and-Effect Skeleton
+              <span className="text-xs font-semibold text-brand-ink block">
+                Approach 1: Ishikawa 6M cause-and-effect skeleton
               </span>
             )}
             <IshikawaFishbone ishikawa={ishikawa} problemTitle={report.title} rootCauses={ishikawaRootCauses} />
 
             {ishikawaRootCauses.length > 0 && (
-              <div className="bg-red-50 border border-red-200 rounded-lg p-2 mt-2 space-y-1">
-                <span className="text-[8px] font-black uppercase text-red-700 font-mono">ðŸŽ¯ Root Causes ({ishikawaRootCauses.length})</span>
-                <div className="flex flex-wrap gap-1">
+              <div className="bg-danger-tint border border-line rounded-md p-2.5 mt-2 space-y-1.5">
+                <span className="text-xs font-semibold text-danger-ink">
+                  Root causes ({ishikawaRootCauses.length})
+                </span>
+                <div className="flex flex-wrap gap-1.5">
                   {ishikawaRootCauses.map((rc, idx) => (
-                    <span key={idx} className="inline-flex items-center gap-1 bg-white border border-red-300 text-red-900 text-[8px] font-bold font-mono px-1.5 py-0.5 rounded">
-                      <span className="px-1 rounded bg-red-600 text-white text-[7px] font-black">â˜… P{idx + 1}</span>
-                      [{(rc.category || '').toUpperCase()}] {rc.text}
-                    </span>
+                    <Badge key={idx} tone="danger">
+                      <span className="font-code">P{idx + 1}</span>
+                      <span>[{rc.category || ''}] {rc.text}</span>
+                    </Badge>
                   ))}
                 </div>
               </div>
@@ -95,8 +98,8 @@ export function PpsrInspectSectionsMiddle({
         {(activeApproach === 'psq' || activeApproach === 'both') && (
           <div className="space-y-1 pt-2">
             {activeApproach === 'both' && (
-              <span className="text-xs font-black uppercase text-indigo-700 font-mono block">
-                Approach 2: PSQ Project Definition & Elimination Strategy Tree (Cause Localization)
+              <span className="text-xs font-semibold text-brand-ink block">
+                Approach 2: PSQ project definition and elimination strategy tree (cause localization)
               </span>
             )}
             <PsqEliminationTree
@@ -109,36 +112,36 @@ export function PpsrInspectSectionsMiddle({
         )}
       </div>
 
-      {/* Section 4b: Root Cause Analysis (5 x Why Columns) */}
+      {/* Section 4b: Root Cause Analysis */}
       <div className="space-y-2">
-        <h3 className="text-xs font-black text-slate-900 uppercase tracking-widest font-mono border-b border-slate-800 pb-1 flex items-center justify-between">
-          <span>4b Root Cause Analysis (5 x WHY Drilldown)</span>
-          <span className="text-xs font-normal text-slate-400 lowercase italic">BE Step 4b</span>
+        <h3 className="text-xs font-semibold text-ink border-b border-ink pb-1 flex items-center justify-between">
+          <span>4b. Root cause analysis (5 x Why drilldown)</span>
+          <span className="text-xs font-normal text-ink-muted">BE step 4b</span>
         </h3>
 
-        <div className={`border border-slate-800 grid grid-cols-1 ${fiveWhys.length === 2 ? 'md:grid-cols-2' : fiveWhys.length >= 3 ? 'md:grid-cols-3' : ''} divide-y md:divide-y-0 md:divide-x divide-slate-800 font-mono text-xs`}>
+        <div className={`border border-ink grid grid-cols-1 ${fiveWhys.length === 2 ? 'md:grid-cols-2' : fiveWhys.length >= 3 ? 'md:grid-cols-3' : ''} divide-y md:divide-y-0 md:divide-x divide-ink text-xs`}>
           {fiveWhys.length > 0 ? (
             fiveWhys.map((rc, idx) => (
-              <div key={idx} className={`p-3 ${idx % 2 === 0 ? 'bg-white' : 'bg-slate-50/55'} space-y-2.5`}>
-                <span className="block text-[8px] font-black text-indigo-700 uppercase tracking-widest border-b pb-1 font-mono">
+              <div key={idx} className={`p-3 ${idx % 2 === 0 ? 'bg-surface' : 'bg-sunken'} space-y-2.5`}>
+                <span className="block text-xs font-semibold text-brand-ink border-b border-line pb-1">
                   {rc.heading || `Root Cause ${idx + 1}`}
                 </span>
                 <div className="space-y-2">
                   {rc.whys && rc.whys.length > 0 ? (
                     rc.whys.map((w, wIdx) => (
-                      <div key={wIdx} className="flex items-start space-x-1">
-                        <span className="font-bold text-slate-400 select-none">W{wIdx + 1}:</span>
-                        <span className="text-slate-700 font-medium">{w}</span>
+                      <div key={wIdx} className="flex items-start gap-1.5">
+                        <span className="font-semibold text-ink-muted select-none">W{wIdx + 1}:</span>
+                        <span className="text-ink">{w}</span>
                       </div>
                     ))
                   ) : (
-                    <span className="text-slate-400 italic">No analysis loaded</span>
+                    <span className="text-ink-muted">No analysis loaded</span>
                   )}
                 </div>
               </div>
             ))
           ) : (
-            <div className="p-3 bg-white text-slate-400 italic text-center col-span-full">
+            <div className="p-3 bg-surface text-ink-muted text-center col-span-full">
               No root cause analysis recorded.
             </div>
           )}

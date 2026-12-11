@@ -10,6 +10,7 @@ import {
   ResponsiveContainer,
   Legend,
 } from 'recharts';
+import { Card, EmptyState } from '../../ui';
 
 interface SpecLimitTrendGraphProps {
   usl: number;
@@ -20,12 +21,6 @@ interface SpecLimitTrendGraphProps {
 
 /**
  * SpecLimitTrendGraph — renders a process-quality specification-limit trend chart.
- *
- * - X-axis: measurement sequence index (1, 2, 3, …, n), equally spaced
- * - Y-axis: dynamic scale covering USL, LSL, and all measurement values
- * - USL/LSL/Center horizontal reference lines
- * - Measurement trend line with markers and value labels
- * - Out-of-spec points highlighted in red
  */
 export default function SpecLimitTrendGraph({
   usl,
@@ -35,7 +30,6 @@ export default function SpecLimitTrendGraph({
 }: SpecLimitTrendGraphProps) {
   const centerLine = (usl + lsl) / 2;
 
-  // Build chart data: x = sequence index, y = measurement value
   const chartData = useMemo(() => {
     return measurements.map((val, idx) => ({
       index: idx + 1,
@@ -44,7 +38,6 @@ export default function SpecLimitTrendGraph({
     }));
   }, [measurements, usl, lsl]);
 
-  // Dynamic Y-axis domain with 10% padding
   const { yMin, yMax } = useMemo(() => {
     const allValues = [usl, lsl, ...measurements];
     const min = Math.min(...allValues);
@@ -56,7 +49,6 @@ export default function SpecLimitTrendGraph({
     };
   }, [usl, lsl, measurements]);
 
-  // Custom dot renderer: red for out-of-spec, teal for in-spec
   const renderDot = (props: any) => {
     const { cx, cy, payload } = props;
     if (cx == null || cy == null) return null;
@@ -65,15 +57,14 @@ export default function SpecLimitTrendGraph({
       <circle
         cx={cx}
         cy={cy}
-        r={6}
-        fill={isOOS ? '#ef4444' : '#0d9488'}
-        stroke="#ffffff"
+        r={5}
+        fill={isOOS ? 'var(--color-danger)' : 'var(--color-ok)'}
+        stroke="var(--color-surface)"
         strokeWidth={2}
       />
     );
   };
 
-  // Custom label renderer: show numeric value above each dot
   const renderLabel = (props: any) => {
     const { x, y, value, index: _i } = props;
     if (x == null || y == null || value == null) return null;
@@ -83,10 +74,9 @@ export default function SpecLimitTrendGraph({
       <text
         x={x}
         y={y - 12}
-        fill={isOOS ? '#ef4444' : '#0f172a'}
-        fontSize={10}
-        fontWeight={700}
-        fontFamily="monospace"
+        fill={isOOS ? 'var(--color-danger)' : 'var(--color-ink)'}
+        fontSize={12}
+        fontWeight={600}
         textAnchor="middle"
       >
         {value}
@@ -97,42 +87,42 @@ export default function SpecLimitTrendGraph({
   if (measurements.length === 0) {
     return (
       <div
-        className="flex items-center justify-center rounded-xl border border-dashed border-slate-300 bg-white/70 text-xs text-slate-400 font-mono"
+        className="flex items-center justify-center rounded-lg border border-dashed border-line bg-surface"
         style={{ height }}
       >
-        Enter measurements to generate the Spec-Limit Trend Graph
+        <EmptyState title="No measurements entered" body="Enter values above to generate the spec-limit trend graph." />
       </div>
     );
   }
 
   return (
-    <div className="bg-white rounded-xl border border-slate-200 p-3">
+    <Card className="p-3">
       <ResponsiveContainer width="100%" height={height}>
         <LineChart
           data={chartData}
-          margin={{ top: 24, right: 30, left: 10, bottom: 8 }}
+          margin={{ top: 24, right: 36, left: 10, bottom: 8 }}
         >
-          <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+          <CartesianGrid strokeDasharray="3 3" stroke="var(--color-line)" />
 
           <XAxis
             dataKey="index"
-            stroke="#64748b"
-            fontSize={11}
+            stroke="var(--color-ink-muted)"
+            fontSize={12}
             fontWeight={600}
             tickLine={false}
             label={{
               value: 'Measurement #',
               position: 'insideBottomRight',
               offset: -4,
-              fontSize: 10,
-              fill: '#94a3b8',
+              fontSize: 12,
+              fill: 'var(--color-ink-muted)',
             }}
           />
 
           <YAxis
             domain={[yMin, yMax]}
-            stroke="#64748b"
-            fontSize={11}
+            stroke="var(--color-ink-muted)"
+            fontSize={12}
             fontWeight={600}
             tickLine={false}
             label={{
@@ -140,19 +130,18 @@ export default function SpecLimitTrendGraph({
               angle: -90,
               position: 'insideLeft',
               offset: 4,
-              fontSize: 10,
-              fill: '#94a3b8',
+              fontSize: 12,
+              fill: 'var(--color-ink-muted)',
             }}
           />
 
           <Tooltip
             contentStyle={{
-              backgroundColor: '#0f172a',
-              borderColor: '#334155',
-              borderRadius: '8px',
-              color: '#fff',
-              fontSize: '11px',
-              fontFamily: 'monospace',
+              backgroundColor: 'var(--color-surface)',
+              borderColor: 'var(--color-line)',
+              borderRadius: '6px',
+              color: 'var(--color-ink)',
+              fontSize: '12px',
             }}
             formatter={(val: any) => [`${val}`, 'Measurement']}
             labelFormatter={(label: any) => `Point #${label}`}
@@ -161,68 +150,64 @@ export default function SpecLimitTrendGraph({
           <Legend
             verticalAlign="top"
             height={28}
-            wrapperStyle={{ fontSize: '10px', fontFamily: 'monospace', fontWeight: 700 }}
+            wrapperStyle={{ fontSize: '12px', fontWeight: 600 }}
           />
 
-          {/* USL Reference Line */}
           <ReferenceLine
             y={usl}
-            stroke="#ef4444"
+            stroke="var(--color-danger)"
             strokeDasharray="8 4"
             strokeWidth={2}
             label={{
               value: `USL = ${usl}`,
               position: 'right',
-              fill: '#ef4444',
-              fontSize: 11,
-              fontWeight: 700,
+              fill: 'var(--color-danger)',
+              fontSize: 12,
+              fontWeight: 600,
             }}
           />
 
-          {/* LSL Reference Line */}
           <ReferenceLine
             y={lsl}
-            stroke="#3b82f6"
+            stroke="var(--color-brand)"
             strokeDasharray="8 4"
             strokeWidth={2}
             label={{
               value: `LSL = ${lsl}`,
               position: 'right',
-              fill: '#3b82f6',
-              fontSize: 11,
-              fontWeight: 700,
+              fill: 'var(--color-brand)',
+              fontSize: 12,
+              fontWeight: 600,
             }}
           />
 
-          {/* Center Line */}
           <ReferenceLine
             y={centerLine}
-            stroke="#22c55e"
+            stroke="var(--color-ok)"
             strokeDasharray="4 4"
             strokeWidth={1.5}
             label={{
               value: `CL = ${centerLine}`,
               position: 'right',
-              fill: '#22c55e',
-              fontSize: 10,
+              fill: 'var(--color-ok)',
+              fontSize: 12,
               fontWeight: 600,
             }}
           />
 
-          {/* Measurement Trend Line */}
           <Line
             type="linear"
             dataKey="value"
             name="Measurement"
-            stroke="#0d9488"
+            stroke="var(--color-ok)"
             strokeWidth={2.5}
             dot={renderDot}
-            activeDot={{ r: 8, fill: '#14b8a6', stroke: '#fff', strokeWidth: 2 }}
+            activeDot={{ r: 7, fill: 'var(--color-brand)', stroke: 'var(--color-surface)', strokeWidth: 2 }}
             label={renderLabel}
             isAnimationActive={false}
           />
         </LineChart>
       </ResponsiveContainer>
-    </div>
+    </Card>
   );
 }

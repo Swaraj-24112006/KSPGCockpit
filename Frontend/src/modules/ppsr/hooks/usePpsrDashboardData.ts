@@ -218,7 +218,7 @@ export function usePpsrDashboardData(reports: PpsrReport[]) {
     setDraftPre2026(DEFAULT_PPSR_PRE2026_BASELINE);
     setPre2026Data(DEFAULT_PPSR_PRE2026_BASELINE);
     localStorage.removeItem(STORAGE_KEY_PPSR_PRE2026);
-    setTemplateToast('Restored default 2021â€“2025 PPSR historical baseline template.');
+    setTemplateToast('Restored default 2021–2025 PPSR historical baseline template.');
     setTimeout(() => setTemplateToast(null), 3500);
   };
 

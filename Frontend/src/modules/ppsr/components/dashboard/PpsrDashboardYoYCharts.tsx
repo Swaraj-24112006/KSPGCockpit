@@ -12,7 +12,8 @@ import {
   ReferenceLine,
   LabelList
 } from 'recharts';
-import { PowerBiVisualCard } from '../../../../dashboard/common/SfcPowerBiShared';
+import { Badge, Button } from '../../../../ui';
+import { PpsrChartCard } from './PpsrChartCard';
 import { usePpsrDashboardData } from '../../hooks/usePpsrDashboardData';
 import { usePpsrDashboardAnalytics } from '../../hooks/usePpsrDashboardAnalytics';
 
@@ -25,38 +26,22 @@ interface PpsrDashboardYoYChartsProps {
 }
 
 export const PpsrDashboardYoYCharts: React.FC<PpsrDashboardYoYChartsProps> = ({ data, analytics }) => {
-  const {
-    darkTheme,
-    selectedYear,
-    setSelectedYear,
-    setShowTemplateModal
-  } = data;
-
-  const {
-    live2026Stats,
-    combinedYearlySeries
-  } = analytics;
+  const { selectedYear, setSelectedYear, setShowTemplateModal } = data;
+  const { live2026Stats, combinedYearlySeries } = analytics;
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-      {/* Left 6 Cols: YoY 8D Projects Closed & Annualized Savings (Pre-2026 Static vs 2026 Live) */}
-      <PowerBiVisualCard
+      <PpsrChartCard
         className="lg:col-span-6"
-        darkTheme={darkTheme}
-        title="1. Year-on-Year 8D PPSRs Closed (Pre-2026 Static Baseline + Live DB)"
-        badge="HISTORICAL + LIVE YoY"
-        accentColor="indigo"
+        title="1. Year-on-year 8D PPSRs closed"
+        badge="Historical + live YoY"
         headerRight={
-          <button
-            type="button"
-            onClick={() => setShowTemplateModal(true)}
-            className="px-2 py-1 rounded text-xs font-mono font-bold bg-[#EFF6FF] text-[#005EB8] border border-[#BFDBFE] hover:bg-blue-100 cursor-pointer"
-          >
-            Edit Pre-2026 Data
-          </button>
+          <Button size="sm" variant="secondary" onClick={() => setShowTemplateModal(true)}>
+            Edit pre-2026 data
+          </Button>
         }
-        insightText={`2021â€“2025 bars reflect Historical Baseline; 2026+ updates live (${live2026Stats.closedCount} Closed of ${live2026Stats.totalLogged} Logged).`}
-        insightHighlight={`${live2026Stats.closedCount} Closed in 2026`}
+        insightText={`2021–2025 bars reflect historical baseline; 2026+ updates live (${live2026Stats.closedCount} closed of ${live2026Stats.totalLogged} logged).`}
+        insightHighlight={`${live2026Stats.closedCount} closed in 2026`}
       >
         {(isExpanded) => (
           <div className={isExpanded ? 'flex-1 min-h-[540px] h-full w-full' : 'h-64 w-full'}>
@@ -70,64 +55,51 @@ export const PpsrDashboardYoYCharts: React.FC<PpsrDashboardYoYChartsProps> = ({ 
                   bottom: isExpanded ? 20 : 5
                 }}
               >
-                <CartesianGrid strokeDasharray="3 3" stroke={darkTheme ? '#1e293b' : '#E2E8F0'} vertical={false} />
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--color-line)" vertical={false} />
                 <XAxis
                   dataKey="rawYear"
-                  tick={{
-                    fontSize: isExpanded ? 14 : 10,
-                    fontFamily: 'monospace',
-                    fontWeight: 700,
-                    fill: darkTheme ? '#cbd5e1' : '#051C2C'
-                  }}
+                  tick={{ fontSize: 12, fontWeight: 600, fill: 'var(--color-ink)' }}
                 />
                 <YAxis
                   yAxisId="left"
                   allowDecimals={false}
-                  tick={{
-                    fontSize: isExpanded ? 13 : 10,
-                    fontFamily: 'monospace',
-                    fill: darkTheme ? '#94a3b8' : '#475569'
-                  }}
+                  tick={{ fontSize: 12, fill: 'var(--color-ink-muted)' }}
                 />
                 <YAxis
                   yAxisId="right"
                   orientation="right"
-                  tickFormatter={(v) => `â‚¹${v}L`}
-                  tick={{
-                    fontSize: isExpanded ? 13 : 10,
-                    fontFamily: 'monospace',
-                    fill: '#D97706'
-                  }}
+                  tickFormatter={(v) => `₹${v}L`}
+                  tick={{ fontSize: 12, fill: 'var(--color-warn)' }}
                 />
                 <Tooltip
                   content={({ active, payload }) => {
                     if (!active || !payload || !payload.length) return null;
                     const d = payload[0].payload;
                     return (
-                      <div className="bg-[#051C2C] text-white p-3.5 rounded-xl border border-slate-700 shadow-xl text-xs font-mono space-y-1">
-                        <div className="font-black text-sky-300 border-b border-slate-700 pb-1 flex items-center justify-between gap-3">
+                      <div className="bg-surface text-ink p-3 rounded-lg border border-line shadow-overlay text-xs space-y-1">
+                        <div className="font-semibold border-b border-line pb-1 flex items-center justify-between gap-3">
                           <span>Year {d.year}</span>
-                          <span className={`text-xs px-1.5 py-0.5 rounded ${d.isLive ? 'bg-teal-500 text-slate-950' : 'bg-slate-700 text-slate-200'}`}>
-                            {d.isLive ? 'LIVE DB' : 'STATIC PRE-2026'}
-                          </span>
+                          <Badge tone={d.isLive ? 'ok' : 'neutral'}>
+                            {d.isLive ? 'Live DB' : 'Static pre-2026'}
+                          </Badge>
                         </div>
                         <div className="flex justify-between gap-4">
-                          <span className="text-slate-300">Closed 8D Reports:</span>
-                          <span className="font-black text-white">{d.closedCount}</span>
+                          <span className="text-ink-muted">Closed 8D reports:</span>
+                          <span className="font-semibold tabular-nums">{d.closedCount}</span>
                         </div>
                         {d.isLive && (
                           <div className="flex justify-between gap-4">
-                            <span className="text-slate-300">Total 8Ds Logged:</span>
-                            <span className="font-bold text-sky-300">{d.totalLogged}</span>
+                            <span className="text-ink-muted">Total 8Ds logged:</span>
+                            <span className="font-semibold text-brand-ink tabular-nums">{d.totalLogged}</span>
                           </div>
                         )}
                         <div className="flex justify-between gap-4">
-                          <span className="text-slate-300">YoY Change:</span>
-                          <span className="font-bold text-emerald-400">{d.yoyGrowth}</span>
+                          <span className="text-ink-muted">YoY change:</span>
+                          <span className="font-semibold text-ok-ink tabular-nums">{d.yoyGrowth}</span>
                         </div>
                         <div className="flex justify-between gap-4">
-                          <span className="text-amber-300">Annualized Saved:</span>
-                          <span className="font-bold text-amber-300">â‚¹{d.costSavedLakh} Lakh</span>
+                          <span className="text-ink-muted">Annualized saved:</span>
+                          <span className="font-semibold text-warn-ink tabular-nums">₹{d.costSavedLakh} Lakh</span>
                         </div>
                       </div>
                     );
@@ -136,9 +108,9 @@ export const PpsrDashboardYoYCharts: React.FC<PpsrDashboardYoYChartsProps> = ({ 
                 <Bar
                   yAxisId="left"
                   dataKey="closedCount"
-                  name="Closed 8D Reports"
+                  name="Closed 8D reports"
                   maxBarSize={isExpanded ? 110 : 54}
-                  radius={[5, 5, 0, 0]}
+                  radius={[4, 4, 0, 0]}
                   cursor="pointer"
                   onClick={(d) => setSelectedYear(prev => (prev === d.rawYear ? 'ALL' : d.rawYear))}
                 >
@@ -147,10 +119,10 @@ export const PpsrDashboardYoYCharts: React.FC<PpsrDashboardYoYChartsProps> = ({ 
                       key={entry.rawYear}
                       fill={
                         selectedYear !== 'ALL' && selectedYear !== entry.rawYear
-                          ? '#CBD5E1'
+                          ? 'var(--color-line)'
                           : entry.isLive
-                          ? '#0D9488'
-                          : '#051C2C'
+                          ? 'var(--color-ok)'
+                          : 'var(--color-brand)'
                       }
                     />
                   ))}
@@ -158,10 +130,9 @@ export const PpsrDashboardYoYCharts: React.FC<PpsrDashboardYoYChartsProps> = ({ 
                     dataKey="closedCount"
                     position="top"
                     style={{
-                      fill: darkTheme ? '#ffffff' : '#051C2C',
-                      fontSize: isExpanded ? 15 : 11,
-                      fontWeight: 900,
-                      fontFamily: 'monospace'
+                      fill: 'var(--color-ink)',
+                      fontSize: 12,
+                      fontWeight: 600
                     }}
                   />
                 </Bar>
@@ -169,30 +140,27 @@ export const PpsrDashboardYoYCharts: React.FC<PpsrDashboardYoYChartsProps> = ({ 
                   yAxisId="right"
                   type="monotone"
                   dataKey="costSavedLakh"
-                  name="Annual Savings (â‚¹ Lakh)"
-                  stroke="#D97706"
-                  strokeWidth={isExpanded ? 3.5 : 2.5}
-                  dot={{ r: isExpanded ? 6 : 4, fill: '#D97706', stroke: '#ffffff', strokeWidth: 2 }}
+                  name="Annual savings (₹ Lakh)"
+                  stroke="var(--color-warn)"
+                  strokeWidth={isExpanded ? 3 : 2}
+                  dot={{ r: isExpanded ? 5 : 4, fill: 'var(--color-warn)', stroke: 'var(--color-surface)', strokeWidth: 2 }}
                 />
               </ComposedChart>
             </ResponsiveContainer>
           </div>
         )}
-      </PowerBiVisualCard>
+      </PpsrChartCard>
 
-      {/* Right 6 Cols: YoY Post-8D Residual Defect % Benchmark */}
-      <PowerBiVisualCard
+      <PpsrChartCard
         className="lg:col-span-6"
-        darkTheme={darkTheme}
-        title="2. Year-on-Year Post-8D Residual Defect Rejection % Benchmark"
-        badge="DEFECT ELIMINATION"
-        accentColor="sky"
+        title="2. Year-on-year residual defect rejection % benchmark"
+        badge="Defect elimination"
         insightText={
           live2026Stats.avgResidualDefectPct !== null
             ? `2026 live audited residual defect average is ${live2026Stats.avgResidualDefectPct}% across ${live2026Stats.auditedDefectCount} audited 8D(s) vs 0.50% target.`
             : 'Awaiting post-countermeasure defect % audits in 2026 PPSR reports.'
         }
-        insightHighlight="Target â‰¤ 0.50% Rej"
+        insightHighlight="Target ≤ 0.50% rej"
       >
         {(isExpanded) => (
           <div className={isExpanded ? 'flex-1 min-h-[540px] h-full w-full' : 'h-64 w-full'}>
@@ -206,65 +174,54 @@ export const PpsrDashboardYoYCharts: React.FC<PpsrDashboardYoYChartsProps> = ({ 
                   bottom: isExpanded ? 20 : 5
                 }}
               >
-                <CartesianGrid strokeDasharray="3 3" stroke={darkTheme ? '#1e293b' : '#E2E8F0'} vertical={false} />
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--color-line)" vertical={false} />
                 <XAxis
                   dataKey="rawYear"
-                  tick={{
-                    fontSize: isExpanded ? 14 : 10,
-                    fontFamily: 'monospace',
-                    fontWeight: 700,
-                    fill: darkTheme ? '#cbd5e1' : '#051C2C'
-                  }}
+                  tick={{ fontSize: 12, fontWeight: 600, fill: 'var(--color-ink)' }}
                 />
                 <YAxis
                   domain={[0, 'auto']}
                   tickFormatter={(v) => `${v}%`}
-                  tick={{
-                    fontSize: isExpanded ? 13 : 10,
-                    fontFamily: 'monospace',
-                    fill: darkTheme ? '#94a3b8' : '#475569'
-                  }}
+                  tick={{ fontSize: 12, fill: 'var(--color-ink-muted)' }}
                 />
                 <Tooltip
                   formatter={(val: any, name: any) => [
-                    val !== null && val !== undefined ? `${val}%` : 'Pending Audit',
+                    val !== null && val !== undefined ? `${val}%` : 'Pending audit',
                     name
                   ]}
                   contentStyle={{
-                    backgroundColor: '#051C2C',
-                    color: '#fff',
-                    borderRadius: '10px',
-                    border: '1px solid #334155',
-                    fontSize: isExpanded ? '13px' : '11px',
-                    fontFamily: 'monospace'
+                    backgroundColor: 'var(--color-surface)',
+                    color: 'var(--color-ink)',
+                    borderRadius: '6px',
+                    border: '1px solid var(--color-line)',
+                    fontSize: '12px'
                   }}
                 />
                 <ReferenceLine
                   y={0.5}
-                  stroke="#D97706"
+                  stroke="var(--color-warn)"
                   strokeDasharray="5 5"
-                  strokeWidth={isExpanded ? 3 : 2}
+                  strokeWidth={2}
                   label={{
-                    value: 'Target: â‰¤ 0.50% Defect Rate',
+                    value: 'Target: ≤ 0.50%',
                     position: 'insideTopRight',
-                    fill: '#D97706',
-                    fontSize: isExpanded ? 13 : 10,
-                    fontWeight: 900,
-                    fontFamily: 'monospace'
+                    fill: 'var(--color-warn)',
+                    fontSize: 12,
+                    fontWeight: 600
                   }}
                 />
                 <Bar
                   dataKey="avgResidualDefectPct"
-                  name="Residual Rejection %"
+                  name="Residual rejection %"
                   maxBarSize={isExpanded ? 110 : 54}
-                  radius={[5, 5, 0, 0]}
+                  radius={[4, 4, 0, 0]}
                   cursor="pointer"
                   onClick={(d) => setSelectedYear(prev => (prev === d.rawYear ? 'ALL' : d.rawYear))}
                 >
                   {combinedYearlySeries.map((entry) => (
                     <Cell
                       key={entry.rawYear}
-                      fill={entry.isLive ? '#0D9488' : '#005EB8'}
+                      fill={entry.isLive ? 'var(--color-ok)' : 'var(--color-brand)'}
                     />
                   ))}
                   <LabelList
@@ -272,10 +229,9 @@ export const PpsrDashboardYoYCharts: React.FC<PpsrDashboardYoYChartsProps> = ({ 
                     formatter={(v: any) => (v !== null && v !== undefined ? `${v}%` : '')}
                     position="top"
                     style={{
-                      fill: darkTheme ? '#ffffff' : '#051C2C',
-                      fontSize: isExpanded ? 15 : 11,
-                      fontWeight: 900,
-                      fontFamily: 'monospace'
+                      fill: 'var(--color-ink)',
+                      fontSize: 12,
+                      fontWeight: 600
                     }}
                   />
                 </Bar>
@@ -283,7 +239,7 @@ export const PpsrDashboardYoYCharts: React.FC<PpsrDashboardYoYChartsProps> = ({ 
             </ResponsiveContainer>
           </div>
         )}
-      </PowerBiVisualCard>
+      </PpsrChartCard>
     </div>
   );
 };

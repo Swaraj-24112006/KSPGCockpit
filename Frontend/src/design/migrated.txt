@@ -9,3 +9,4 @@ modules/dwm
 modules/safety
 modules/redflag
 modules/kaizen
+modules/ppsr
