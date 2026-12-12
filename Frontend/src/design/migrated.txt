@@ -1,17 +1,1 @@
-# folders under src/ that must follow the design rules, one per line
-ui
-shell
-modules/fiveS
-modules/login
-modules/landing
-modules/cft
-modules/dwm
-modules/safety
-modules/redflag
-modules/kaizen
-modules/ppsr
-modules/checklist
-modules/ford
-modules/mps
-modules/sfc
-modules/superadmin
+.

@@ -143,7 +143,7 @@ export function validatePasswordStrength(password: string): PasswordValidationRe
     errors.push('At least 8 characters required');
   }
   if (!/[A-Z]/.test(password)) {
-    errors.push('At least one uppercase letter required');
+    errors.push('At least one uppercase letter required'); // design-guard-allow: password policy validation copy
   }
   if (!/[a-z]/.test(password)) {
     errors.push('At least one lowercase letter required');

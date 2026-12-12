@@ -7,6 +7,8 @@
    ===================================================================== */
 
 @theme {
+  --color-*: initial;
+  --color-white: #FFFFFF;
   /* ---------- Type ---------- */
   --font-sans: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
   --font-code: "IBM Plex Mono", ui-monospace, Consolas, monospace;   /* IDs, part numbers, serials only */
@@ -67,42 +69,4 @@
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
   }
-}
-
-/* =====================================================================
-   LEGACY BRIDGE  -  DELETE THIS WHOLE BLOCK IN STAGE 5
-   Re-points the old Tailwind palette and the loud defaults at the new
-   tokens, so screens nobody has migrated yet already look consistent.
-   Stage 5 replaces it with  --color-*: initial;  so a leftover raw color
-   class fails visibly instead of silently.
-   ===================================================================== */
-@theme {
-  --font-display: var(--font-sans);
-  --font-mono: var(--font-sans);        /* 2,620 decorative font-mono uses become Plex Sans */
-  --font-weight-bold: 600; --font-weight-extrabold: 600; --font-weight-black: 600;
-  --radius-xl: 8px; --radius-2xl: 8px; --radius-3xl: 8px; --radius-4xl: 8px;
-  --shadow-md: var(--shadow-sm); --shadow-lg: var(--shadow-sm);
-  --shadow-xl: var(--shadow-overlay); --shadow-2xl: var(--shadow-overlay);
-  --color-slate-50: #F5F7F8; --color-slate-100: #EAEDF0; --color-slate-200: #D8DDE1; --color-slate-300: #BFC5C9; --color-slate-400: #A0A5A9; --color-slate-500: #82878A; --color-slate-600: #696E71; --color-slate-700: #53575A; --color-slate-800: #404447; --color-slate-900: #303538; --color-slate-950: #1D2124;
-  --color-gray-50: #F5F7F8; --color-gray-100: #EAEDF0; --color-gray-200: #D8DDE1; --color-gray-300: #BFC5C9; --color-gray-400: #A0A5A9; --color-gray-500: #82878A; --color-gray-600: #696E71; --color-gray-700: #53575A; --color-gray-800: #404447; --color-gray-900: #303538; --color-gray-950: #1D2124;
-  --color-zinc-50: #F5F7F8; --color-zinc-100: #EAEDF0; --color-zinc-200: #D8DDE1; --color-zinc-300: #BFC5C9; --color-zinc-400: #A0A5A9; --color-zinc-500: #82878A; --color-zinc-600: #696E71; --color-zinc-700: #53575A; --color-zinc-800: #404447; --color-zinc-900: #303538; --color-zinc-950: #1D2124;
-  --color-neutral-50: #F5F7F8; --color-neutral-100: #EAEDF0; --color-neutral-200: #D8DDE1; --color-neutral-300: #BFC5C9; --color-neutral-400: #A0A5A9; --color-neutral-500: #82878A; --color-neutral-600: #696E71; --color-neutral-700: #53575A; --color-neutral-800: #404447; --color-neutral-900: #303538; --color-neutral-950: #1D2124;
-  --color-stone-50: #F5F7F8; --color-stone-100: #EAEDF0; --color-stone-200: #D8DDE1; --color-stone-300: #BFC5C9; --color-stone-400: #A0A5A9; --color-stone-500: #82878A; --color-stone-600: #696E71; --color-stone-700: #53575A; --color-stone-800: #404447; --color-stone-900: #303538; --color-stone-950: #1D2124;
-  --color-blue-50: #EFF8FE; --color-blue-100: #DDF0FB; --color-blue-200: #BBE3F9; --color-blue-300: #99CCE8; --color-blue-400: #70AECE; --color-blue-500: #4C8FB1; --color-blue-600: #337595; --color-blue-700: #215E7A; --color-blue-800: #164A61; --color-blue-900: #0F394C; --color-blue-950: #092430;
-  --color-sky-50: #EFF8FE; --color-sky-100: #DDF0FB; --color-sky-200: #BBE3F9; --color-sky-300: #99CCE8; --color-sky-400: #70AECE; --color-sky-500: #4C8FB1; --color-sky-600: #337595; --color-sky-700: #215E7A; --color-sky-800: #164A61; --color-sky-900: #0F394C; --color-sky-950: #092430;
-  --color-indigo-50: #EFF8FE; --color-indigo-100: #DDF0FB; --color-indigo-200: #BBE3F9; --color-indigo-300: #99CCE8; --color-indigo-400: #70AECE; --color-indigo-500: #4C8FB1; --color-indigo-600: #337595; --color-indigo-700: #215E7A; --color-indigo-800: #164A61; --color-indigo-900: #0F394C; --color-indigo-950: #092430;
-  --color-violet-50: #EFF8FE; --color-violet-100: #DDF0FB; --color-violet-200: #BBE3F9; --color-violet-300: #99CCE8; --color-violet-400: #70AECE; --color-violet-500: #4C8FB1; --color-violet-600: #337595; --color-violet-700: #215E7A; --color-violet-800: #164A61; --color-violet-900: #0F394C; --color-violet-950: #092430;
-  --color-purple-50: #EFF8FE; --color-purple-100: #DDF0FB; --color-purple-200: #BBE3F9; --color-purple-300: #99CCE8; --color-purple-400: #70AECE; --color-purple-500: #4C8FB1; --color-purple-600: #337595; --color-purple-700: #215E7A; --color-purple-800: #164A61; --color-purple-900: #0F394C; --color-purple-950: #092430;
-  --color-cyan-50: #EFF8FE; --color-cyan-100: #DDF0FB; --color-cyan-200: #BBE3F9; --color-cyan-300: #99CCE8; --color-cyan-400: #70AECE; --color-cyan-500: #4C8FB1; --color-cyan-600: #337595; --color-cyan-700: #215E7A; --color-cyan-800: #164A61; --color-cyan-900: #0F394C; --color-cyan-950: #092430;
-  --color-fuchsia-50: #EFF8FE; --color-fuchsia-100: #DDF0FB; --color-fuchsia-200: #BBE3F9; --color-fuchsia-300: #99CCE8; --color-fuchsia-400: #70AECE; --color-fuchsia-500: #4C8FB1; --color-fuchsia-600: #337595; --color-fuchsia-700: #215E7A; --color-fuchsia-800: #164A61; --color-fuchsia-900: #0F394C; --color-fuchsia-950: #092430;
-  --color-emerald-50: #F0FAF2; --color-emerald-100: #DEF3E3; --color-emerald-200: #BEE9C8; --color-emerald-300: #9DD4AA; --color-emerald-400: #74B686; --color-emerald-500: #519866; --color-emerald-600: #387E4F; --color-emerald-700: #26653C; --color-emerald-800: #1A502D; --color-emerald-900: #133E22; --color-emerald-950: #0B2714;
-  --color-green-50: #F0FAF2; --color-green-100: #DEF3E3; --color-green-200: #BEE9C8; --color-green-300: #9DD4AA; --color-green-400: #74B686; --color-green-500: #519866; --color-green-600: #387E4F; --color-green-700: #26653C; --color-green-800: #1A502D; --color-green-900: #133E22; --color-green-950: #0B2714;
-  --color-teal-50: #F0FAF2; --color-teal-100: #DEF3E3; --color-teal-200: #BEE9C8; --color-teal-300: #9DD4AA; --color-teal-400: #74B686; --color-teal-500: #519866; --color-teal-600: #387E4F; --color-teal-700: #26653C; --color-teal-800: #1A502D; --color-teal-900: #133E22; --color-teal-950: #0B2714;
-  --color-lime-50: #F0FAF2; --color-lime-100: #DEF3E3; --color-lime-200: #BEE9C8; --color-lime-300: #9DD4AA; --color-lime-400: #74B686; --color-lime-500: #519866; --color-lime-600: #387E4F; --color-lime-700: #26653C; --color-lime-800: #1A502D; --color-lime-900: #133E22; --color-lime-950: #0B2714;
-  --color-amber-50: #FEF5EB; --color-amber-100: #FBEAD3; --color-amber-200: #F9D6A7; --color-amber-300: #E8BC7F; --color-amber-400: #CD9A4E; --color-amber-500: #B07A20; --color-amber-600: #946100; --color-amber-700: #794C00; --color-amber-800: #603A00; --color-amber-900: #4B2D00; --color-amber-950: #301C00;
-  --color-yellow-50: #FEF5EB; --color-yellow-100: #FBEAD3; --color-yellow-200: #F9D6A7; --color-yellow-300: #E8BC7F; --color-yellow-400: #CD9A4E; --color-yellow-500: #B07A20; --color-yellow-600: #946100; --color-yellow-700: #794C00; --color-yellow-800: #603A00; --color-yellow-900: #4B2D00; --color-yellow-950: #301C00;
-  --color-orange-50: #FEF5EB; --color-orange-100: #FBEAD3; --color-orange-200: #F9D6A7; --color-orange-300: #E8BC7F; --color-orange-400: #CD9A4E; --color-orange-500: #B07A20; --color-orange-600: #946100; --color-orange-700: #794C00; --color-orange-800: #603A00; --color-orange-900: #4B2D00; --color-orange-950: #301C00;
-  --color-red-50: #FFF2EF; --color-red-100: #FFE2DC; --color-red-200: #FFC4BA; --color-red-300: #FFA498; --color-red-400: #F37C71; --color-red-500: #D5584F; --color-red-600: #B63E38; --color-red-700: #962B26; --color-red-800: #791E1B; --color-red-900: #5F1613; --color-red-950: #3D0E0B;
-  --color-rose-50: #FFF2EF; --color-rose-100: #FFE2DC; --color-rose-200: #FFC4BA; --color-rose-300: #FFA498; --color-rose-400: #F37C71; --color-rose-500: #D5584F; --color-rose-600: #B63E38; --color-rose-700: #962B26; --color-rose-800: #791E1B; --color-rose-900: #5F1613; --color-rose-950: #3D0E0B;
-  --color-pink-50: #FFF2EF; --color-pink-100: #FFE2DC; --color-pink-200: #FFC4BA; --color-pink-300: #FFA498; --color-pink-400: #F37C71; --color-pink-500: #D5584F; --color-pink-600: #B63E38; --color-pink-700: #962B26; --color-pink-800: #791E1B; --color-pink-900: #5F1613; --color-pink-950: #3D0E0B;
 }

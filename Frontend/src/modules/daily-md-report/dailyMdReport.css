@@ -129,7 +129,6 @@
   font-size: 9.5px;
   font-weight: 900;
   color: var(--blue);
-  text-transform: uppercase;
 }
 .daily-md-root .date-selector-box select {
   background: var(--bg-panel);
@@ -218,7 +217,6 @@
   font-size: 9px;
   color: var(--text-muted);
   font-weight: 700;
-  text-transform: uppercase;
   white-space: nowrap;
 }
 .daily-md-root .slicer, .daily-md-root .tool-btn {
@@ -402,7 +400,6 @@
   font-size: 9px;
   font-weight: 700;
   color: var(--text-muted);
-  text-transform: uppercase;
   gap: 4px;
 }
 .daily-md-root .pill {
@@ -934,7 +931,6 @@
   font-weight: 700;
   color: var(--text-muted);
   margin-bottom: 3px;
-  text-transform: uppercase;
 }
 .daily-md-root .f-inp {
   width: 100%;

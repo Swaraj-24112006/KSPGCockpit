@@ -1,6 +1,6 @@
-import React from 'react';
-import { ShieldAlert, ArrowLeft, Lightbulb, LayoutDashboard } from 'lucide-react';
-import { RoleCategory, getRoleBadge } from '../../lib/rbac';
+import { LayoutDashboard, Lightbulb, ShieldAlert } from 'lucide-react';
+import { type RoleCategory, getRoleBadge } from '../../lib/rbac';
+import { Badge, Banner, Button, Card } from '../../ui';
 
 interface AccessDeniedProps {
   userRole?: RoleCategory;
@@ -18,67 +18,48 @@ export default function AccessDenied({
   const badge = getRoleBadge(userRole);
 
   return (
-    <div className="min-h-[70vh] flex items-center justify-center p-6 animate-fade-in">
-      <div className="max-w-md w-full bg-slate-900 border border-slate-800 rounded-3xl p-8 shadow-2xl text-center relative overflow-hidden">
-        {/* Background glow */}
-        <div className="absolute -top-24 -right-24 w-48 h-48 bg-rose-500/10 rounded-full blur-3xl pointer-events-none" />
-        <div className="absolute -bottom-24 -left-24 w-48 h-48 bg-indigo-500/10 rounded-full blur-3xl pointer-events-none" />
-
-        {/* Shield Icon */}
-        <div className="w-16 h-16 bg-rose-950/80 border border-rose-500/30 rounded-2xl flex items-center justify-center mx-auto mb-5 text-rose-400 shadow-lg shadow-rose-950/50 animate-bounce">
-          <ShieldAlert className="w-8 h-8" />
+    <div className="min-h-[70vh] flex items-center justify-center p-6 bg-canvas text-ink">
+      <Card className="max-w-md w-full p-6 text-center space-y-5" stripe="danger">
+        <div className="w-12 h-12 rounded-lg bg-danger-tint text-danger-ink flex items-center justify-center mx-auto">
+          <ShieldAlert className="w-6 h-6" strokeWidth={1.75} aria-hidden="true" />
         </div>
 
-        {/* Title */}
-        <h2 className="text-xl font-black text-white tracking-wide uppercase font-display">
-          Access Restricted
-        </h2>
-        <p className="text-xs text-slate-400 mt-1 font-mono">
-          Security Policy • RBAC Enforcement
-        </p>
+        <div className="space-y-1">
+          <h2 className="text-lg font-semibold text-ink">Access restricted</h2>
+          <p className="text-xs text-ink-muted">Security policy · RBAC enforcement</p>
+        </div>
 
-        {/* User Role Tag */}
-        <div className="mt-5 p-3 rounded-2xl bg-slate-950/60 border border-slate-800 text-left">
-          <div className="text-xs uppercase font-bold text-slate-500 font-mono tracking-wider">
-            Your Active Role
+        <Card className="bg-sunken/50 text-left space-y-1.5">
+          <div className="text-xs font-medium text-ink-muted">Your active role</div>
+          <div className="flex items-center gap-2">
+            <Badge tone="info">{badge.label}</Badge>
           </div>
-          <div className="flex items-center space-x-2 mt-1">
-            <span className="text-base">{badge.icon}</span>
-            <span className="text-sm font-bold text-slate-200">{badge.label}</span>
-          </div>
-          <p className="text-xs text-slate-400 mt-1 leading-snug">
-            {badge.description}
-          </p>
-        </div>
+          <p className="text-xs text-ink-muted leading-snug">{badge.description}</p>
+        </Card>
 
-        {/* Description of restriction */}
-        <div className="mt-4 p-3 bg-rose-950/30 border border-rose-900/40 rounded-xl text-left">
-          <p className="text-xs text-rose-200 leading-relaxed font-sans">
-            The <strong className="text-rose-100 uppercase tracking-wide">"{attemptedSection}"</strong> section is not authorized for your role assignment.
-          </p>
-        </div>
+        <Banner tone="danger">
+          The <span className="font-semibold">{attemptedSection}</span> section is not authorized for your role assignment.
+        </Banner>
 
-        {/* Action Buttons */}
-        <div className="mt-6 space-y-2.5">
-          <button
-            type="button"
+        <div className="space-y-2 pt-1">
+          <Button
+            variant="primary"
+            icon={Lightbulb}
             onClick={onNavigateKaizen}
-            className="w-full flex items-center justify-center space-x-2 px-4 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold transition shadow-lg shadow-emerald-950 cursor-pointer"
+            className="w-full"
           >
-            <Lightbulb className="w-4 h-4" />
-            <span>Return to Kaizen Overview</span>
-          </button>
-
-          <button
-            type="button"
+            Return to Kaizen overview
+          </Button>
+          <Button
+            variant="secondary"
+            icon={LayoutDashboard}
             onClick={onNavigateHome}
-            className="w-full flex items-center justify-center space-x-2 px-4 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white rounded-xl text-xs font-semibold transition border border-slate-700 cursor-pointer"
+            className="w-full"
           >
-            <LayoutDashboard className="w-4 h-4" />
-            <span>Go to SFMS Global Dashboard</span>
-          </button>
+            Go to SFMS global dashboard
+          </Button>
         </div>
-      </div>
+      </Card>
     </div>
   );
 }

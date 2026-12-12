@@ -63,7 +63,7 @@ function nativeBrowserColorToRgb(colorStr: string): string | null {
     canvas.height = 1;
     const ctx = canvas.getContext('2d');
     if (!ctx) return null;
-    ctx.fillStyle = '#00000000';
+    ctx.fillStyle = '#00000000'; // design-guard-allow: HTMLCanvas transparent probe
     ctx.fillStyle = colorStr;
     const style = ctx.fillStyle;
     if (style && !style.includes('oklch') && !style.includes('oklab')) {
@@ -187,7 +187,7 @@ export async function downloadElementAsPdf(
     format = 'a3',
     scale = 2,
     margin = 6,
-    backgroundColor = '#ffffff'
+    backgroundColor = '#ffffff' // design-guard-allow: jsPDF white canvas background
   } = options;
 
   const el = document.getElementById(elementId);
