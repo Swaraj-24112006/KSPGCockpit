@@ -391,28 +391,28 @@ export function useDashboardMetrics(params: {
 
   const pqcdsmDonutData = useMemo(() => {
     const pillars = [
-      { key: 'P', label: 'Productivity', field: 'p', color: '#051C2C' },
-      { key: 'Q', label: 'Quality', field: 'q', color: '#005EB8' },
-      { key: 'C', label: 'Cost', field: 'c', color: '#0D9488' },
-      { key: 'D', label: 'Delivery', field: 'd', color: '#0284C7' },
-      { key: 'S', label: 'Safety', field: 's', color: '#D97706' },
-      { key: 'M', label: 'Morale', field: 'm', color: '#475569' }
+      { key: 'P', label: 'Productivity', field: 'p', color: 'var(--color-brand)' },
+      { key: 'Q', label: 'Quality', field: 'q', color: 'var(--color-ok)' },
+      { key: 'C', label: 'Cost', field: 'c', color: 'var(--color-warn)' },
+      { key: 'D', label: 'Delivery', field: 'd', color: 'var(--color-ink-muted)' },
+      { key: 'S', label: 'Safety', field: 's', color: 'var(--color-warn)' },
+      { key: 'M', label: 'Morale', field: 'm', color: 'var(--color-brand)' },
     ];
-    return pillars.map(pil => {
+    return pillars.map((pil) => {
       const count = filteredKaizens.filter(
-        k => k.benefits?.[pil.field as keyof typeof k.benefits]
+        (k) => k.benefits?.[pil.field as keyof typeof k.benefits]
       ).length;
       return {
         ...pil,
-        value: count
+        value: count,
       };
     });
   }, [filteredKaizens]);
 
   const statusDonutData = useMemo(() => {
     return [
-      { name: 'Implemented', value: implementedCount, color: '#0D9488' },
-      { name: 'Under Review', value: pendingCount, color: '#D97706' }
+      { name: 'Implemented', value: implementedCount, color: 'var(--color-ok)' },
+      { name: 'Under Review', value: pendingCount, color: 'var(--color-warn)' },
     ];
   }, [implementedCount, pendingCount]);
 

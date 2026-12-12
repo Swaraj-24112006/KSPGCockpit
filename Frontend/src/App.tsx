@@ -83,29 +83,30 @@ function SfcWorkspace() {
   };
 
   if (activeModule === 'global-dashboard') {
-    if (sfc.isLoading) {
-      return (
-        <div className="min-h-screen bg-canvas flex items-center justify-center">
-          <p className="text-sm font-medium text-ink-muted">Loading SFC workspace...</p>
-        </div>
-      );
-    }
     return (
-      <Suspense fallback={null}>
-        <SfcDashboard
-          currentUser={effectiveUser}
-          kaizens={sfc.kaizens}
-          redFlags={sfc.redFlags}
-          fiveSAudits={sfc.fiveSAudits}
-          safetyIncidents={sfc.safetyIncidents}
-          ppsrReports={sfc.ppsrReports}
-          onNavigateToModule={navigateModule}
-          onBackToLanding={() => navigate('/')}
-          onLogout={handleLogout}
-          onNavigateToSuperadmin={() => navigate('/admin')}
-        />
-        <AccessDeniedModal isOpen={Boolean(deniedModal)} moduleName={deniedModal?.moduleName || ''} onClose={() => setDeniedModal(null)} />
-      </Suspense>
+      <ModuleGuard module="global-dashboard">
+        <AppShell onAccessDenied={(moduleName) => setDeniedModal({ moduleName })}>
+          {sfc.isLoading ? (
+            <div className="p-8 text-center text-sm text-ink-muted">Loading SFC workspace...</div>
+          ) : (
+            <Suspense fallback={<div className="p-8 text-center text-sm text-ink-muted">Loading module...</div>}>
+              <SfcDashboard
+                currentUser={effectiveUser}
+                kaizens={sfc.kaizens}
+                redFlags={sfc.redFlags}
+                fiveSAudits={sfc.fiveSAudits}
+                safetyIncidents={sfc.safetyIncidents}
+                ppsrReports={sfc.ppsrReports}
+                onNavigateToModule={navigateModule}
+                onBackToLanding={() => navigate('/')}
+                onLogout={handleLogout}
+                onNavigateToSuperadmin={() => navigate('/admin')}
+              />
+            </Suspense>
+          )}
+          <AccessDeniedModal isOpen={Boolean(deniedModal)} moduleName={deniedModal?.moduleName || ''} onClose={() => setDeniedModal(null)} />
+        </AppShell>
+      </ModuleGuard>
     );
   }
 

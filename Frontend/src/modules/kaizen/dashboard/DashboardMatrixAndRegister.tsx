@@ -2,6 +2,8 @@ import React from 'react';
 import { Kaizen } from '../../../types';
 import { Eye } from 'lucide-react';
 import { formatIndianRupees, formatIndianRupeesCompact } from '../../../utils';
+import { Badge, Button, Card, Table, TableEmpty, Td, Th, Tr } from '../../../ui';
+import { cx } from '../../../lib/cx';
 import { PowerBiVisualCard } from './common/SfcPowerBiShared';
 import { cleanEmployeeName } from './dashboardHelpers';
 
@@ -25,291 +27,305 @@ interface DashboardMatrixAndRegisterProps {
 
 export function DashboardMatrixAndRegister(props: DashboardMatrixAndRegisterProps) {
   const {
-    darkTheme, activeDecompDept, activeDecompArea, decompMachines, totalSavings,
-    deptDonutData, setDecompDept, setDecompArea, decompAreas, onSelectKaizen,
-    deptMatrixRows, maxDeptSavings, selectedDept, setSelectedDept, filteredKaizens,
+    darkTheme,
+    activeDecompDept,
+    activeDecompArea,
+    decompMachines,
+    totalSavings,
+    deptDonutData,
+    setDecompDept,
+    setDecompArea,
+    decompAreas,
+    onSelectKaizen,
+    deptMatrixRows,
+    maxDeptSavings,
+    selectedDept,
+    setSelectedDept,
+    filteredKaizens,
   } = props;
 
   return (
     <>
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-          {/* Left 6 Cols: Interactive Decomposition Tree */}
-          <PowerBiVisualCard
-            className="lg:col-span-6"
-            darkTheme={darkTheme}
-            title="7. Interactive Value & Root-Cause Decomposition Tree"
-            badge="DECOMPOSITION TREE"
-            accentColor="indigo"
-            insightText={`Tracing ${activeDecompDept} → ${activeDecompArea || 'All Areas'} (${decompMachines.length} sheets).`}
-            insightHighlight={formatIndianRupeesCompact(totalSavings)}
-          >
-            {(isExpanded) => (
-              <div className={`grid grid-cols-1 sm:grid-cols-3 ${isExpanded ? 'gap-6 text-sm flex-1 min-h-0 h-full' : 'gap-3 text-xs'} font-mono`}>
-                {/* Column 1: Minifactories */}
-                <div className="space-y-2 flex flex-col min-h-0">
-                  <div className={`${isExpanded ? 'text-xs py-1.5' : 'text-xs pb-1'} font-black uppercase text-[#005EB8] border-b border-slate-200`}>
-                    1. Minifactory / Zone
-                  </div>
-                  <div className="space-y-2 flex-1 overflow-y-auto pr-1">
-                    {deptDonutData.map(d => {
-                      const active = activeDecompDept === d.name;
-                      return (
-                        <button
-                          key={d.name}
-                          type="button"
-                          onClick={() => {
-                            setDecompDept(d.name);
-                            setDecompArea(null);
-                          }}
-                          className={`w-full text-left ${isExpanded ? 'p-3.5 rounded-xl' : 'p-2 rounded-lg'} border transition cursor-pointer ${
-                            active
-                              ? 'bg-[#051C2C] text-white border-[#051C2C] font-black shadow-2xs'
-                              : darkTheme
-                              ? 'bg-[#081221] text-slate-300 border-slate-800 hover:bg-slate-800'
-                              : 'bg-[#F8FAFC] text-[#051C2C] border-[#CBD5E1] hover:bg-slate-100'
-                          }`}
-                        >
-                          <div className="flex justify-between items-center">
-                            <span>{d.name}</span>
-                            <span className={active ? 'text-sky-300' : 'text-[#005EB8]'}>{d.value}</span>
-                          </div>
-                          <div className={`${isExpanded ? 'text-xs mt-1' : 'text-xs mt-0.5'} opacity-80`}>
-                            {formatIndianRupeesCompact(d.savings)}
-                          </div>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {/* Column 2: Areas inside Selected Minifactory */}
-                <div className="space-y-2 flex flex-col min-h-0">
-                  <div className={`${isExpanded ? 'text-xs py-1.5' : 'text-xs pb-1'} font-black uppercase text-[#0284C7] border-b border-slate-200`}>
-                    2. Production Line ({activeDecompDept})
-                  </div>
-                  <div className="space-y-2 flex-1 overflow-y-auto pr-1">
-                    {decompAreas.map(a => {
-                      const active = activeDecompArea === a.name;
-                      return (
-                        <button
-                          key={a.name}
-                          type="button"
-                          onClick={() => setDecompArea(a.name)}
-                          className={`w-full text-left ${isExpanded ? 'p-3.5 rounded-xl' : 'p-2 rounded-lg'} border transition cursor-pointer ${
-                            active
-                              ? 'bg-[#005EB8] text-white border-[#005EB8] font-black shadow-2xs'
-                              : darkTheme
-                              ? 'bg-[#081221] text-slate-300 border-slate-800 hover:bg-slate-800'
-                              : 'bg-[#F8FAFC] text-[#051C2C] border-[#CBD5E1] hover:bg-slate-100'
-                          }`}
-                        >
-                          <div className="flex justify-between items-center">
-                            <span className="truncate">{a.name}</span>
-                            <span>{a.count}</span>
-                          </div>
-                          <div className={`${isExpanded ? 'text-xs mt-1' : 'text-xs mt-0.5'} opacity-80`}>
-                            {formatIndianRupeesCompact(a.savings)}
-                          </div>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {/* Column 3: Stations & Kaizen Sheets */}
-                <div className="space-y-2 flex flex-col min-h-0">
-                  <div className={`${isExpanded ? 'text-xs py-1.5' : 'text-xs pb-1'} font-black uppercase text-[#0D9488] border-b border-slate-200`}>
-                    3. Station Sheets (Click to Open)
-                  </div>
-                  <div className={`space-y-2 ${isExpanded ? 'flex-1 overflow-y-auto' : 'max-h-56 overflow-y-auto'} pr-1`}>
-                    {decompMachines.map(k => (
-                      <button
-                        key={k.id}
-                        type="button"
-                        onClick={() => onSelectKaizen(k)}
-                        className={`w-full text-left ${isExpanded ? 'p-3.5 rounded-xl' : 'p-2 rounded-lg'} border transition cursor-pointer ${
-                          darkTheme
-                            ? 'bg-[#081221] hover:bg-slate-800 border-slate-800 text-slate-200'
-                            : 'bg-white hover:bg-[#EFF6FF] border-[#CBD5E1] text-[#051C2C]'
-                        }`}
-                      >
-                        <div className={`flex items-center justify-between ${isExpanded ? 'text-xs' : 'text-xs'} font-black`}>
-                          <span className="text-[#005EB8]">{k.srNo}</span>
-                          <span className="text-[#0D9488]">{formatIndianRupeesCompact(k.costSave || 0)}</span>
-                        </div>
-                        <div className={`${isExpanded ? 'text-sm mt-1' : 'text-xs mt-0.5'} font-bold truncate`}>{k.machine}</div>
-                        <div className={`${isExpanded ? 'text-xs' : 'text-xs'} text-slate-500 truncate`}>By {cleanEmployeeName(k.ideaBy)}</div>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            )}
-          </PowerBiVisualCard>
-
-          {/* Right 6 Cols: Department × PQCDSM Cross-Tab Matrix */}
-          <PowerBiVisualCard
-            className="lg:col-span-6"
-            darkTheme={darkTheme}
-            title="8. Department × PQCDSM Impact Matrix & Savings Data Bars"
-            badge="CROSS-TAB MATRIX"
-            accentColor="emerald"
-            insightText="Conditional heatmap highlights pillar concentration across each manufacturing unit."
-            insightHighlight="6 PQCDSM Pillars"
-          >
-            {(isExpanded) => (
-              <div className={isExpanded ? 'flex-1 min-h-0 overflow-auto h-full' : 'overflow-x-auto'}>
-                <table className={`w-full text-left border-collapse font-mono ${isExpanded ? 'text-sm' : 'text-xs'}`}>
-                  <thead>
-                    <tr className={`border-b ${isExpanded ? 'text-xs' : 'text-xs'} uppercase ${darkTheme ? 'border-slate-800 text-slate-400' : 'border-[#CBD5E1] text-[#475569] bg-[#F8FAFC]'}`}>
-                      <th className={isExpanded ? 'py-3.5 px-4' : 'py-2 px-2'}>Dept</th>
-                      <th className={`${isExpanded ? 'py-3.5 px-4' : 'py-2 px-2'} text-right`}>Sheets</th>
-                      <th className={`${isExpanded ? 'py-3.5 px-3' : 'py-2 px-1.5'} text-center`}>P</th>
-                      <th className={`${isExpanded ? 'py-3.5 px-3' : 'py-2 px-1.5'} text-center`}>Q</th>
-                      <th className={`${isExpanded ? 'py-3.5 px-3' : 'py-2 px-1.5'} text-center`}>C</th>
-                      <th className={`${isExpanded ? 'py-3.5 px-3' : 'py-2 px-1.5'} text-center`}>D</th>
-                      <th className={`${isExpanded ? 'py-3.5 px-3' : 'py-2 px-1.5'} text-center`}>S</th>
-                      <th className={`${isExpanded ? 'py-3.5 px-3' : 'py-2 px-1.5'} text-center`}>M</th>
-                      <th className={`${isExpanded ? 'py-3.5 px-4' : 'py-2 px-2'} text-right`}>Verified Savings</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-200/60">
-                    {deptMatrixRows.map(row => {
-                      const isSelected = selectedDept === row.dept;
-                      const barWidth = Math.max(8, Math.round((row.savings / maxDeptSavings) * 100));
-                      return (
-                        <tr
-                          key={row.dept}
-                          onClick={() => setSelectedDept(prev => (prev === row.dept ? 'ALL' : row.dept))}
-                          className={`cursor-pointer transition ${
-                            isSelected
-                              ? 'bg-[#EFF6FF] font-black'
-                              : darkTheme
-                              ? 'hover:bg-slate-800/60'
-                              : 'hover:bg-slate-50'
-                          }`}
-                        >
-                          <td className={`${isExpanded ? 'py-4 px-4' : 'py-2 px-2'} font-black text-[#051C2C] dark:text-white`}>{row.dept}</td>
-                          <td className={`${isExpanded ? 'py-4 px-4' : 'py-2 px-2'} text-right font-black text-[#005EB8]`}>{row.total}</td>
-                          {(['p', 'q', 'c', 'd', 's', 'm'] as const).map(k => (
-                            <td key={k} className={`${isExpanded ? 'py-4 px-3' : 'py-2 px-1.5'} text-center`}>
-                              <span className={`inline-block ${isExpanded ? 'w-9 py-1.5 text-xs' : 'w-6 py-0.5 text-xs'} rounded-xs font-bold ${
-                                row[k] >= 3
-                                  ? 'bg-[#051C2C] text-white'
-                                  : row[k] >= 1
-                                  ? 'bg-[#EFF6FF] text-[#005EB8] border border-[#BFDBFE]'
-                                  : 'text-slate-300'
-                              }`}>
-                                {row[k]}
-                              </span>
-                            </td>
-                          ))}
-                          <td className={`${isExpanded ? 'py-4 px-4 min-w-[200px]' : 'py-2 px-2 min-w-[130px]'} text-right`}>
-                            <div className="flex items-center justify-end gap-3">
-                              <div className={`${isExpanded ? 'w-32 h-3' : 'w-16 h-2'} bg-slate-200 rounded-full overflow-hidden`}>
-                                <div className="h-full bg-[#0D9488]" style={{ width: `${barWidth}%` }} />
-                              </div>
-                              <span className="font-black text-[#0D9488] tabular-nums">
-                                {formatIndianRupeesCompact(row.savings)}
-                              </span>
-                            </div>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </PowerBiVisualCard>
-        </div>
-
-        {/* ====================================================================
-            8. BOTTOM LIVE DRILL-THROUGH KAIZEN REGISTER (OPENS FULL-SCREEN SHEET)
-           ==================================================================== */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
         <PowerBiVisualCard
+          className="lg:col-span-6"
           darkTheme={darkTheme}
-          title="9. Live 2026 Kaizen Drill-Through Register (Click Any Row for Full-Screen Kaizen Sheet)"
-          badge={`${filteredKaizens.length} LIVE SHEETS`}
+          title="7. Value and root-cause decomposition tree"
+          badge="Decomposition"
           accentColor="indigo"
+          insightText={`Tracing ${activeDecompDept} to ${activeDecompArea || 'all areas'} (${decompMachines.length} sheets).`}
+          insightHighlight={formatIndianRupeesCompact(totalSavings)}
         >
           {(isExpanded) => (
-            <div className={isExpanded ? 'flex-1 min-h-0 overflow-auto h-full' : 'overflow-x-auto max-h-72'}>
-              <table className={`w-full text-left border-collapse font-mono ${isExpanded ? 'text-sm' : 'text-xs'}`}>
-                <thead>
-                  <tr className={`border-b ${isExpanded ? 'text-xs' : 'text-xs'} uppercase ${darkTheme ? 'border-slate-800 text-slate-400' : 'border-[#CBD5E1] text-[#475569] bg-[#F8FAFC]'}`}>
-                    <th className={isExpanded ? 'py-3.5 px-4' : 'py-2.5 px-3'}>Kaizen ID</th>
-                    <th className={isExpanded ? 'py-3.5 px-4' : 'py-2.5 px-3'}>Title &amp; Improvement Summary</th>
-                    <th className={isExpanded ? 'py-3.5 px-4' : 'py-2.5 px-3'}>Initiator</th>
-                    <th className={isExpanded ? 'py-3.5 px-4' : 'py-2.5 px-3'}>Zone / Line</th>
-                    <th className={isExpanded ? 'py-3.5 px-4' : 'py-2.5 px-3'}>PQCDSM</th>
-                    <th className={`${isExpanded ? 'py-3.5 px-4' : 'py-2.5 px-3'} text-right`}>Verified Savings</th>
-                    <th className={`${isExpanded ? 'py-3.5 px-4' : 'py-2.5 px-3'} text-center`}>Status</th>
-                    <th className={`${isExpanded ? 'py-3.5 px-4' : 'py-2.5 px-3'} text-center`}>Full Screen</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-200/70">
-                  {filteredKaizens.map(k => (
-                    <tr
-                      key={k.id}
-                      onClick={() => onSelectKaizen(k)}
-                      className={`cursor-pointer transition ${
-                        darkTheme ? 'hover:bg-slate-800/60' : 'hover:bg-[#EFF6FF]/60'
-                      }`}
-                    >
-                      <td className={`${isExpanded ? 'py-3.5 px-4' : 'py-2.5 px-3'} font-black text-[#005EB8] whitespace-nowrap`}>{k.srNo}</td>
-                      <td className={`${isExpanded ? 'py-3.5 px-4 max-w-2xl' : 'py-2.5 px-3 max-w-md'} font-sans font-semibold truncate`}>{k.title}</td>
-                      <td className={`${isExpanded ? 'py-3.5 px-4' : 'py-2.5 px-3'} font-bold whitespace-nowrap`}>{cleanEmployeeName(k.ideaBy)}</td>
-                      <td className={`${isExpanded ? 'py-3.5 px-4' : 'py-2.5 px-3'} whitespace-nowrap`}>
-                        <span className="font-bold">{k.minifactory}</span>
-                        <span className="text-slate-400"> · {k.area}</span>
-                      </td>
-                      <td className={isExpanded ? 'py-3.5 px-4' : 'py-2.5 px-3'}>
-                        <div className="flex items-center gap-1">
-                          {(['p', 'q', 'c', 'd', 's', 'm'] as const).map(pKey =>
-                            k.benefits?.[pKey] ? (
-                              <span
-                                key={pKey}
-                                className={`${isExpanded ? 'px-2 py-0.5 text-xs' : 'px-1.5 py-0.2 text-xs'} rounded-xs font-black uppercase bg-[#051C2C] text-white`}
-                              >
-                                {pKey}
-                              </span>
-                            ) : null
-                          )}
+            <div
+              className={cx(
+                'grid grid-cols-1 sm:grid-cols-3 text-xs',
+                isExpanded ? 'gap-5 flex-1 min-h-0 h-full' : 'gap-3'
+              )}
+            >
+              <div className="space-y-2 flex flex-col min-h-0">
+                <div className="text-xs font-semibold text-brand-ink border-b border-line pb-1">
+                  1. Minifactory / zone
+                </div>
+                <div className="space-y-1.5 flex-1 overflow-y-auto pr-1">
+                  {deptDonutData.map((d) => {
+                    const active = activeDecompDept === d.name;
+                    return (
+                      <button
+                        key={d.name}
+                        type="button"
+                        onClick={() => {
+                          setDecompDept(d.name);
+                          setDecompArea(null);
+                        }}
+                        className={cx(
+                          'w-full text-left p-2 rounded-md border transition-colors cursor-pointer',
+                          active
+                            ? 'bg-brand-tint text-brand-ink border-brand font-semibold'
+                            : 'bg-canvas text-ink border-line hover:bg-sunken'
+                        )}
+                      >
+                        <div className="flex justify-between items-center tabular-nums">
+                          <span>{d.name}</span>
+                          <span className="font-semibold">{d.value}</span>
                         </div>
-                      </td>
-                      <td className={`${isExpanded ? 'py-3.5 px-4' : 'py-2.5 px-3'} text-right font-black text-[#0D9488] tabular-nums whitespace-nowrap`}>
-                        {formatIndianRupees(k.costSave || 0)}
-                      </td>
-                      <td className={`${isExpanded ? 'py-3.5 px-4' : 'py-2.5 px-3'} text-center whitespace-nowrap`}>
-                        <span className={`px-2 py-0.5 rounded-xs ${isExpanded ? 'text-xs' : 'text-xs'} font-black uppercase ${
-                          k.status === 'Approved' || k.status === 'Good Point'
-                            ? 'bg-[#F0FDFA] text-[#0F766E] border border-[#99F6E4]'
-                            : 'bg-[#FFFBEB] text-[#B45309] border border-[#FDE68A]'
-                        }`}>
-                          {k.status}
-                        </span>
-                      </td>
-                      <td className={`${isExpanded ? 'py-3.5 px-4' : 'py-2.5 px-3'} text-center`}>
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            onSelectKaizen(k);
-                          }}
-                          className={`${isExpanded ? 'px-3.5 py-1.5 text-xs' : 'px-2.5 py-1 text-xs'} rounded bg-[#051C2C] hover:bg-[#005EB8] text-white font-bold inline-flex items-center gap-1 cursor-pointer`}
-                        >
-                          <Eye className="w-3 h-3" />
-                          <span>Inspect</span>
-                        </button>
-                      </td>
-                    </tr>
+                        <div className="text-xs text-ink-muted tabular-nums mt-0.5">
+                          {formatIndianRupeesCompact(d.savings)}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="space-y-2 flex flex-col min-h-0">
+                <div className="text-xs font-semibold text-brand-ink border-b border-line pb-1">
+                  2. Production line ({activeDecompDept})
+                </div>
+                <div className="space-y-1.5 flex-1 overflow-y-auto pr-1">
+                  {decompAreas.map((a) => {
+                    const active = activeDecompArea === a.name;
+                    return (
+                      <button
+                        key={a.name}
+                        type="button"
+                        onClick={() => setDecompArea(a.name)}
+                        className={cx(
+                          'w-full text-left p-2 rounded-md border transition-colors cursor-pointer',
+                          active
+                            ? 'bg-brand-tint text-brand-ink border-brand font-semibold'
+                            : 'bg-canvas text-ink border-line hover:bg-sunken'
+                        )}
+                      >
+                        <div className="flex justify-between items-center tabular-nums">
+                          <span className="truncate">{a.name}</span>
+                          <span className="font-semibold">{a.count}</span>
+                        </div>
+                        <div className="text-xs text-ink-muted tabular-nums mt-0.5">
+                          {formatIndianRupeesCompact(a.savings)}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="space-y-2 flex flex-col min-h-0">
+                <div className="text-xs font-semibold text-ok-ink border-b border-line pb-1">
+                  3. Station sheets
+                </div>
+                <div
+                  className={cx(
+                    'space-y-1.5 pr-1',
+                    isExpanded ? 'flex-1 overflow-y-auto' : 'max-h-56 overflow-y-auto'
+                  )}
+                >
+                  {decompMachines.map((k) => (
+                    <button
+                      key={k.id}
+                      type="button"
+                      onClick={() => onSelectKaizen(k)}
+                      className="w-full text-left p-2 rounded-md border border-line bg-surface hover:bg-sunken text-ink transition-colors cursor-pointer"
+                    >
+                      <div className="flex items-center justify-between text-xs font-semibold tabular-nums">
+                        <span className="font-code text-brand-ink">{k.srNo}</span>
+                        <span className="text-ok-ink">{formatIndianRupeesCompact(k.costSave || 0)}</span>
+                      </div>
+                      <div className="text-xs font-medium truncate mt-0.5">{k.machine}</div>
+                      <div className="text-xs text-ink-muted truncate">
+                        By {cleanEmployeeName(k.ideaBy)}
+                      </div>
+                    </button>
                   ))}
-                </tbody>
-              </table>
+                </div>
+              </div>
             </div>
           )}
         </PowerBiVisualCard>
+
+        <PowerBiVisualCard
+          className="lg:col-span-6"
+          darkTheme={darkTheme}
+          title="8. Department × PQCDSM impact matrix"
+          badge="Cross-tab"
+          accentColor="emerald"
+          insightText="Highlights benefit pillar concentration by manufacturing unit."
+          insightHighlight="6 PQCDSM pillars"
+        >
+          {(isExpanded) => (
+            <Card padding="none" className={isExpanded ? 'flex-1 min-h-0 overflow-auto h-full' : 'overflow-x-auto'}>
+              <Table>
+                <thead>
+                  <tr className="border-b border-line">
+                    <Th>Dept</Th>
+                    <Th className="text-right">Sheets</Th>
+                    <Th className="text-center">P</Th>
+                    <Th className="text-center">Q</Th>
+                    <Th className="text-center">C</Th>
+                    <Th className="text-center">D</Th>
+                    <Th className="text-center">S</Th>
+                    <Th className="text-center">M</Th>
+                    <Th className="text-right">Savings</Th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {deptMatrixRows.length === 0 ? (
+                    <TableEmpty colSpan={9}>No department records match the active filter.</TableEmpty>
+                  ) : (
+                    deptMatrixRows.map((row) => {
+                      const isSelected = selectedDept === row.dept;
+                      const barWidth = Math.max(8, Math.round((row.savings / maxDeptSavings) * 100));
+                      return (
+                        <Tr
+                          key={row.dept}
+                          onClick={() => setSelectedDept((prev) => (prev === row.dept ? 'ALL' : row.dept))}
+                          className={cx('cursor-pointer', isSelected && 'bg-brand-tint')}
+                        >
+                          <Td className="font-semibold text-ink">{row.dept}</Td>
+                          <Td numeric className="font-semibold text-brand-ink">
+                            {row.total}
+                          </Td>
+                          {(['p', 'q', 'c', 'd', 's', 'm'] as const).map((k) => (
+                            <Td key={k} className="text-center tabular-nums">
+                              <span
+                                className={cx(
+                                  'inline-block min-w-6 px-1.5 py-0.5 rounded-sm text-xs font-medium',
+                                  row[k] >= 3
+                                    ? 'bg-brand-tint text-brand-ink font-semibold'
+                                    : row[k] >= 1
+                                      ? 'bg-sunken text-ink'
+                                      : 'text-ink-muted'
+                                )}
+                              >
+                                {row[k]}
+                              </span>
+                            </Td>
+                          ))}
+                          <Td numeric className="min-w-[140px]">
+                            <div className="flex items-center justify-end gap-2">
+                              <div className="w-16 h-2 bg-sunken rounded-sm overflow-hidden">
+                                <div className="h-full bg-ok" style={{ width: `${barWidth}%` }} />
+                              </div>
+                              <span className="font-semibold text-ok-ink tabular-nums">
+                                {formatIndianRupeesCompact(row.savings)}
+                              </span>
+                            </div>
+                          </Td>
+                        </Tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </Table>
+            </Card>
+          )}
+        </PowerBiVisualCard>
+      </div>
+
+      <PowerBiVisualCard
+        darkTheme={darkTheme}
+        title="9. Live 2026 Kaizen drill-through register"
+        badge={`${filteredKaizens.length} sheets`}
+        accentColor="indigo"
+      >
+        {(isExpanded) => (
+          <Card padding="none" className={isExpanded ? 'flex-1 min-h-0 overflow-auto h-full' : 'overflow-x-auto max-h-72'}>
+            <Table>
+              <thead>
+                <tr className="border-b border-line">
+                  <Th>Kaizen ID</Th>
+                  <Th>Summary</Th>
+                  <Th>Initiator</Th>
+                  <Th>Zone / line</Th>
+                  <Th>PQCDSM</Th>
+                  <Th className="text-right">Savings</Th>
+                  <Th className="text-center">Status</Th>
+                  <Th className="text-center">Sheet</Th>
+                </tr>
+              </thead>
+              <tbody>
+                {filteredKaizens.length === 0 ? (
+                  <TableEmpty colSpan={8}>No Kaizen sheets match the current filter.</TableEmpty>
+                ) : (
+                  filteredKaizens.map((k) => {
+                    const isImpl = k.status === 'Approved' || k.status === 'Good Point';
+                    return (
+                      <Tr
+                        key={k.id}
+                        status={isImpl ? 'ok' : k.status === 'Rejected' ? 'danger' : 'warn'}
+                        onClick={() => onSelectKaizen(k)}
+                        className="cursor-pointer"
+                      >
+                        <Td className="font-code font-semibold text-brand-ink whitespace-nowrap">
+                          {k.srNo}
+                        </Td>
+                        <Td className="max-w-md font-medium truncate">{k.title}</Td>
+                        <Td className="whitespace-nowrap">{cleanEmployeeName(k.ideaBy)}</Td>
+                        <Td className="whitespace-nowrap">
+                          <span className="font-medium">{k.minifactory}</span>
+                          <span className="text-ink-muted"> · {k.area}</span>
+                        </Td>
+                        <Td>
+                          <div className="flex items-center gap-1">
+                            {(['p', 'q', 'c', 'd', 's', 'm'] as const).map((pKey) =>
+                              k.benefits?.[pKey] ? (
+                                <Badge key={pKey} tone="info">
+                                  {pKey.toUpperCase()}
+                                </Badge>
+                              ) : null
+                            )}
+                          </div>
+                        </Td>
+                        <Td numeric className="font-semibold text-ok-ink whitespace-nowrap">
+                          {formatIndianRupees(k.costSave || 0)}
+                        </Td>
+                        <Td className="text-center whitespace-nowrap">
+                          <Badge tone={isImpl ? 'ok' : k.status === 'Rejected' ? 'danger' : 'warn'}>
+                            {k.status}
+                          </Badge>
+                        </Td>
+                        <Td className="text-center">
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            icon={Eye}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onSelectKaizen(k);
+                            }}
+                          >
+                            Inspect
+                          </Button>
+                        </Td>
+                      </Tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </Table>
+          </Card>
+        )}
+      </PowerBiVisualCard>
     </>
   );
 }

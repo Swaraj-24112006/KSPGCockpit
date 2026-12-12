@@ -1,9 +1,17 @@
 import React from 'react';
 import {
-  ResponsiveContainer, ComposedChart, Bar, Line, XAxis, YAxis,
-  CartesianGrid, Tooltip, LabelList,
+  ResponsiveContainer,
+  ComposedChart,
+  Bar,
+  Line,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  LabelList,
 } from 'recharts';
 import { formatIndianRupees, formatIndianRupeesCompact } from '../../../utils';
+import { Badge, Button, Card, Table, TableEmpty, Td, Th, Tr } from '../../../ui';
 import { PowerBiVisualCard } from './common/SfcPowerBiShared';
 
 interface DashboardEmployeeRowProps {
@@ -16,217 +24,200 @@ interface DashboardEmployeeRowProps {
 
 export function DashboardEmployeeRow(props: DashboardEmployeeRowProps) {
   const {
-    darkTheme, employeeLeaderboard, selectedEmployee, setSelectedEmployee, setInspectEmployeeModal,
+    darkTheme,
+    employeeLeaderboard,
+    selectedEmployee,
+    setSelectedEmployee,
+    setInspectEmployeeModal,
   } = props;
 
   return (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-          {/* Left 7 Cols: Employee-wise Stacked Bar + Cost Savings Line */}
-          <PowerBiVisualCard
-            className="lg:col-span-7"
-            darkTheme={darkTheme}
-            title="5. Employee-Wise Kaizen Toppers & Cost Savings Leaderboard"
-            badge="EMPLOYEE TOPPERS"
-            accentColor="indigo"
-            insightText={
-              employeeLeaderboard[0]
-                ? `#1 Plant Topper ${employeeLeaderboard[0].name} leads with ${employeeLeaderboard[0].total} Kaizens and ${formatIndianRupeesCompact(employeeLeaderboard[0].savings)} savings.`
-                : 'Employee ranking active.'
-            }
-            insightHighlight={`${employeeLeaderboard.length} Contributors`}
-          >
-            {(isExpanded) => (
-              <div className={isExpanded ? 'flex-1 min-h-[540px] h-full w-full' : 'h-72 w-full'}>
-                <ResponsiveContainer width="100%" height="100%">
-                  <ComposedChart
-                    data={employeeLeaderboard.slice(0, isExpanded ? 15 : 10)}
-                    margin={{
-                      top: isExpanded ? 32 : 20,
-                      right: isExpanded ? 28 : 16,
-                      left: isExpanded ? 4 : -12,
-                      bottom: isExpanded ? 45 : 30
-                    }}
-                  >
-                    <CartesianGrid strokeDasharray="3 3" stroke={darkTheme ? '#1e293b' : '#E2E8F0'} vertical={false} />
-                    <XAxis
-                      dataKey="name"
-                      tick={{
-                        fontSize: isExpanded ? 13 : 10,
-                        fontFamily: 'monospace',
-                        fontWeight: 700,
-                        fill: darkTheme ? '#cbd5e1' : '#051C2C'
-                      }}
-                      interval={0}
-                      angle={-20}
-                      textAnchor="end"
-                      height={isExpanded ? 68 : 52}
-                    />
-                    <YAxis
-                      yAxisId="left"
-                      allowDecimals={false}
-                      tick={{
-                        fontSize: isExpanded ? 13 : 10,
-                        fontFamily: 'monospace',
-                        fill: darkTheme ? '#94a3b8' : '#475569'
-                      }}
-                    />
-                    <YAxis
-                      yAxisId="right"
-                      orientation="right"
-                      tickFormatter={(v) => `₹${v}L`}
-                      tick={{
-                        fontSize: isExpanded ? 13 : 10,
-                        fontFamily: 'monospace',
-                        fill: '#0D9488'
-                      }}
-                    />
-                    <Tooltip
-                      content={({ active, payload }) => {
-                        if (!active || !payload || !payload.length) return null;
-                        const d = payload[0].payload;
-                        return (
-                          <div className="bg-[#051C2C] text-white p-3.5 rounded-xl border border-slate-700 shadow-xl text-xs font-mono space-y-1">
-                            <div className="font-black text-amber-300 border-b border-slate-700 pb-1">
-                              Rank #{d.rank} · {d.name} ({d.dept})
-                            </div>
-                            <div className="flex justify-between gap-4">
-                              <span className="text-slate-300">Total Kaizens:</span>
-                              <span className="font-bold">{d.total}</span>
-                            </div>
-                            <div className="flex justify-between gap-4">
-                              <span className="text-sky-300">Implemented:</span>
-                              <span className="font-bold">{d.implemented}</span>
-                            </div>
-                            <div className="flex justify-between gap-4">
-                              <span className="text-emerald-400">Verified Savings:</span>
-                              <span className="font-bold">{formatIndianRupees(d.savings)}</span>
-                            </div>
-                          </div>
-                        );
-                      }}
-                    />
-                    <Bar
-                      yAxisId="left"
-                      dataKey="implemented"
-                      stackId="emp"
-                      name="Implemented"
-                      fill="#051C2C"
-                      maxBarSize={isExpanded ? 90 : 48}
-                      radius={[0, 0, 0, 0]}
-                      cursor="pointer"
-                      onClick={(d) => d?.name && setSelectedEmployee(prev => (prev === d.name ? 'ALL' : d.name))}
-                    />
-                    <Bar
-                      yAxisId="left"
-                      dataKey="pending"
-                      stackId="emp"
-                      name="Under Review"
-                      fill="#0284C7"
-                      maxBarSize={isExpanded ? 90 : 48}
-                      radius={[4, 4, 0, 0]}
-                      cursor="pointer"
-                      onClick={(d) => d?.name && setSelectedEmployee(prev => (prev === d.name ? 'ALL' : d.name))}
-                    >
-                      <LabelList
-                        dataKey="total"
-                        position="top"
-                        style={{
-                          fill: darkTheme ? '#ffffff' : '#051C2C',
-                          fontSize: isExpanded ? 15 : 11,
-                          fontWeight: 900,
-                          fontFamily: 'monospace'
-                        }}
-                      />
-                    </Bar>
-                    <Line
-                      yAxisId="right"
-                      type="monotone"
-                      dataKey="savingsLakh"
-                      name="Savings (₹ Lakh)"
-                      stroke="#0D9488"
-                      strokeWidth={isExpanded ? 3.5 : 2.5}
-                      dot={{ r: isExpanded ? 6 : 4, fill: '#0D9488', stroke: '#ffffff', strokeWidth: 2 }}
-                    />
-                  </ComposedChart>
-                </ResponsiveContainer>
-              </div>
-            )}
-          </PowerBiVisualCard>
+    <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+      <PowerBiVisualCard
+        className="lg:col-span-7"
+        darkTheme={darkTheme}
+        title="5. Employee-wise Kaizen toppers and savings leaderboard"
+        badge="Leaderboard"
+        accentColor="indigo"
+        insightText={
+          employeeLeaderboard[0]
+            ? `#1 ${employeeLeaderboard[0].name} leads with ${employeeLeaderboard[0].total} Kaizens and ${formatIndianRupeesCompact(employeeLeaderboard[0].savings)} saved.`
+            : 'Employee ranking active.'
+        }
+        insightHighlight={`${employeeLeaderboard.length} contributors`}
+      >
+        {(isExpanded) => (
+          <div className={isExpanded ? 'flex-1 min-h-[540px] h-full w-full' : 'h-72 w-full'}>
+            <ResponsiveContainer width="100%" height="100%">
+              <ComposedChart
+                data={employeeLeaderboard.slice(0, isExpanded ? 15 : 10)}
+                margin={{
+                  top: isExpanded ? 32 : 20,
+                  right: isExpanded ? 28 : 16,
+                  left: isExpanded ? 4 : -12,
+                  bottom: isExpanded ? 45 : 30,
+                }}
+              >
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--color-line)" vertical={false} />
+                <XAxis
+                  dataKey="name"
+                  tick={{ fontSize: 12, fontWeight: 500, fill: 'var(--color-ink)' }}
+                  interval={0}
+                  angle={-20}
+                  textAnchor="end"
+                  height={isExpanded ? 68 : 52}
+                />
+                <YAxis
+                  yAxisId="left"
+                  allowDecimals={false}
+                  tick={{ fontSize: 12, fill: 'var(--color-ink-muted)' }}
+                />
+                <YAxis
+                  yAxisId="right"
+                  orientation="right"
+                  tickFormatter={(v) => `₹${v}L`}
+                  tick={{ fontSize: 12, fill: 'var(--color-ok)' }}
+                />
+                <Tooltip
+                  content={({ active, payload }) => {
+                    if (!active || !payload || !payload.length) return null;
+                    const d = payload[0].payload;
+                    return (
+                      <div className="bg-surface text-ink p-3 rounded-lg border border-line shadow-overlay text-xs space-y-1">
+                        <div className="font-semibold border-b border-line pb-1">
+                          Rank #{d.rank} · {d.name} ({d.dept})
+                        </div>
+                        <div className="flex justify-between gap-4">
+                          <span className="text-ink-muted">Total Kaizens</span>
+                          <span className="font-semibold tabular-nums">{d.total}</span>
+                        </div>
+                        <div className="flex justify-between gap-4">
+                          <span className="text-ok-ink">Implemented</span>
+                          <span className="font-semibold tabular-nums">{d.implemented}</span>
+                        </div>
+                        <div className="flex justify-between gap-4">
+                          <span className="text-brand-ink">Verified savings</span>
+                          <span className="font-semibold tabular-nums">{formatIndianRupees(d.savings)}</span>
+                        </div>
+                      </div>
+                    );
+                  }}
+                />
+                <Bar
+                  yAxisId="left"
+                  dataKey="implemented"
+                  stackId="emp"
+                  name="Implemented"
+                  fill="var(--color-brand)"
+                  maxBarSize={isExpanded ? 90 : 48}
+                  cursor="pointer"
+                  onClick={(d) => d?.name && setSelectedEmployee((prev) => (prev === d.name ? 'ALL' : d.name))}
+                />
+                <Bar
+                  yAxisId="left"
+                  dataKey="pending"
+                  stackId="emp"
+                  name="Under review"
+                  fill="var(--color-warn)"
+                  maxBarSize={isExpanded ? 90 : 48}
+                  radius={[4, 4, 0, 0]}
+                  cursor="pointer"
+                  onClick={(d) => d?.name && setSelectedEmployee((prev) => (prev === d.name ? 'ALL' : d.name))}
+                >
+                  <LabelList
+                    dataKey="total"
+                    position="top"
+                    style={{ fill: 'var(--color-ink)', fontSize: isExpanded ? 14 : 12, fontWeight: 600 }}
+                  />
+                </Bar>
+                <Line
+                  yAxisId="right"
+                  type="monotone"
+                  dataKey="savingsLakh"
+                  name="Savings (₹ Lakh)"
+                  stroke="var(--color-ok)"
+                  strokeWidth={2.5}
+                  dot={{ r: 4, fill: 'var(--color-ok)', stroke: 'var(--color-surface)', strokeWidth: 2 }}
+                />
+              </ComposedChart>
+            </ResponsiveContainer>
+          </div>
+        )}
+      </PowerBiVisualCard>
 
-          {/* Right 5 Cols: Employee Toppers Matrix Table with In-Cell Data Bars & Full-Screen Dossier Trigger */}
-          <PowerBiVisualCard
-            className="lg:col-span-5"
-            darkTheme={darkTheme}
-            title="6. Employee Toppers Ranking Register"
-            badge="RANKED REGISTER"
-            accentColor="amber"
-            insightText="Click 'Dossier' on any operator row to inspect all their submitted Kaizen sheets in full screen."
-            insightHighlight="Top 10 Ranked"
-          >
-            {(isExpanded) => (
-              <div className={isExpanded ? 'flex-1 min-h-0 overflow-auto h-full' : 'overflow-x-auto max-h-72'}>
-                <table className={`w-full text-left border-collapse font-mono ${isExpanded ? 'text-sm' : 'text-xs'}`}>
-                  <thead>
-                    <tr className={`border-b ${isExpanded ? 'text-xs' : 'text-xs'} uppercase ${darkTheme ? 'border-slate-800 text-slate-400' : 'border-[#CBD5E1] text-[#475569] bg-[#F8FAFC]'}`}>
-                      <th className={isExpanded ? 'py-3.5 px-4' : 'py-2 px-2'}>Rank</th>
-                      <th className={isExpanded ? 'py-3.5 px-4' : 'py-2 px-2'}>Employee</th>
-                      <th className={isExpanded ? 'py-3.5 px-4' : 'py-2 px-2'}>Zone</th>
-                      <th className={`${isExpanded ? 'py-3.5 px-4' : 'py-2 px-2'} text-right`}>Kaizens</th>
-                      <th className={`${isExpanded ? 'py-3.5 px-4' : 'py-2 px-2'} text-right`}>Cost Saved</th>
-                      <th className={`${isExpanded ? 'py-3.5 px-4' : 'py-2 px-2'} text-center`}>Inspect</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-200/60">
-                    {employeeLeaderboard.map((emp) => {
-                      const isSelected = selectedEmployee === emp.name;
-                      return (
-                        <tr
-                          key={emp.name}
-                          className={`transition ${
-                            isSelected
-                              ? 'bg-[#EFF6FF] font-black'
-                              : darkTheme
-                              ? 'hover:bg-slate-800/60'
-                              : 'hover:bg-slate-50'
-                          }`}
-                        >
-                          <td className={`${isExpanded ? 'py-3.5 px-4' : 'py-2 px-2'} font-black`}>
-                            {emp.rank === 1 ? '🥇 #1' : emp.rank === 2 ? '🥈 #2' : emp.rank === 3 ? '🥉 #3' : `#${emp.rank}`}
-                          </td>
-                          <td
-                            onClick={() => setSelectedEmployee(prev => (prev === emp.name ? 'ALL' : emp.name))}
-                            className={`${isExpanded ? 'py-3.5 px-4' : 'py-2 px-2'} font-bold cursor-pointer hover:underline text-[#051C2C] dark:text-white`}
+      <PowerBiVisualCard
+        className="lg:col-span-5"
+        darkTheme={darkTheme}
+        title="6. Employee toppers ranking register"
+        badge="Register"
+        accentColor="amber"
+        insightText="Click Dossier on any row to inspect submitted Kaizen sheets."
+        insightHighlight={`${employeeLeaderboard.length} ranked`}
+      >
+        {(isExpanded) => (
+          <Card padding="none" className={isExpanded ? 'flex-1 min-h-0 overflow-auto h-full' : 'overflow-x-auto max-h-72'}>
+            <Table>
+              <thead>
+                <tr className="border-b border-line">
+                  <Th>Rank</Th>
+                  <Th>Employee</Th>
+                  <Th>Zone</Th>
+                  <Th className="text-right">Kaizens</Th>
+                  <Th className="text-right">Cost saved</Th>
+                  <Th className="text-center">Inspect</Th>
+                </tr>
+              </thead>
+              <tbody>
+                {employeeLeaderboard.length === 0 ? (
+                  <TableEmpty colSpan={6}>No employee contributions in this selection.</TableEmpty>
+                ) : (
+                  employeeLeaderboard.map((emp) => {
+                    const isSelected = selectedEmployee === emp.name;
+                    return (
+                      <Tr
+                        key={emp.name}
+                        className={isSelected ? 'bg-brand-tint' : undefined}
+                      >
+                        <Td numeric className="text-left font-semibold">
+                          #{emp.rank}
+                        </Td>
+                        <Td>
+                          <button
+                            type="button"
+                            onClick={() => setSelectedEmployee((prev) => (prev === emp.name ? 'ALL' : emp.name))}
+                            className="font-medium text-ink hover:underline cursor-pointer text-left"
                           >
                             {emp.name}
-                          </td>
-                          <td className={isExpanded ? 'py-3.5 px-4' : 'py-2 px-2'}>
-                            <span className={`${isExpanded ? 'px-2.5 py-1 text-xs' : 'px-1.5 py-0.5 text-xs'} rounded-xs font-bold bg-[#F1F5F9] text-[#334155] border border-[#CBD5E1]`}>
-                              {emp.dept}
-                            </span>
-                          </td>
-                          <td className={`${isExpanded ? 'py-3.5 px-4' : 'py-2 px-2'} text-right font-black text-[#005EB8] tabular-nums`}>
-                            {emp.total} <span className={`${isExpanded ? 'text-xs' : 'text-xs'} text-slate-400`}>({emp.implemented}✓)</span>
-                          </td>
-                          <td className={`${isExpanded ? 'py-3.5 px-4' : 'py-2 px-2'} text-right font-black text-[#0D9488] tabular-nums`}>
-                            {formatIndianRupeesCompact(emp.savings)}
-                          </td>
-                          <td className={`${isExpanded ? 'py-3.5 px-4' : 'py-2 px-2'} text-center`}>
-                            <button
-                              type="button"
-                              onClick={() => setInspectEmployeeModal(emp.name)}
-                              className={`${isExpanded ? 'px-3.5 py-1.5 text-xs' : 'px-2 py-0.5 text-xs'} rounded bg-[#051C2C] hover:bg-[#005EB8] text-white font-bold cursor-pointer transition`}
-                            >
-                              Dossier
-                            </button>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </PowerBiVisualCard>
-        </div>
+                          </button>
+                        </Td>
+                        <Td>
+                          <Badge tone="neutral">{emp.dept}</Badge>
+                        </Td>
+                        <Td numeric>
+                          <span className="font-semibold text-brand-ink">{emp.total}</span>{' '}
+                          <span className="text-xs text-ink-muted">({emp.implemented})</span>
+                        </Td>
+                        <Td numeric className="font-semibold text-ok-ink">
+                          {formatIndianRupeesCompact(emp.savings)}
+                        </Td>
+                        <Td className="text-center">
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            onClick={() => setInspectEmployeeModal(emp.name)}
+                          >
+                            Dossier
+                          </Button>
+                        </Td>
+                      </Tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </Table>
+          </Card>
+        )}
+      </PowerBiVisualCard>
+    </div>
   );
 }

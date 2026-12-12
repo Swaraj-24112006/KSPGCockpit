@@ -3,6 +3,7 @@ import { ExecutiveYoYPoint } from '../../../types';
 import { formatIndianRupees } from '../../../utils';
 import { buildLinePath, Point2D } from '../../../lib/charts/chartPrimitives';
 import { AnalyticsSkeleton, AnalyticsError, AnalyticsEmpty, LastUpdatedBadge } from './AnalyticsStates';
+import { Badge, Button, Card } from '../../../ui';
 
 interface ExecutiveYoYSectionsProps {
   isLoading: boolean;
@@ -37,60 +38,48 @@ export function ExecutiveYoYSections({
   savingsAxisTicks,
   savingsTopPoints,
 }: ExecutiveYoYSectionsProps) {
-  const data = hasData ? { generatedAt } : undefined;
-  const refetch = onRefetch;
   return (
     <>
-      {/* SECTION 1: YoY IMPLEMENTED KAIZENS & PER EMPLOYEE */}
-      <div className="bg-gradient-to-b from-[#031d38] via-[#08284d] to-[#04162a] border border-sky-900/60 rounded-3xl p-6 md:p-8 shadow-2xl text-white space-y-6">
-
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-sky-800/50 pb-4">
-          <div className="flex items-center space-x-3">
-            <div className="p-2.5 bg-sky-500/20 rounded-2xl border border-sky-400/30 text-sky-400">
-              <BarChart3 className="w-6 h-6" />
-            </div>
+      <Card className="space-y-6">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-line pb-4">
+          <div className="flex items-center gap-3">
+            <BarChart3 className="w-5 h-5 text-brand shrink-0" strokeWidth={1.75} />
             <div>
-              <span className="text-xs font-mono font-black uppercase text-sky-400 tracking-wider block">
-                EXECUTIVE YoY GROWTH
-              </span>
-              <h2 className="text-xl font-black font-display text-white">
-                Year-over-Year Kaizen Implementation & Participation
+              <h2 className="text-base font-semibold text-ink">
+                Year-over-year Kaizen implementation and participation
               </h2>
+              <p className="text-xs text-ink-muted">Implemented volume and Kaizens per employee</p>
             </div>
           </div>
-          <div className="flex items-center space-x-2">
-            <LastUpdatedBadge generatedAt={data?.generatedAt} isFetching={isFetching} darkMode={true} />
-            <span className="text-xs font-mono font-bold bg-sky-950 text-sky-300 px-3 py-1 rounded-xl border border-sky-700/60">
-              {yoy.length > 0 ? `${yoy[0].year} – ${yoy[yoy.length - 1].year} Verified Data` : 'Live Stream'}
-            </span>
+
+          <div className="flex items-center gap-2 flex-wrap">
+            <LastUpdatedBadge generatedAt={generatedAt} isFetching={isFetching} />
+            <Button variant="ghost" size="sm" icon={RefreshCw} onClick={onRefetch} loading={isFetching} title="Refresh">
+              Refresh
+            </Button>
           </div>
         </div>
 
-        {error && !data && (
-          <AnalyticsError message={error.message} onRetry={() => refetch()} darkMode={true} />
-        )}
-
-        {isLoading && !data ? (
-          <AnalyticsSkeleton height="h-64" darkMode={true} />
+        {isLoading && !hasData ? (
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <AnalyticsSkeleton height="h-64" />
+            <AnalyticsSkeleton height="h-64" />
+          </div>
+        ) : error && !hasData ? (
+          <AnalyticsError message={error.message} onRetry={onRefetch} />
+        ) : yoy.length === 0 ? (
+          <AnalyticsEmpty title="No YoY metrics" subtitle="Log Kaizen data to view yearly historical trends." />
         ) : (
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 pt-2">
-
-            {/* Left Chart: No. of Kaizens - Implemented YoY */}
-            <div className="bg-[#052345]/80 p-5 rounded-2xl border border-sky-800/40 space-y-4">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div className="p-4 rounded-lg border border-line bg-canvas space-y-3">
               <div className="flex items-center justify-between">
-                <h3 className="text-center font-bold text-sm tracking-wide text-white uppercase font-sans">
-                  No. of Kaizens - Implemented YoY
-                </h3>
-                <span className="text-xs font-mono text-sky-400">Scale: 0–{yoyCountMax}</span>
+                <h3 className="text-sm font-semibold text-ink">Implemented Kaizens</h3>
+                <span className="text-xs text-ink-muted tabular-nums">Scale 0–{yoyCountMax}</span>
               </div>
 
-              {/* Dynamic SVG Bar + Trend Line */}
               <div className="relative w-full h-64">
                 <svg viewBox="0 0 500 240" className="w-full h-full">
-                  {/* Grid base line */}
-                  <line x1="20" y1="200" x2="480" y2="200" stroke="#0e3d6f" strokeWidth="1.5" />
-
-                  {/* Dynamic Bars */}
+                  <line x1="20" y1="200" x2="480" y2="200" stroke="var(--color-line)" strokeWidth="1.5" />
                   {yoy.map((d, i) => {
                     const len = yoy.length;
                     const chartW = 440;
@@ -102,36 +91,29 @@ export function ExecutiveYoYSections({
 
                     return (
                       <g key={d.year}>
-                        {/* Bar */}
                         <rect
                           x={x}
                           y={pt.y}
                           width={barW}
                           height={Math.max(barH, 3)}
-                          fill={d.isYtd ? '#38bdf8' : '#0284c7'}
+                          fill={d.isYtd ? 'var(--color-ok)' : 'var(--color-brand)'}
                           rx="3"
-                          className="transition-all hover:brightness-125"
                         />
-                        {/* Count label */}
                         <text
                           x={pt.x}
                           y={Math.max(pt.y - 6, 20)}
-                          fill="#ffffff"
-                          fontSize="11"
-                          fontWeight="900"
-                          fontFamily="monospace"
+                          fill="var(--color-ink)"
+                          fontSize="12"
+                          fontWeight="600"
                           textAnchor="middle"
                         >
                           {d.kaizens}
                         </text>
-                        {/* Year Label */}
                         <text
                           x={pt.x}
                           y="222"
-                          fill="#cbd5e1"
-                          fontSize="10"
-                          fontWeight="bold"
-                          fontFamily="sans-serif"
+                          fill="var(--color-ink-muted)"
+                          fontSize="12"
                           textAnchor="middle"
                         >
                           {d.label}
@@ -140,13 +122,12 @@ export function ExecutiveYoYSections({
                     );
                   })}
 
-                  {/* Dynamic Yellow Trend Line connecting bar tops */}
                   {yoyBarTopPoints.length > 1 && (
                     <path
                       d={buildLinePath(yoyBarTopPoints)}
                       fill="none"
-                      stroke="#eab308"
-                      strokeWidth="3.5"
+                      stroke="var(--color-warn)"
+                      strokeWidth="3"
                       strokeLinecap="round"
                     />
                   )}
@@ -154,70 +135,55 @@ export function ExecutiveYoYSections({
               </div>
             </div>
 
-            {/* Right Chart: NO. OF KAIZENS PER EMPLOYEE */}
-            <div className="bg-[#052345]/80 p-5 rounded-2xl border border-sky-800/40 space-y-4">
+            <div className="p-4 rounded-lg border border-line bg-canvas space-y-3">
               <div className="flex items-center justify-between">
-                <h3 className="text-center font-bold text-sm tracking-wide text-white uppercase font-sans">
-                  NO. OF KAIZENS PER EMPLOYEE
-                </h3>
-                <span className="text-xs font-mono text-emerald-400">Ratio (Max {yoyPerEmpMax})</span>
+                <h3 className="text-sm font-semibold text-ink">Kaizens per employee</h3>
+                <span className="text-xs text-ok-ink tabular-nums">Max ratio {yoyPerEmpMax}</span>
               </div>
 
-              {/* Dynamic SVG Line Chart */}
               <div className="relative w-full h-64">
                 <svg viewBox="0 0 500 240" className="w-full h-full">
-                  {/* Grid base line */}
-                  <line x1="20" y1="200" x2="480" y2="200" stroke="#0e3d6f" strokeWidth="1.5" />
-
-                  {/* Dynamic Green Line */}
+                  <line x1="20" y1="200" x2="480" y2="200" stroke="var(--color-line)" strokeWidth="1.5" />
                   {yoyPerEmpPoints.length > 1 && (
                     <path
                       d={buildLinePath(yoyPerEmpPoints)}
                       fill="none"
-                      stroke="#22c55e"
-                      strokeWidth="4"
+                      stroke="var(--color-ok)"
+                      strokeWidth="3.5"
                       strokeLinecap="round"
                     />
                   )}
 
-                  {/* Data point boxes */}
                   {yoy.map((d, i) => {
                     const pt = yoyPerEmpPoints[i];
                     if (!pt) return null;
-
                     return (
                       <g key={d.year}>
-                        {/* Box Background */}
                         <rect
                           x={pt.x - 24}
                           y={pt.y - 14}
                           width="48"
                           height="24"
-                          fill="#031a33"
-                          stroke="#0369a1"
+                          fill="var(--color-surface)"
+                          stroke="var(--color-brand)"
                           strokeWidth="1.5"
                           rx="4"
                         />
-                        {/* Text value */}
                         <text
                           x={pt.x}
-                          y={pt.y + 2}
-                          fill="#ffffff"
-                          fontSize="11"
-                          fontWeight="900"
-                          fontFamily="monospace"
+                          y={pt.y + 3}
+                          fill="var(--color-ink)"
+                          fontSize="12"
+                          fontWeight="600"
                           textAnchor="middle"
                         >
                           {d.perEmployee !== null ? d.perEmployee : '—'}
                         </text>
-                        {/* Year label */}
                         <text
                           x={pt.x}
                           y="222"
-                          fill="#cbd5e1"
-                          fontSize="10"
-                          fontWeight="bold"
-                          fontFamily="sans-serif"
+                          fill="var(--color-ink-muted)"
+                          fontSize="12"
                           textAnchor="middle"
                         >
                           {d.label}
@@ -228,49 +194,40 @@ export function ExecutiveYoYSections({
                 </svg>
               </div>
             </div>
-
           </div>
         )}
+      </Card>
 
-      </div>
-
-      {/* SECTION 2: FINANCIAL & CULTURAL IMPACT - COST SAVED YoY */}
-      <div className="bg-[#03182e] border border-lime-900/60 rounded-3xl p-6 md:p-8 shadow-2xl text-white space-y-6">
-        <div className="border-b border-lime-800/40 pb-3 flex items-center justify-between">
-          <div>
-            <h2 className="text-2xl font-black font-display text-white">Financial & Cultural Impact</h2>
-          </div>
-          <span className="px-3 py-1 bg-lime-950 text-lime-300 font-mono font-bold text-xs rounded-xl border border-lime-700">
-            INR (₹) Total Savings (Closed Only)
-          </span>
+      <Card stripe="ok" className="space-y-4">
+        <div className="border-b border-line pb-3 flex items-center justify-between gap-2 flex-wrap">
+          <h2 className="text-base font-semibold text-ink">Financial impact: cost saved year-over-year</h2>
+          <Badge tone="ok">INR closed savings</Badge>
         </div>
 
-        <div className="border border-lime-800/50 rounded-2xl p-6 bg-[#04203e]/90 space-y-4">
+        <div className="rounded-lg border border-line bg-canvas p-4 space-y-3">
           <div className="flex items-center justify-between">
-            <h3 className="text-center font-extrabold text-base tracking-wider text-white font-sans uppercase">
-              YoY: Cost Saved/Avoided (INR)
-            </h3>
-            <span className="text-xs font-mono text-lime-300">Scale: 0–{formatIndianRupees(maxSavingsVal)}</span>
+            <h3 className="text-sm font-semibold text-ink">Cost saved and avoided (INR)</h3>
+            <span className="text-xs text-ink-muted tabular-nums">
+              Scale 0–{formatIndianRupees(maxSavingsVal)}
+            </span>
           </div>
 
           <div className="relative w-full h-72">
             <svg viewBox="0 0 600 280" className="w-full h-full">
-              {/* Dynamic Y Axis Grid Lines */}
               {savingsAxisTicks.map((val) => {
                 const yPos = 240 - (val / maxSavingsVal) * 200;
                 return (
                   <g key={val}>
-                    <line x1="80" y1={yPos} x2="560" y2={yPos} stroke="#0f3763" strokeDasharray="3 3" />
-                    <text x="70" y={yPos + 4} fill="#94a3b8" fontSize="10" fontFamily="monospace" textAnchor="end">
+                    <line x1="80" y1={yPos} x2="560" y2={yPos} stroke="var(--color-line)" strokeDasharray="3 3" />
+                    <text x="70" y={yPos + 4} fill="var(--color-ink-muted)" fontSize="11" textAnchor="end">
                       {val}
                     </text>
                   </g>
                 );
               })}
 
-              <line x1="80" y1="240" x2="560" y2="240" stroke="#475569" strokeWidth="1.5" />
+              <line x1="80" y1="240" x2="560" y2="240" stroke="var(--color-control)" strokeWidth="1.5" />
 
-              {/* Dynamic Glowing Lime Bars */}
               {yoy.map((d, i) => {
                 const pt = savingsTopPoints[i];
                 if (!pt) return null;
@@ -285,44 +242,33 @@ export function ExecutiveYoYSections({
                       y={pt.y}
                       width={barW}
                       height={Math.max(barH, 3)}
-                      fill="#a3e635"
+                      fill="var(--color-ok)"
                       rx="3"
-                      className="transition-all hover:brightness-125"
                     />
                     {d.savings > 0 && (
                       <text
                         x={pt.x}
                         y={Math.max(pt.y - 8, 20)}
-                        fill="#fef08a"
-                        fontSize="10"
-                        fontWeight="900"
-                        fontFamily="monospace"
+                        fill="var(--color-ink)"
+                        fontSize="11"
+                        fontWeight="600"
                         textAnchor="middle"
                       >
                         ₹{Math.round(d.savings).toLocaleString('en-IN')}
                       </text>
                     )}
-                    <text
-                      x={pt.x}
-                      y="262"
-                      fill="#ffffff"
-                      fontSize="11"
-                      fontWeight="bold"
-                      fontFamily="sans-serif"
-                      textAnchor="middle"
-                    >
+                    <text x={pt.x} y="262" fill="var(--color-ink-muted)" fontSize="12" textAnchor="middle">
                       {d.label}
                     </text>
                   </g>
                 );
               })}
 
-              {/* Dynamic Yellow Dashed Trend Line */}
               {savingsTopPoints.length > 1 && (
                 <path
                   d={buildLinePath(savingsTopPoints)}
                   fill="none"
-                  stroke="#facc15"
+                  stroke="var(--color-warn)"
                   strokeWidth="2.5"
                   strokeDasharray="5 4"
                 />
@@ -330,8 +276,7 @@ export function ExecutiveYoYSections({
             </svg>
           </div>
         </div>
-
-      </div>
+      </Card>
     </>
   );
 }

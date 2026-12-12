@@ -1,5 +1,5 @@
-import { CheckCircle2 } from 'lucide-react';
 import { Kaizen } from '../../../types';
+import { Banner } from '../../../ui';
 import { useDashboardState } from './useDashboardState';
 import { DashboardTopSection } from './DashboardTopSection';
 import { DashboardKpiAndYoyRow } from './DashboardKpiAndYoyRow';
@@ -27,14 +27,14 @@ export default function Dashboard({
   const s = useDashboardState(kaizens);
 
   return (
-    <div className={`min-h-screen transition-colors duration-200 font-sans ${
-      s.darkTheme ? 'bg-[#060E1A] text-white' : 'bg-[#F4F6F9] text-[#051C2C]'
-    }`}>
-      <div className="max-w-[1600px] mx-auto px-3 sm:px-5 py-4 space-y-4">
+    <div
+      data-theme={s.darkTheme ? 'control-room' : undefined}
+      className="min-h-screen bg-canvas text-ink"
+    >
+      <div className="max-w-[1536px] mx-auto px-4 sm:px-6 py-4 space-y-4">
         {s.templateToast && (
-          <div className="fixed top-4 right-4 z-[10000] bg-[#051C2C] text-white border-l-4 border-l-[#0D9488] px-4 py-3 rounded-xl shadow-2xl flex items-center gap-2.5 text-xs font-mono font-bold">
-            <CheckCircle2 className="w-4 h-4 text-[#2DD4BF] shrink-0" />
-            <span>{s.templateToast}</span>
+          <div className="fixed top-4 right-4 z-50 max-w-sm shadow-overlay">
+            <Banner tone="ok">{s.templateToast}</Banner>
           </div>
         )}
 

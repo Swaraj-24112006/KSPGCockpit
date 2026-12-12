@@ -13,3 +13,4 @@ modules/ppsr
 modules/checklist
 modules/ford
 modules/mps
+modules/sfc

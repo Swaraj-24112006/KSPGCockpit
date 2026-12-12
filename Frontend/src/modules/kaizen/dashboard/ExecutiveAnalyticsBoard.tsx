@@ -160,7 +160,7 @@ export default function ExecutiveAnalyticsBoard({ kaizens = [], onSelectKaizen }
   }, [monthTrend]);
 
   return (
-    <div className="space-y-8 font-sans">
+    <div data-theme="control-room" className="bg-canvas text-ink p-4 sm:p-6 rounded-lg space-y-6">
 
       <ExecutiveYoYSections
         isLoading={isLoading}
