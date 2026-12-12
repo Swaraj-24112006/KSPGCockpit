@@ -6,7 +6,7 @@ import ModuleGuard from './ModuleGuard';
 
 const LoginPage = lazy(() => import('../modules/login/LoginPage'));
 const LandingPage = lazy(() => import('../modules/landing/LandingPage'));
-const SuperAdminDashboard = lazy(() => import('../SuperAdmin/SuperAdminDashboard'));
+const SuperAdminDashboard = lazy(() => import('../modules/superadmin/SuperAdminDashboard'));
 const DwmDashboard = lazy(() => import('../modules/dwm/DwmDashboard'));
 const ChecklistModule = lazy(() => import('../modules/checklist/ChecklistModule'));
 const MpsModule = lazy(() => import('../modules/mps/MpsModule'));

@@ -1,6 +1,6 @@
 
 import type React from 'react';
-import { getModuleFriendlyName } from '../lib/rbac';
+import { getModuleFriendlyName } from '../../lib/rbac';
 import { getRoleDisplayName, getModuleRoleForUser } from './superAdminRoleLabels';
 import type { RbacMetadata, UserRow } from './types';
 

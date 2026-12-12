@@ -1,5 +1,5 @@
 
-import type { AuthUser } from '../lib/auth';
+import type { AuthUser } from '../../lib/auth';
 import type { UserRow } from './types';
 
 interface SuperAdminUserRowActionsProps {

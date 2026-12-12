@@ -1,5 +1,5 @@
 
-import { DAILY_MD_ROLE_DEFINITIONS } from '../lib/rbac';
+import { DAILY_MD_ROLE_DEFINITIONS } from '../../lib/rbac';
 
 interface DailyMdSummaryCardsProps {
   dmSummary: Record<string, number>;

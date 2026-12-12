@@ -4,7 +4,7 @@ import {
   MPS_ROLE_DEFINITIONS,
   CHECKLIST_ROLE_DEFINITIONS,
   DAILY_MD_ROLE_DEFINITIONS,
-} from '../lib/rbac';
+} from '../../lib/rbac';
 import type { SuperAdminCreateFormState } from './superAdminFormDefaults';
 
 interface SuperAdminCreateUserModalProps {

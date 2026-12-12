@@ -3,7 +3,7 @@ import {
   DAILY_MD_ROLE_DEFINITIONS,
   type DailyMdRole,
   getDailyMdRoleBadge,
-} from '../lib/rbac';
+} from '../../lib/rbac';
 import type { UserRow } from './types';
 
 interface DailyMdRoleModalProps {

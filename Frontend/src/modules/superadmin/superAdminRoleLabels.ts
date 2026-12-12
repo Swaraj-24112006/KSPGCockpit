@@ -5,7 +5,7 @@ import {
   getSafetyDeskRoleBadge,
   getRedFlagRoleBadge,
   DAILY_MD_ROLE_DEFINITIONS,
-} from '../lib/rbac';
+} from '../../lib/rbac';
 import type { RbacMetadata, UserRow } from './types';
 
 export function resolveAllowedRolesForModule(rbacMetadata: RbacMetadata | null, moduleCode: string): string[] {

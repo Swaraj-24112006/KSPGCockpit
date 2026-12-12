@@ -1,6 +1,6 @@
 
 import type React from 'react';
-import type { AuthUser } from '../lib/auth';
+import type { AuthUser } from '../../lib/auth';
 import { SuperAdminUsersRow } from './SuperAdminUsersRow';
 import type { UserRow } from './types';
 

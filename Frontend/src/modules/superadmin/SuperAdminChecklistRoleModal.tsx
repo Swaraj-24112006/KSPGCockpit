@@ -1,5 +1,5 @@
 
-import { CHECKLIST_ROLE_DEFINITIONS, getChecklistRoleBadge, type ChecklistRole } from '../lib/rbac';
+import { CHECKLIST_ROLE_DEFINITIONS, getChecklistRoleBadge, type ChecklistRole } from '../../lib/rbac';
 import type { UserRow } from './types';
 
 interface SuperAdminChecklistRoleModalProps {

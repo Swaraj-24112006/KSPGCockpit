@@ -3,7 +3,7 @@ import type React from 'react';
 import {
   getChecklistRoleBadge,
   type ChecklistRole,
-} from '../lib/rbac';
+} from '../../lib/rbac';
 import { SuperAdminChecklistOverview } from './SuperAdminChecklistOverview';
 import type { SummaryData, UserRow } from './types';
 

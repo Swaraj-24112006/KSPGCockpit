@@ -4,7 +4,7 @@ import {
   MPS_ROLE_DEFINITIONS,
   DAILY_MD_ROLE_DEFINITIONS,
   getModuleFriendlyName,
-} from '../lib/rbac';
+} from '../../lib/rbac';
 import { superAdminApi } from './api';
 import { getRoleDisplayName, getModuleRoleForUser } from './superAdminRoleLabels';
 import type { SuperAdminState } from './useSuperAdminState';

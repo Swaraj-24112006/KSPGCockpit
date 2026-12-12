@@ -1,5 +1,5 @@
 
-import type { AuthUser } from '../lib/auth';
+import type { AuthUser } from '../../lib/auth';
 import {
   getMpsRoleBadge,
   type MpsRole,
@@ -7,7 +7,7 @@ import {
   type ChecklistRole,
   getSafetyDeskRoleBadge,
   getRedFlagRoleBadge,
-} from '../lib/rbac';
+} from '../../lib/rbac';
 import { SuperAdminUserRowActions } from './SuperAdminUserRowActions';
 import type { UserRow } from './types';
 

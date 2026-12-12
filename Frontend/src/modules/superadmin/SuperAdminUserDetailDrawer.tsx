@@ -1,5 +1,5 @@
 
-import type { AuthUser } from '../lib/auth';
+import type { AuthUser } from '../../lib/auth';
 import {
   getMpsRoleBadge,
   type MpsRole,
@@ -8,7 +8,7 @@ import {
   getSafetyDeskRoleBadge,
   getRedFlagRoleBadge,
   getModuleFriendlyName,
-} from '../lib/rbac';
+} from '../../lib/rbac';
 import type { UserRow } from './types';
 
 interface SuperAdminUserDetailDrawerProps {

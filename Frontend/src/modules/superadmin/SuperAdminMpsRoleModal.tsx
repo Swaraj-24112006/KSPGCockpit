@@ -1,5 +1,5 @@
 
-import { MPS_ROLE_DEFINITIONS, getMpsRoleBadge, type MpsRole } from '../lib/rbac';
+import { MPS_ROLE_DEFINITIONS, getMpsRoleBadge, type MpsRole } from '../../lib/rbac';
 import type { UserRow } from './types';
 
 interface SuperAdminMpsRoleModalProps {

@@ -1,5 +1,5 @@
 
-import type { AuthUser } from '../lib/auth';
+import type { AuthUser } from '../../lib/auth';
 import { ToastContainer } from './hooks';
 import { useSuperAdminState } from './useSuperAdminState';
 import { useSuperAdminUserActions } from './useSuperAdminUserActions';

@@ -1,5 +1,5 @@
 
-import { MPS_ROLE_DEFINITIONS } from '../lib/rbac';
+import { MPS_ROLE_DEFINITIONS } from '../../lib/rbac';
 
 interface SuperAdminMpsOverviewProps {
   modRolesSummary: Record<string, Record<string, number>>;

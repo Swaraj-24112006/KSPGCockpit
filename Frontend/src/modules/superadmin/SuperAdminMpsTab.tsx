@@ -4,7 +4,7 @@ import {
   getMpsRoleBadge,
   MPS_ROLE_DEFINITIONS,
   type MpsRole,
-} from '../lib/rbac';
+} from '../../lib/rbac';
 import { SuperAdminMpsOverview } from './SuperAdminMpsOverview';
 import type { UserRow } from './types';
 

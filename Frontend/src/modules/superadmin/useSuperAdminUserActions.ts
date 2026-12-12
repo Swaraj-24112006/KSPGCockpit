@@ -1,6 +1,6 @@
 
 import type React from 'react';
-import type { AuthUser } from '../lib/auth';
+import type { AuthUser } from '../../lib/auth';
 import { superAdminApi, SuperAdminApiError } from './api';
 import { INITIAL_CREATE_FORM } from './superAdminFormDefaults';
 import { getModuleRoleForUser } from './superAdminRoleLabels';

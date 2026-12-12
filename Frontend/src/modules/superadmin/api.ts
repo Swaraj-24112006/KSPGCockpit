@@ -5,7 +5,7 @@
  * support for AbortSignal cancellation, and clear status messages for 401, 403, and 429.
  */
 
-import { authFetch } from '../lib/auth';
+import { authFetch } from '../../lib/auth';
 import type { PaginatedResponse, SummaryData, UserRow, AuditLogRow, RbacMetadata } from './types';
 
 export class SuperAdminApiError extends Error {

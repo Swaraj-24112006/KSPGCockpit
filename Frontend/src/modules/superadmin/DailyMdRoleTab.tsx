@@ -1,5 +1,5 @@
 
-import { getDailyMdRoleBadge, type DailyMdRole } from '../lib/rbac';
+import { getDailyMdRoleBadge, type DailyMdRole } from '../../lib/rbac';
 import { DailyMdSummaryCards } from './DailyMdSummaryCards';
 import { DailyMdRoleModal } from './DailyMdRoleModal';
 import type { SummaryData, UserRow } from './types';

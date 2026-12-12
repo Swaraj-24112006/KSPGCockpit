@@ -1,5 +1,5 @@
 
-import { PageHeader } from '../ui';
+import { PageHeader } from '../../ui';
 import type { SummaryData, UserRow } from './types';
 
 interface SuperAdminSummaryAndTabsProps {
