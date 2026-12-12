@@ -1,10 +1,10 @@
-
 import type { AuthUser } from '../../lib/auth';
 import { ToastContainer } from './hooks';
 import { useSuperAdminState } from './useSuperAdminState';
 import { useSuperAdminUserActions } from './useSuperAdminUserActions';
 import { useSuperAdminModuleActions } from './useSuperAdminModuleActions';
 import { SuperAdminHeader } from './SuperAdminHeader';
+import { SuperAdminSidebar } from './SuperAdminSidebar';
 import { SuperAdminSummaryAndTabs } from './SuperAdminSummaryAndTabs';
 import { SuperAdminUsersToolbar } from './SuperAdminUsersToolbar';
 import { SuperAdminUsersTable } from './SuperAdminUsersTable';
@@ -47,16 +47,7 @@ export default function SuperAdminDashboard({
   const modActions = useSuperAdminModuleActions(s);
 
   return (
-    <div
-      style={{
-        minHeight: '100vh',
-        backgroundColor: '#0a0f1d',
-        color: '#f8fafc',
-        fontFamily: "'Hanken Grotesk', sans-serif",
-        display: 'flex',
-        flexDirection: 'column',
-      }}
-    >
+    <div data-density="compact" className="min-h-screen flex flex-col bg-canvas text-ink">
       <SuperAdminHeader
         currentUser={currentUser}
         onLogout={onLogout}
@@ -68,148 +59,154 @@ export default function SuperAdminDashboard({
         onNavigateToDailyMd={onNavigateToDailyMd}
       />
 
-      <main style={{ flex: 1, padding: '2rem', maxWidth: '1600px', width: '100%', margin: '0 auto', boxSizing: 'border-box' }}>
-        <SuperAdminSummaryAndTabs
+      <div className="flex flex-1 min-h-0">
+        <SuperAdminSidebar
           activeTab={s.activeTab}
           setActiveTab={s.setActiveTab}
-          summary={s.summary}
-          loadingSummary={s.loadingSummary}
-          summaryError={s.summaryError}
-          users={s.users}
           totalUsersCount={s.totalUsersCount}
-          tempPasswordSuccess={s.tempPasswordSuccess}
-          setTempPasswordSuccess={s.setTempPasswordSuccess}
-          modRolesSummary={s.modRolesSummary}
-          fetchSummary={s.fetchSummary}
         />
 
-        {s.activeTab === 'users' && (
-          <div>
-            <SuperAdminUsersToolbar
-              usersError={s.usersError}
-              searchQuery={s.searchQuery}
-              setSearchQuery={s.setSearchQuery}
-              setPage={s.setPage}
-              filterMiniFactory={s.filterMiniFactory}
-              setFilterMiniFactory={s.setFilterMiniFactory}
-              filterRole={s.filterRole}
-              setFilterRole={s.setFilterRole}
-              filterStatus={s.filterStatus}
-              setFilterStatus={s.setFilterStatus}
-              filterModule={s.filterModule}
-              setFilterModule={s.setFilterModule}
-              setShowCreateModal={s.setShowCreateModal}
-              fetchUsers={s.fetchUsers}
-            />
-            <SuperAdminUsersTable
-              currentUser={currentUser}
-              users={s.users}
-              loadingUsers={s.loadingUsers}
-              totalUsersCount={s.totalUsersCount}
-              page={s.page}
-              setPage={s.setPage}
-              pageSize={s.pageSize}
-              openUserDetailDrawer={userActions.openUserDetailDrawer}
+        <main className="flex-1 min-w-0 p-5 bg-canvas text-ink space-y-5 overflow-x-hidden">
+          <SuperAdminSummaryAndTabs
+            activeTab={s.activeTab}
+            setActiveTab={s.setActiveTab}
+            summary={s.summary}
+            loadingSummary={s.loadingSummary}
+            summaryError={s.summaryError}
+            users={s.users}
+            totalUsersCount={s.totalUsersCount}
+            tempPasswordSuccess={s.tempPasswordSuccess}
+            setTempPasswordSuccess={s.setTempPasswordSuccess}
+            modRolesSummary={s.modRolesSummary}
+            fetchSummary={s.fetchSummary}
+          />
+
+          {s.activeTab === 'users' && (
+            <div className="space-y-4">
+              <SuperAdminUsersToolbar
+                usersError={s.usersError}
+                searchQuery={s.searchQuery}
+                setSearchQuery={s.setSearchQuery}
+                setPage={s.setPage}
+                filterMiniFactory={s.filterMiniFactory}
+                setFilterMiniFactory={s.setFilterMiniFactory}
+                filterRole={s.filterRole}
+                setFilterRole={s.setFilterRole}
+                filterStatus={s.filterStatus}
+                setFilterStatus={s.setFilterStatus}
+                filterModule={s.filterModule}
+                setFilterModule={s.setFilterModule}
+                setShowCreateModal={s.setShowCreateModal}
+                fetchUsers={s.fetchUsers}
+              />
+              <SuperAdminUsersTable
+                currentUser={currentUser}
+                users={s.users}
+                loadingUsers={s.loadingUsers}
+                totalUsersCount={s.totalUsersCount}
+                page={s.page}
+                setPage={s.setPage}
+                pageSize={s.pageSize}
+                openUserDetailDrawer={userActions.openUserDetailDrawer}
+                openMpsModal={modActions.openMpsModal}
+                openChecklistModal={modActions.openChecklistModal}
+                openDailyMdModal={modActions.openDailyMdModal}
+                openMiniFactoryModal={userActions.openMiniFactoryModal}
+                openRoleModal={modActions.openRoleModal}
+                openEditModal={userActions.openEditModal}
+                handleResetTempPassword={userActions.handleResetTempPassword}
+                openStatusConfirmModal={userActions.openStatusConfirmModal}
+                handleDeleteUser={userActions.handleDeleteUser}
+              />
+            </div>
+          )}
+
+          {s.activeTab === 'mps' && (
+            <SuperAdminMpsTab
+              modRolesSummary={s.modRolesSummary}
+              onNavigateToMps={onNavigateToMps}
+              mpsUsers={s.mpsUsers}
+              loadingMpsUsers={s.loadingMpsUsers}
+              mpsUsersError={s.mpsUsersError}
+              totalMpsUsersCount={s.totalMpsUsersCount}
+              mpsPage={s.mpsPage}
+              setMpsPage={s.setMpsPage}
+              mpsPageSize={s.mpsPageSize}
+              mpsSearchQuery={s.mpsSearchQuery}
+              setMpsSearchQuery={s.setMpsSearchQuery}
+              filterMpsRole={s.filterMpsRole}
+              setFilterMpsRole={s.setFilterMpsRole}
+              updatingMpsUserId={s.updatingMpsUserId}
+              fetchMpsUsers={s.fetchMpsUsers}
               openMpsModal={modActions.openMpsModal}
-              openChecklistModal={modActions.openChecklistModal}
-              openDailyMdModal={modActions.openDailyMdModal}
-              openMiniFactoryModal={userActions.openMiniFactoryModal}
-              openRoleModal={modActions.openRoleModal}
-              openEditModal={userActions.openEditModal}
-              handleResetTempPassword={userActions.handleResetTempPassword}
-              openStatusConfirmModal={userActions.openStatusConfirmModal}
-              handleDeleteUser={userActions.handleDeleteUser}
+              handleAssignMpsRole={modActions.handleAssignMpsRole}
             />
-          </div>
-        )}
+          )}
 
-        <br />
+          {s.activeTab === 'checklist' && (
+            <SuperAdminChecklistTab
+              summary={s.summary}
+              modRolesSummary={s.modRolesSummary}
+              checklistUsers={s.checklistUsers}
+              loadingChecklistUsers={s.loadingChecklistUsers}
+              checklistUsersError={s.checklistUsersError}
+              totalChecklistUsersCount={s.totalChecklistUsersCount}
+              checklistPage={s.checklistPage}
+              setChecklistPage={s.setChecklistPage}
+              checklistPageSize={s.checklistPageSize}
+              checklistSearchQuery={s.checklistSearchQuery}
+              setChecklistSearchQuery={s.setChecklistSearchQuery}
+              filterChecklistRole={s.filterChecklistRole}
+              setFilterChecklistRole={s.setFilterChecklistRole}
+              updatingChecklistUserId={s.updatingChecklistUserId}
+              fetchChecklistUsers={s.fetchChecklistUsers}
+              openChecklistModal={modActions.openChecklistModal}
+              handleAssignChecklistRole={modActions.handleAssignChecklistRole}
+              onNavigateToChecklist={onNavigateToChecklist}
+            />
+          )}
 
-        {s.activeTab === 'mps' && (
-          <SuperAdminMpsTab
-            modRolesSummary={s.modRolesSummary}
-            onNavigateToMps={onNavigateToMps}
-            mpsUsers={s.mpsUsers}
-            loadingMpsUsers={s.loadingMpsUsers}
-            mpsUsersError={s.mpsUsersError}
-            totalMpsUsersCount={s.totalMpsUsersCount}
-            mpsPage={s.mpsPage}
-            setMpsPage={s.setMpsPage}
-            mpsPageSize={s.mpsPageSize}
-            mpsSearchQuery={s.mpsSearchQuery}
-            setMpsSearchQuery={s.setMpsSearchQuery}
-            filterMpsRole={s.filterMpsRole}
-            setFilterMpsRole={s.setFilterMpsRole}
-            updatingMpsUserId={s.updatingMpsUserId}
-            fetchMpsUsers={s.fetchMpsUsers}
-            openMpsModal={modActions.openMpsModal}
-            handleAssignMpsRole={modActions.handleAssignMpsRole}
-          />
-        )}
+          {s.activeTab === 'daily_md' && (
+            <DailyMdRoleTab
+              summary={s.summary}
+              users={s.dailyMdUsers}
+              totalCount={s.totalDailyMdUsersCount}
+              loading={s.loadingDailyMdUsers}
+              error={s.dailyMdUsersError}
+              page={s.dailyMdPage}
+              pageSize={s.dailyMdPageSize}
+              searchQuery={s.dailyMdSearchQuery}
+              filterRole={s.filterDailyMdRole}
+              updatingUserId={s.updatingDailyMdUserId}
+              onSearchChange={s.setDailyMdSearchQuery}
+              onFilterRoleChange={s.setFilterDailyMdRole}
+              onPageChange={s.setDailyMdPage}
+              onRetry={() => s.fetchDailyMdUsers()}
+              onQuickAssign={(u, roleName, mf) => modActions.handleAssignDailyMdRole(u, roleName, mf)}
+              onOpenModal={modActions.openDailyMdModal}
+              onLaunchDailyMd={onNavigateToDailyMd}
+            />
+          )}
 
-        {s.activeTab === 'checklist' && (
-          <SuperAdminChecklistTab
-            summary={s.summary}
-            modRolesSummary={s.modRolesSummary}
-            checklistUsers={s.checklistUsers}
-            loadingChecklistUsers={s.loadingChecklistUsers}
-            checklistUsersError={s.checklistUsersError}
-            totalChecklistUsersCount={s.totalChecklistUsersCount}
-            checklistPage={s.checklistPage}
-            setChecklistPage={s.setChecklistPage}
-            checklistPageSize={s.checklistPageSize}
-            checklistSearchQuery={s.checklistSearchQuery}
-            setChecklistSearchQuery={s.setChecklistSearchQuery}
-            filterChecklistRole={s.filterChecklistRole}
-            setFilterChecklistRole={s.setFilterChecklistRole}
-            updatingChecklistUserId={s.updatingChecklistUserId}
-            fetchChecklistUsers={s.fetchChecklistUsers}
-            openChecklistModal={modActions.openChecklistModal}
-            handleAssignChecklistRole={modActions.handleAssignChecklistRole}
-            onNavigateToChecklist={onNavigateToChecklist}
-          />
-        )}
+          {s.activeTab === 'roles' && <SuperAdminRolesTab />}
 
-        {s.activeTab === 'daily_md' && (
-          <DailyMdRoleTab
-            summary={s.summary}
-            users={s.dailyMdUsers}
-            totalCount={s.totalDailyMdUsersCount}
-            loading={s.loadingDailyMdUsers}
-            error={s.dailyMdUsersError}
-            page={s.dailyMdPage}
-            pageSize={s.dailyMdPageSize}
-            searchQuery={s.dailyMdSearchQuery}
-            filterRole={s.filterDailyMdRole}
-            updatingUserId={s.updatingDailyMdUserId}
-            onSearchChange={s.setDailyMdSearchQuery}
-            onFilterRoleChange={s.setFilterDailyMdRole}
-            onPageChange={s.setDailyMdPage}
-            onRetry={() => s.fetchDailyMdUsers()}
-            onQuickAssign={(u, roleName, mf) => modActions.handleAssignDailyMdRole(u, roleName, mf)}
-            onOpenModal={modActions.openDailyMdModal}
-            onLaunchDailyMd={onNavigateToDailyMd}
-          />
-        )}
-
-        {s.activeTab === 'roles' && <SuperAdminRolesTab />}
-
-        {s.activeTab === 'audit' && (
-          <SuperAdminAuditTab
-            auditLogs={s.auditLogs}
-            loadingAudit={s.loadingAudit}
-            auditError={s.auditError}
-            auditActionFilter={s.auditActionFilter}
-            setAuditActionFilter={s.setAuditActionFilter}
-            auditSearchQuery={s.auditSearchQuery}
-            setAuditSearchQuery={s.setAuditSearchQuery}
-            auditPage={s.auditPage}
-            setAuditPage={s.setAuditPage}
-            totalAuditCount={s.totalAuditCount}
-            fetchAuditLogs={s.fetchAuditLogs}
-          />
-        )}
-      </main>
+          {s.activeTab === 'audit' && (
+            <SuperAdminAuditTab
+              auditLogs={s.auditLogs}
+              loadingAudit={s.loadingAudit}
+              auditError={s.auditError}
+              auditActionFilter={s.auditActionFilter}
+              setAuditActionFilter={s.setAuditActionFilter}
+              auditSearchQuery={s.auditSearchQuery}
+              setAuditSearchQuery={s.setAuditSearchQuery}
+              auditPage={s.auditPage}
+              setAuditPage={s.setAuditPage}
+              totalAuditCount={s.totalAuditCount}
+              fetchAuditLogs={s.fetchAuditLogs}
+            />
+          )}
+        </main>
+      </div>
 
       <SuperAdminCreateUserModal
         showCreateModal={s.showCreateModal}

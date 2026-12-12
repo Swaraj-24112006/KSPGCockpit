@@ -1,5 +1,7 @@
-
+import { FilterX, RefreshCw, Search, SlidersHorizontal } from 'lucide-react';
 import { getDailyMdRoleBadge, type DailyMdRole } from '../../lib/rbac';
+import { Badge, Banner, Button, Card, Input, Select, Table, TableEmpty, Td, Th, Tr } from '../../ui';
+import { getRoleBadgeTone } from './superAdminRoleLabels';
 import { DailyMdSummaryCards } from './DailyMdSummaryCards';
 import { DailyMdRoleModal } from './DailyMdRoleModal';
 import type { SummaryData, UserRow } from './types';
@@ -57,7 +59,7 @@ export function DailyMdRoleTab({
   const unassignedCount = Math.max(0, totalU - assignedSum);
 
   return (
-    <div>
+    <div className="space-y-4">
       <DailyMdSummaryCards
         dmSummary={dmSummary}
         superCount={superCount}
@@ -65,322 +67,176 @@ export function DailyMdRoleTab({
         onLaunchDailyMd={onLaunchDailyMd}
       />
 
-      {/* Error Banner */}
       {error && (
-        <div
-          style={{
-            padding: '0.85rem 1.25rem',
-            borderRadius: '0.75rem',
-            backgroundColor: 'rgba(239, 68, 68, 0.1)',
-            border: '1px solid rgba(239, 68, 68, 0.3)',
-            color: '#f87171',
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            marginBottom: '1rem',
-            fontSize: '0.82rem',
-          }}
+        <Banner
+          tone="danger"
+          title="Unable to load Daily MD report users"
+          action={
+            <Button variant="secondary" size="sm" icon={RefreshCw} onClick={onRetry}>
+              Retry
+            </Button>
+          }
         >
-          <span>{error}</span>
-          <button
-            onClick={onRetry}
-            style={{
-              padding: '0.35rem 0.75rem',
-              borderRadius: '6px',
-              background: '#ef4444',
-              border: 'none',
-              color: '#ffffff',
-              fontWeight: 600,
-              cursor: 'pointer',
-            }}
-          >
-            Retry
-          </button>
-        </div>
+          {error}
+        </Banner>
       )}
 
-      {/* User Directory Table */}
-      <div
-        style={{
-          backgroundColor: '#11192e',
-          borderRadius: '0.75rem',
-          border: '1px solid rgba(255, 255, 255, 0.08)',
-          overflow: 'hidden',
-        }}
-      >
-        <div
-          style={{
-            padding: '1rem 1.25rem',
-            borderBottom: '1px solid rgba(255, 255, 255, 0.08)',
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            flexWrap: 'wrap',
-            gap: '0.75rem',
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap', flex: 1 }}>
-            <div style={{ position: 'relative', minWidth: '260px', flex: 1, maxWidth: '400px' }}>
-              <span
-                className="material-symbols-outlined"
-                style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: '#64748b', fontSize: '18px' }}
-              >
-                search
-              </span>
-              <input
+      <Card padding="none" className="overflow-hidden">
+        <div className="p-3 border-b border-line flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2 flex-1">
+            <div className="relative min-w-[240px] flex-1 max-w-sm">
+              <Search className="w-4 h-4 text-ink-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
+              <Input
                 type="text"
                 placeholder="Search users by name, username, employee ID..."
                 value={searchQuery}
                 onChange={(e) => onSearchChange(e.target.value)}
-                style={{
-                  width: '100%',
-                  padding: '0.55rem 0.8rem 0.55rem 2.2rem',
-                  borderRadius: '0.5rem',
-                  background: '#0a0f1d',
-                  border: '1px solid rgba(255, 255, 255, 0.1)',
-                  color: '#ffffff',
-                  fontSize: '0.82rem',
-                  outline: 'none',
-                }}
+                className="pl-9"
+                aria-label="Search Daily MD users"
               />
             </div>
 
-            <select
+            <Select
               value={filterRole}
               onChange={(e) => onFilterRoleChange(e.target.value)}
-              style={{
-                padding: '0.55rem 0.8rem',
-                borderRadius: '0.5rem',
-                background: '#0a0f1d',
-                border: '1px solid rgba(255, 255, 255, 0.1)',
-                color: '#ffffff',
-                fontSize: '0.82rem',
-                outline: 'none',
-                cursor: 'pointer',
-              }}
+              aria-label="Filter by Daily MD role"
+              className="w-auto min-w-[230px]"
             >
-              <option value="ALL">All Users</option>
-              <option value="operator">Dashboard Viewer (Operator)</option>
-              <option value="mf_manager">Mini-Factory Manager (MF Manager)</option>
-              <option value="demand_planner">Demand Planner</option>
+              <option value="ALL">All users</option>
+              <option value="operator">Dashboard viewer (Operator)</option>
+              <option value="mf_manager">Mini-Factory manager (MF Manager)</option>
+              <option value="demand_planner">Demand planner</option>
               <option value="coordinator">Coordinator</option>
-              <option value="none">No Access (Unassigned)</option>
-            </select>
+              <option value="none">No access (unassigned)</option>
+            </Select>
 
             {(searchQuery || filterRole !== 'ALL') && (
-              <button
+              <Button
+                variant="ghost"
+                size="md"
+                icon={FilterX}
                 onClick={() => {
                   onSearchChange('');
                   onFilterRoleChange('ALL');
                 }}
-                style={{
-                  padding: '0.5rem 0.75rem',
-                  borderRadius: '0.5rem',
-                  background: 'rgba(239, 68, 68, 0.12)',
-                  border: '1px solid rgba(239, 68, 68, 0.3)',
-                  color: '#f87171',
-                  fontSize: '0.78rem',
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                }}
               >
-                Clear Filters
-              </button>
+                Clear filters
+              </Button>
             )}
           </div>
 
-          <div style={{ fontSize: '0.78rem', color: '#94a3b8' }}>
-            Showing <strong style={{ color: '#ffffff' }}>{totalCount}</strong> users
+          <div className="text-xs text-ink-muted tabular-nums">
+            Showing <span className="font-semibold text-ink">{totalCount}</span> users
           </div>
         </div>
 
-        <div style={{ overflowX: 'auto' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.82rem' }}>
-            <thead>
-              <tr
-                style={{
-                  backgroundColor: '#0d1527',
-                  borderBottom: '1px solid rgba(255, 255, 255, 0.1)',
-                  color: '#94a3b8',
-                  textTransform: 'uppercase',
-                  letterSpacing: '0.05em',
-                  fontSize: '0.72rem',
-                }}
-              >
-                <th style={{ padding: '0.9rem 1rem' }}>User / Identity</th>
-                <th style={{ padding: '0.9rem 1rem' }}>Emp ID</th>
-                <th style={{ padding: '0.9rem 1rem' }}>Mini-Factory Scope</th>
-                <th style={{ padding: '0.9rem 1rem' }}>Current Daily MD Role</th>
-                <th style={{ padding: '0.9rem 1rem' }}>Quick Role Assignment</th>
-                <th style={{ padding: '0.9rem 1rem', textAlign: 'right' }}>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {loading ? (
-                <tr>
-                  <td colSpan={6} style={{ textAlign: 'center', padding: '3rem', color: '#94a3b8' }}>
-                    Loading users for Daily MD Report role assignment...
-                  </td>
-                </tr>
-              ) : users.length === 0 ? (
-                <tr>
-                  <td colSpan={6} style={{ textAlign: 'center', padding: '3rem', color: '#94a3b8' }}>
-                    No users match the search and filter criteria.
-                  </td>
-                </tr>
-              ) : (
-                users.map((u) => {
-                  const dmRole = u.module_roles?.find((r) => r.module_code === 'daily_md');
-                  const isSuper = u.is_superadmin || u.role_category === 'superadmin';
-                  const badge = dmRole && dmRole.role_name !== 'none' ? getDailyMdRoleBadge(dmRole.role_name as DailyMdRole) : null;
-                  const isUpdating = updatingUserId === u.id;
-                  const mfScope = dmRole?.mini_factory || u.mini_factory || 'MF1';
+        <Table>
+          <thead>
+            <tr>
+              <Th>User / Identity</Th>
+              <Th>Emp ID</Th>
+              <Th>Mini-factory scope</Th>
+              <Th>Current Daily MD role</Th>
+              <Th>Quick role assignment</Th>
+              <Th className="text-right">Actions</Th>
+            </tr>
+          </thead>
+          <tbody>
+            {loading ? (
+              <TableEmpty colSpan={6}>
+                <span className="text-sm text-ink-muted">Loading users for Daily MD Report role assignment...</span>
+              </TableEmpty>
+            ) : users.length === 0 ? (
+              <TableEmpty colSpan={6}>
+                <span className="text-sm text-ink-muted">No users match the search and filter criteria.</span>
+              </TableEmpty>
+            ) : (
+              users.map((u) => {
+                const dmRole = u.module_roles?.find((r) => r.module_code === 'daily_md');
+                const isSuper = Boolean(u.is_superadmin || u.role_category === 'superadmin');
+                const badge = dmRole && dmRole.role_name !== 'none' ? getDailyMdRoleBadge(dmRole.role_name as DailyMdRole) : null;
+                const isUpdating = updatingUserId === u.id;
+                const mfScope = dmRole?.mini_factory || u.mini_factory || 'MF1';
 
-                  return (
-                    <tr key={u.id} style={{ borderBottom: '1px solid rgba(255, 255, 255, 0.05)' }}>
-                      <td style={{ padding: '0.8rem 1rem' }}>
-                        <div style={{ fontWeight: 700, color: '#f8fafc' }}>{u.full_name || u.username}</div>
-                        <div style={{ fontSize: '0.72rem', color: '#64748b' }}>
-                          @{u.username} • {u.department || 'Plant'}
-                        </div>
-                      </td>
-                      <td style={{ padding: '0.8rem 1rem', fontFamily: "'JetBrains Mono', monospace", color: '#cbd5e1' }}>
-                        {u.employee_id}
-                      </td>
-                      <td style={{ padding: '0.8rem 1rem' }}>
-                        <span
-                          style={{
-                            padding: '0.2rem 0.5rem',
-                            borderRadius: '4px',
-                            background: 'rgba(56, 189, 248, 0.1)',
-                            border: '1px solid rgba(56, 189, 248, 0.25)',
-                            color: '#38bdf8',
-                            fontWeight: 700,
-                            fontSize: '0.75rem',
-                          }}
+                return (
+                  <Tr key={u.id}>
+                    <Td>
+                      <div className="font-medium text-ink">{u.full_name || u.username}</div>
+                      <div className="text-xs text-ink-muted">
+                        @{u.username} · {u.department || 'Plant'}
+                      </div>
+                    </Td>
+                    <Td className="font-code text-ink">{u.employee_id}</Td>
+                    <Td>
+                      <Badge tone="info">{mfScope || '—'}</Badge>
+                    </Td>
+                    <Td>
+                      {isSuper ? (
+                        <Badge tone="danger">SuperAdmin root</Badge>
+                      ) : badge ? (
+                        <Badge tone={getRoleBadgeTone('daily_md', dmRole?.role_name || 'none')}>
+                          {badge.label}
+                        </Badge>
+                      ) : (
+                        <Badge tone="neutral">Unassigned</Badge>
+                      )}
+                    </Td>
+                    <Td>
+                      {isSuper ? (
+                        <span className="text-xs text-ink-muted">Global root privileges</span>
+                      ) : (
+                        <Select
+                          disabled={isUpdating}
+                          value={dmRole?.role_name || 'none'}
+                          onChange={(e) => onQuickAssign(u, e.target.value, mfScope)}
+                          aria-label={`Assign Daily MD role for ${u.username}`}
+                          className="w-auto min-w-[210px]"
                         >
-                          {mfScope || '—'}
-                        </span>
-                      </td>
-                      <td style={{ padding: '0.8rem 1rem' }}>
-                        {isSuper ? (
-                          <span style={{ padding: '0.25rem 0.6rem', borderRadius: '6px', background: 'rgba(239, 68, 68, 0.15)', border: '1px solid rgba(239, 68, 68, 0.35)', color: '#f87171', fontWeight: 800, fontSize: '0.72rem' }}>
-                            SUPERADMIN (ROOT)
-                          </span>
-                        ) : badge ? (
-                          <span style={{ padding: '0.25rem 0.6rem', borderRadius: '6px', background: badge.bg, border: `1px solid ${badge.border}`, color: badge.text, fontWeight: 700, fontSize: '0.75rem' }}>
-                            {badge.label}
-                          </span>
-                        ) : (
-                          <span style={{ padding: '0.25rem 0.6rem', borderRadius: '6px', background: 'rgba(255, 255, 255, 0.05)', color: '#64748b', fontSize: '0.75rem' }}>
-                            Unassigned
-                          </span>
-                        )}
-                      </td>
-                      <td style={{ padding: '0.8rem 1rem' }}>
-                        {isSuper ? (
-                          <span style={{ color: '#64748b', fontSize: '0.75rem', fontStyle: 'italic' }}>
-                            Global root privileges
-                          </span>
-                        ) : (
-                          <select
-                            disabled={isUpdating}
-                            value={dmRole?.role_name || 'none'}
-                            onChange={(e) => onQuickAssign(u, e.target.value, mfScope)}
-                            style={{
-                              padding: '0.4rem 0.65rem',
-                              borderRadius: '0.4rem',
-                              background: '#0a0f1d',
-                              border: '1px solid rgba(16, 185, 129, 0.35)',
-                              color: '#ffffff',
-                              fontSize: '0.78rem',
-                              fontWeight: 600,
-                              outline: 'none',
-                              cursor: isUpdating ? 'wait' : 'pointer',
-                              opacity: isUpdating ? 0.5 : 1,
-                            }}
-                          >
-                            <option value="none">No Access Required</option>
-                            <option value="operator">Dashboard Viewer (Operator)</option>
-                            <option value="mf_manager">Mini-Factory Manager (MF Manager)</option>
-                            <option value="demand_planner">Demand Planner</option>
-                            <option value="coordinator">Coordinator</option>
-                          </select>
-                        )}
-                      </td>
-                      <td style={{ padding: '0.8rem 1rem', textAlign: 'right' }}>
-                        <button
-                          onClick={() => onOpenModal(u)}
-                          style={{
-                            padding: '0.35rem 0.75rem',
-                            borderRadius: '6px',
-                            background: 'rgba(16, 185, 129, 0.12)',
-                            border: '1px solid rgba(16, 185, 129, 0.3)',
-                            color: '#34d399',
-                            fontWeight: 600,
-                            fontSize: '0.75rem',
-                            cursor: 'pointer',
-                          }}
-                        >
+                          <option value="none">No access required</option>
+                          <option value="operator">Dashboard viewer (Operator)</option>
+                          <option value="mf_manager">Mini-Factory manager (MF Manager)</option>
+                          <option value="demand_planner">Demand planner</option>
+                          <option value="coordinator">Coordinator</option>
+                        </Select>
+                      )}
+                    </Td>
+                    <Td className="text-right">
+                      {!isSuper && (
+                        <Button variant="secondary" size="sm" icon={SlidersHorizontal} onClick={() => onOpenModal(u)}>
                           Configure
-                        </button>
-                      </td>
-                    </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
-        </div>
+                        </Button>
+                      )}
+                    </Td>
+                  </Tr>
+                );
+              })
+            )}
+          </tbody>
+        </Table>
 
-        <div
-          style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            padding: '0.9rem 1.25rem',
-            backgroundColor: '#0d1527',
-            borderTop: '1px solid rgba(255, 255, 255, 0.08)',
-            fontSize: '0.8rem',
-            color: '#94a3b8',
-          }}
-        >
-          <div>
-            Showing {users.length} of {totalCount} users
-          </div>
-          <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
-            <button
+        <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 border-t border-line bg-sunken text-xs text-ink-muted">
+          <div className="tabular-nums">Showing {users.length} of {totalCount} users</div>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="secondary"
+              size="sm"
               disabled={page <= 1}
               onClick={() => onPageChange(Math.max(1, page - 1))}
-              style={{
-                padding: '0.35rem 0.75rem',
-                borderRadius: '6px',
-                background: 'rgba(255, 255, 255, 0.05)',
-                border: '1px solid rgba(255, 255, 255, 0.1)',
-                color: page <= 1 ? '#475569' : '#ffffff',
-                cursor: page <= 1 ? 'not-allowed' : 'pointer',
-              }}
             >
               Previous
-            </button>
-            <span style={{ padding: '0 0.5rem', fontWeight: 600 }}>Page {page}</span>
-            <button
+            </Button>
+            <span className="font-semibold text-ink tabular-nums px-1">Page {page}</span>
+            <Button
+              variant="secondary"
+              size="sm"
               disabled={page * pageSize >= totalCount}
               onClick={() => onPageChange(page + 1)}
-              style={{
-                padding: '0.35rem 0.75rem',
-                borderRadius: '6px',
-                background: 'rgba(255, 255, 255, 0.05)',
-                border: '1px solid rgba(255, 255, 255, 0.1)',
-                color: page * pageSize >= totalCount ? '#475569' : '#ffffff',
-                cursor: page * pageSize >= totalCount ? 'not-allowed' : 'pointer',
-              }}
             >
               Next
-            </button>
+            </Button>
           </div>
         </div>
-      </div>
+      </Card>
     </div>
   );
 }

@@ -7,7 +7,7 @@
 
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import React from 'react';
-import { CheckCircle, AlertCircle, Info, AlertTriangle, X } from 'lucide-react';
+import { CheckCircle2, AlertCircle, Info, AlertTriangle, X } from 'lucide-react';
 import type { ToastItem } from './types';
 
 /**
@@ -71,7 +71,6 @@ export function useToast() {
 
 /**
  * Toast Container component for rendering floating notifications in the corner of the screen.
- * Uses React.createElement so hooks.ts can remain pure TypeScript without requiring JSX compilation.
  */
 export function ToastContainer({
   toasts,
@@ -85,7 +84,7 @@ export function ToastContainer({
   return React.createElement(
     'div',
     {
-      className: 'fixed bottom-6 right-6 z-50 flex flex-col gap-2 max-w-md w-full pointer-events-none',
+      className: 'fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-md w-full pointer-events-none',
       'aria-live': 'polite',
     },
     toasts.map((t) => {
@@ -93,52 +92,45 @@ export function ToastContainer({
       const isError = t.type === 'error';
       const isWarning = t.type === 'warning';
 
-      const bgClass = isSuccess
-        ? 'bg-emerald-950/90 border-emerald-500/40 text-emerald-200'
+      const toneClass = isSuccess
+        ? 'bg-ok-tint border-ok/40 text-ok-ink border-l-4 border-l-ok'
         : isError
-        ? 'bg-red-950/90 border-red-500/40 text-red-200'
+        ? 'bg-danger-tint border-danger/40 text-danger-ink border-l-4 border-l-danger'
         : isWarning
-        ? 'bg-amber-950/90 border-amber-500/40 text-amber-200'
-        : 'bg-slate-900/90 border-slate-700 text-slate-200';
+        ? 'bg-warn-tint border-warn/40 text-warn-ink border-l-4 border-l-warn'
+        : 'bg-surface border-line text-ink border-l-4 border-l-brand';
 
       const IconComponent = isSuccess
-        ? CheckCircle
+        ? CheckCircle2
         : isError
         ? AlertCircle
         : isWarning
         ? AlertTriangle
         : Info;
 
-      const iconColor = isSuccess
-        ? 'text-emerald-400'
-        : isError
-        ? 'text-red-400'
-        : isWarning
-        ? 'text-amber-400'
-        : 'text-sky-400';
-
       return React.createElement(
         'div',
         {
           key: t.id,
           role: 'alert',
-          className: `pointer-events-auto flex items-start gap-3 p-4 rounded-xl border backdrop-blur-md shadow-2xl transition-all duration-300 animate-in slide-in-from-bottom-2 ${bgClass}`,
+          className: `pointer-events-auto flex items-start gap-2.5 px-3.5 py-3 rounded-lg border shadow-overlay ${toneClass}`,
         },
         React.createElement(IconComponent, {
-          className: `w-5 h-5 flex-shrink-0 mt-0.5 ${iconColor}`,
+          className: 'w-4 h-4 shrink-0 mt-0.5',
         }),
         React.createElement(
           'div',
           {
-            className: 'flex-1 text-sm font-medium leading-relaxed break-words',
+            className: 'flex-1 text-sm font-medium leading-snug break-words',
           },
           t.message
         ),
         React.createElement(
           'button',
           {
+            type: 'button',
             onClick: () => onDismiss(t.id),
-            className: 'p-1 rounded-md opacity-60 hover:opacity-100 hover:bg-white/10 transition flex-shrink-0',
+            className: 'p-1 rounded-md opacity-75 hover:opacity-100 hover:bg-sunken shrink-0 cursor-pointer',
             'aria-label': 'Close notification',
           },
           React.createElement(X, { className: 'w-4 h-4' })
@@ -147,4 +139,3 @@ export function ToastContainer({
     })
   );
 }
-

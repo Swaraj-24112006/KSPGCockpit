@@ -1,4 +1,3 @@
-
 import {
   MPS_ROLE_DEFINITIONS,
   CHECKLIST_ROLE_DEFINITIONS,
@@ -6,6 +5,7 @@ import {
   getRedFlagRoleBadge,
   DAILY_MD_ROLE_DEFINITIONS,
 } from '../../lib/rbac';
+import type { BadgeTone } from '../../ui';
 import type { RbacMetadata, UserRow } from './types';
 
 export function resolveAllowedRolesForModule(rbacMetadata: RbacMetadata | null, moduleCode: string): string[] {
@@ -41,44 +41,75 @@ export function resolveAvailableModules(rbacMetadata: RbacMetadata | null): stri
 
 export function getRoleDisplayName(moduleCode: string, roleName: string): string {
   if (roleName === 'none') {
-    return '🚫 No Access (Revoke Role)';
+    return 'No access (revoke role)';
   }
   if (moduleCode === 'mps') {
     const def = MPS_ROLE_DEFINITIONS.find((r) => r.id === roleName);
-    if (def) return `${def.icon} ${def.label}`;
+    if (def) return def.label;
   }
   if (moduleCode === 'checklist') {
     const def = CHECKLIST_ROLE_DEFINITIONS.find((r) => r.id === roleName);
-    if (def) return `${def.icon} ${def.label}`;
+    if (def) return def.label;
   }
   if (moduleCode === 'daily_md') {
     const def = DAILY_MD_ROLE_DEFINITIONS.find((r) => r.id === roleName);
     if (def) return def.label;
   }
   if (moduleCode === 'safety_desk') {
-    const def = getSafetyDeskRoleBadge(roleName);
-    return `${def.icon} ${def.label}`;
+    return getSafetyDeskRoleBadge(roleName).label;
   }
   if (moduleCode === 'redflag') {
-    const def = getRedFlagRoleBadge(roleName);
-    return `${def.icon} ${def.label}`;
+    return getRedFlagRoleBadge(roleName).label;
   }
   switch (roleName) {
     case 'initiator':
-      return '👷 Initiator / Operator';
+      return 'Initiator / Operator';
     case 'action_owner':
-      return '🛠️ Red Flag Action Owner';
+      return 'Red Flag action owner';
     case 'quality_reviewer':
-      return '🔬 Red Flag Quality Reviewer';
+      return 'Red Flag quality reviewer';
     case 'committee':
-      return '👥 Committee Member / Reviewer';
+      return 'Committee member / reviewer';
     case 'coordinator':
-      return '⚙️ Module Coordinator / Lead';
+      return 'Module coordinator / lead';
     case 'admin':
-      return '🛡️ Module Administrator';
+      return 'Module administrator';
     default:
       return roleName.charAt(0).toUpperCase() + roleName.slice(1).replace(/_/g, ' ');
   }
+}
+
+export function getRoleBadgeTone(moduleCode: string, roleName: string): BadgeTone {
+  if (!roleName || roleName === 'none') return 'neutral';
+  if (roleName === 'admin' || roleName === 'superadmin') return 'danger';
+  if (moduleCode === 'mps') {
+    if (roleName === 'demand_planner') return 'info';
+    if (roleName === 'supply_planner') return 'warn';
+    if (roleName === 'production') return 'ok';
+    return 'danger';
+  }
+  if (moduleCode === 'checklist') {
+    return roleName === 'coordinator' ? 'info' : 'ok';
+  }
+  if (moduleCode === 'daily_md') {
+    if (roleName === 'coordinator') return 'info';
+    if (roleName === 'demand_planner') return 'warn';
+    if (roleName === 'mf_manager') return 'ok';
+    return 'neutral';
+  }
+  if (moduleCode === 'safety_desk') {
+    if (roleName === 'coordinator') return 'danger';
+    if (roleName === 'medical_officer') return 'warn';
+    if (roleName === 'committee') return 'info';
+    return 'ok';
+  }
+  if (moduleCode === 'redflag') {
+    if (roleName === 'coordinator') return 'danger';
+    if (roleName === 'quality_reviewer') return 'warn';
+    if (roleName === 'action_owner') return 'info';
+    return 'neutral';
+  }
+  return roleName === 'coordinator' ? 'info' : 'ok';
 }
 
 export function getModuleRoleForUser(user: UserRow, moduleCode: string): string {

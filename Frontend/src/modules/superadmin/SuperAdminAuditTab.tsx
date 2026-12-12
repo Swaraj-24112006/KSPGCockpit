@@ -1,5 +1,6 @@
-
 import type React from 'react';
+import { RefreshCw, Search } from 'lucide-react';
+import { Badge, Banner, Button, Card, Input, Select, Table, TableEmpty, Td, Th, Tr } from '../../ui';
 import type { AuditLogRow } from './types';
 
 interface SuperAdminAuditTabProps {
@@ -30,242 +31,125 @@ export function SuperAdminAuditTab({
   fetchAuditLogs,
 }: SuperAdminAuditTabProps) {
   return (
-          <div>
-            {/* Audit Logs Error Banner with Retry */}
-            {auditError && (
-              <div
-                style={{
-                  marginBottom: '1.25rem',
-                  padding: '1rem 1.25rem',
-                  borderRadius: '12px',
-                  backgroundColor: 'rgba(239, 68, 68, 0.12)',
-                  border: '1px solid rgba(239, 68, 68, 0.35)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  gap: '1rem',
-                  color: '#fca5a5',
-                }}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                  <span className="material-symbols-outlined" style={{ fontSize: '24px', color: '#ef4444' }}>
-                    error
-                  </span>
-                  <div>
-                    <div style={{ fontWeight: 700, color: '#fecaca', fontSize: '0.9rem' }}>Audit Trail Unavailable</div>
-                    <div style={{ fontSize: '0.8rem', color: '#fca5a5' }}>{auditError}</div>
-                  </div>
-                </div>
-                <button
-                  onClick={() => fetchAuditLogs()}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '0.4rem',
-                    padding: '0.5rem 1rem',
-                    backgroundColor: 'rgba(239, 68, 68, 0.25)',
-                    border: '1px solid rgba(239, 68, 68, 0.5)',
-                    borderRadius: '8px',
-                    color: '#ffffff',
-                    fontSize: '0.8rem',
-                    fontWeight: 600,
-                    cursor: 'pointer',
-                  }}
-                >
-                  <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>
-                    refresh
-                  </span>
-                  Retry
-                </button>
-              </div>
+    <div className="space-y-4">
+      {auditError && (
+        <Banner
+          tone="danger"
+          title="Audit trail unavailable"
+          action={
+            <Button variant="secondary" size="sm" icon={RefreshCw} onClick={() => fetchAuditLogs()}>
+              Retry
+            </Button>
+          }
+        >
+          {auditError}
+        </Banner>
+      )}
+
+      <Card className="flex flex-wrap items-center gap-3">
+        <div className="relative min-w-[240px] flex-1 max-w-xs">
+          <Search
+            className="w-4 h-4 text-ink-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+            aria-hidden="true"
+          />
+          <Input
+            type="text"
+            placeholder="Search logs, username, IP..."
+            value={auditSearchQuery}
+            onChange={(e) => {
+              setAuditSearchQuery(e.target.value);
+              setAuditPage(1);
+            }}
+            className="pl-9"
+            aria-label="Search audit logs"
+          />
+        </div>
+
+        <Select
+          value={auditActionFilter}
+          onChange={(e) => {
+            setAuditActionFilter(e.target.value);
+            setAuditPage(1);
+          }}
+          aria-label="Filter by audit action"
+          className="w-auto min-w-[200px]"
+        >
+          <option value="ALL">All actions</option>
+          <option value="user_create">User created</option>
+          <option value="user_update">User updated</option>
+          <option value="user_disable">User disabled</option>
+          <option value="user_enable">User enabled</option>
+          <option value="role_change">Role changed</option>
+          <option value="temp_password_reset">Temp password reset</option>
+          <option value="password_force_change">Forced password change</option>
+        </Select>
+      </Card>
+
+      <Card padding="none" className="overflow-hidden">
+        <Table>
+          <thead>
+            <tr>
+              <Th>Timestamp</Th>
+              <Th>Actor</Th>
+              <Th>Target user</Th>
+              <Th>Action</Th>
+              <Th>Remarks</Th>
+              <Th>IP address</Th>
+            </tr>
+          </thead>
+          <tbody>
+            {loadingAudit ? (
+              <TableEmpty colSpan={6}>
+                <span className="text-sm text-ink-muted">Loading audit stream...</span>
+              </TableEmpty>
+            ) : auditLogs.length === 0 ? (
+              <TableEmpty colSpan={6}>
+                <span className="text-sm text-ink-muted">No audit events found.</span>
+              </TableEmpty>
+            ) : (
+              auditLogs.map((log) => (
+                <Tr key={log.id} status={log.action.includes('disable') ? 'danger' : undefined}>
+                  <Td className="font-code text-xs text-ink-muted whitespace-nowrap">
+                    {new Date(log.timestamp).toLocaleString()}
+                  </Td>
+                  <Td className="font-medium text-ink">{log.user_name}</Td>
+                  <Td className="text-brand-ink">{log.target_user_name || '—'}</Td>
+                  <Td>
+                    <Badge tone={log.action.includes('disable') ? 'danger' : 'info'}>
+                      {log.action_display || log.action}
+                    </Badge>
+                  </Td>
+                  <Td className="text-ink-muted">{log.remarks}</Td>
+                  <Td className="font-code text-xs text-ink-muted">{log.ip_address || '127.0.0.1'}</Td>
+                </Tr>
+              ))
             )}
-            <div
-              style={{
-                display: 'flex',
-                flexWrap: 'wrap',
-                gap: '1rem',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                marginBottom: '1.25rem',
-                backgroundColor: '#11192e',
-                padding: '1rem 1.25rem',
-                borderRadius: '0.75rem',
-                border: '1px solid rgba(255, 255, 255, 0.08)',
-              }}
+          </tbody>
+        </Table>
+
+        <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 border-t border-line bg-sunken text-xs text-ink-muted">
+          <div className="tabular-nums">Showing {auditLogs.length} of {totalAuditCount} security entries</div>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={auditPage <= 1}
+              onClick={() => setAuditPage((p) => Math.max(1, p - 1))}
             >
-              <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center', flex: 1 }}>
-                <div style={{ position: 'relative', minWidth: '240px' }}>
-                  <span
-                    className="material-symbols-outlined"
-                    style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: '#64748b', fontSize: '18px' }}
-                  >
-                    search
-                  </span>
-                  <input
-                    type="text"
-                    placeholder="Search logs, username, IP..."
-                    value={auditSearchQuery}
-                    onChange={(e) => {
-                      setAuditSearchQuery(e.target.value);
-                      setAuditPage(1);
-                    }}
-                    style={{
-                      width: '100%',
-                      padding: '0.55rem 0.8rem 0.55rem 2.2rem',
-                      borderRadius: '0.5rem',
-                      background: '#0a0f1d',
-                      border: '1px solid rgba(255, 255, 255, 0.1)',
-                      color: '#ffffff',
-                      fontSize: '0.82rem',
-                      outline: 'none',
-                      boxSizing: 'border-box',
-                    }}
-                  />
-                </div>
-
-                <select
-                  value={auditActionFilter}
-                  onChange={(e) => {
-                    setAuditActionFilter(e.target.value);
-                    setAuditPage(1);
-                  }}
-                  style={{
-                    padding: '0.55rem 0.8rem',
-                    borderRadius: '0.5rem',
-                    background: '#0a0f1d',
-                    border: '1px solid rgba(255, 255, 255, 0.1)',
-                    color: '#ffffff',
-                    fontSize: '0.82rem',
-                    outline: 'none',
-                    cursor: 'pointer',
-                  }}
-                >
-                  <option value="ALL">All Actions</option>
-                  <option value="user_create">User Created</option>
-                  <option value="user_update">User Updated</option>
-                  <option value="user_disable">User Disabled</option>
-                  <option value="user_enable">User Enabled</option>
-                  <option value="role_change">Role Changed</option>
-                  <option value="temp_password_reset">Temp Password Reset</option>
-                  <option value="password_force_change">Forced Password Change</option>
-                </select>
-              </div>
-            </div>
-
-            <div
-              style={{
-                backgroundColor: '#11192e',
-                borderRadius: '0.75rem',
-                border: '1px solid rgba(255, 255, 255, 0.08)',
-                overflow: 'hidden',
-              }}
+              Previous
+            </Button>
+            <span className="font-semibold text-ink tabular-nums px-1">Page {auditPage}</span>
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={auditPage * 15 >= totalAuditCount}
+              onClick={() => setAuditPage((p) => p + 1)}
             >
-              <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.82rem' }}>
-                <thead>
-                  <tr style={{ backgroundColor: '#0d1527', borderBottom: '1px solid rgba(255, 255, 255, 0.1)', color: '#94a3b8', fontSize: '0.72rem', textTransform: 'uppercase' }}>
-                    <th style={{ padding: '0.9rem 1rem' }}>Timestamp</th>
-                    <th style={{ padding: '0.9rem 1rem' }}>Actor</th>
-                    <th style={{ padding: '0.9rem 1rem' }}>Target User</th>
-                    <th style={{ padding: '0.9rem 1rem' }}>Action</th>
-                    <th style={{ padding: '0.9rem 1rem' }}>Remarks</th>
-                    <th style={{ padding: '0.9rem 1rem' }}>IP Address</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {loadingAudit ? (
-                    <tr>
-                      <td colSpan={6} style={{ textAlign: 'center', padding: '3rem', color: '#94a3b8' }}>
-                        Loading audit stream...
-                      </td>
-                    </tr>
-                  ) : auditLogs.length === 0 ? (
-                    <tr>
-                      <td colSpan={6} style={{ textAlign: 'center', padding: '3rem', color: '#94a3b8' }}>
-                        No audit events found.
-                      </td>
-                    </tr>
-                  ) : (
-                    auditLogs.map((log) => (
-                      <tr key={log.id} style={{ borderBottom: '1px solid rgba(255, 255, 255, 0.05)' }}>
-                        <td style={{ padding: '0.8rem 1rem', fontFamily: "'JetBrains Mono', monospace", color: '#94a3b8', fontSize: '0.75rem' }}>
-                          {new Date(log.timestamp).toLocaleString()}
-                        </td>
-                        <td style={{ padding: '0.8rem 1rem', fontWeight: 700, color: '#f8fafc' }}>
-                          {log.user_name}
-                        </td>
-                        <td style={{ padding: '0.8rem 1rem', color: log.target_user_name ? '#38bdf8' : '#64748b' }}>
-                          {log.target_user_name || '—'}
-                        </td>
-                        <td style={{ padding: '0.8rem 1rem' }}>
-                          <span
-                            style={{
-                              padding: '0.2rem 0.5rem',
-                              borderRadius: '4px',
-                              backgroundColor: log.action.includes('disable') ? 'rgba(239, 68, 68, 0.2)' : 'rgba(59, 130, 246, 0.2)',
-                              color: log.action.includes('disable') ? '#f87171' : '#60a5fa',
-                              fontSize: '0.72rem',
-                              fontWeight: 700,
-                            }}
-                          >
-                            {log.action_display || log.action}
-                          </span>
-                        </td>
-                        <td style={{ padding: '0.8rem 1rem', color: '#cbd5e1' }}>{log.remarks}</td>
-                        <td style={{ padding: '0.8rem 1rem', fontFamily: "'JetBrains Mono', monospace", color: '#64748b', fontSize: '0.75rem' }}>
-                          {log.ip_address || '127.0.0.1'}
-                        </td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-
-              <div
-                style={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  padding: '0.9rem 1.25rem',
-                  backgroundColor: '#0d1527',
-                  borderTop: '1px solid rgba(255, 255, 255, 0.08)',
-                  fontSize: '0.8rem',
-                  color: '#94a3b8',
-                }}
-              >
-                <div>Showing {auditLogs.length} of {totalAuditCount} security entries</div>
-                <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
-                  <button
-                    disabled={auditPage <= 1}
-                    onClick={() => setAuditPage((p) => Math.max(1, p - 1))}
-                    style={{
-                      padding: '0.35rem 0.75rem',
-                      borderRadius: '6px',
-                      background: 'rgba(255, 255, 255, 0.05)',
-                      border: '1px solid rgba(255, 255, 255, 0.1)',
-                      color: auditPage <= 1 ? '#475569' : '#ffffff',
-                      cursor: auditPage <= 1 ? 'not-allowed' : 'pointer',
-                    }}
-                  >
-                    Previous
-                  </button>
-                  <span style={{ padding: '0 0.5rem', fontWeight: 600 }}>Page {auditPage}</span>
-                  <button
-                    disabled={auditPage * 15 >= totalAuditCount}
-                    onClick={() => setAuditPage((p) => p + 1)}
-                    style={{
-                      padding: '0.35rem 0.75rem',
-                      borderRadius: '6px',
-                      background: 'rgba(255, 255, 255, 0.05)',
-                      border: '1px solid rgba(255, 255, 255, 0.1)',
-                      color: auditPage * 15 >= totalAuditCount ? '#475569' : '#ffffff',
-                      cursor: auditPage * 15 >= totalAuditCount ? 'not-allowed' : 'pointer',
-                    }}
-                  >
-                    Next
-                  </button>
-                </div>
-              </div>
-            </div>
+              Next
+            </Button>
           </div>
+        </div>
+      </Card>
+    </div>
   );
 }
