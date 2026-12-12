@@ -48,15 +48,16 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
   return (
     <aside
+      data-theme="control-room"
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
-      className={`bg-surface text-ink border-r border-line transition-all duration-200 flex flex-col shrink-0 z-30 select-none ${
+      className={`bg-canvas text-ink border-r border-line transition-all duration-200 flex flex-col shrink-0 z-30 select-none ${
         isCollapsed ? 'w-14' : 'w-64'
       }`}
     >
       {/* 1. Header & Brand */}
       <div
-        className={`p-3 border-b border-line flex items-center gap-2 bg-surface sticky top-0 z-10 ${
+        className={`p-3 border-b border-line flex items-center gap-2 bg-canvas sticky top-0 z-10 ${
           isCollapsed ? 'justify-center' : 'justify-between'
         }`}
       >
@@ -77,12 +78,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
       {/* 2. Persona Role Display (Read-only) */}
       {!isCollapsed && (
-        <div className="p-3 border-b border-line bg-sunken/50">
+        <div className="p-3 border-b border-line bg-surface">
           <div className="text-xs font-medium text-ink-muted mb-1.5 flex items-center justify-between">
             <span>Operating persona</span>
             <ShieldCheck className="w-3.5 h-3.5 text-brand" />
           </div>
-          <div className="w-full bg-surface border border-line text-xs text-ink font-medium rounded-md px-2.5 py-1.5 flex items-center justify-between">
+          <div className="w-full bg-canvas border border-line text-xs text-ink font-medium rounded-md px-2.5 py-1.5 flex items-center justify-between">
             <span>{currentRoleDef.label}</span>
             <Badge tone="info">Assigned</Badge>
           </div>
@@ -104,7 +105,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       />
 
       {/* 4. Footer & Reset */}
-      <div className="p-2.5 border-t border-line bg-surface">
+      <div className="p-2.5 border-t border-line bg-canvas">
         <Button
           variant="ghost"
           size="sm"

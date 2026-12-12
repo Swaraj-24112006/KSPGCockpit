@@ -51,7 +51,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   }, []);
 
   return (
-    <nav className="sticky top-12 z-30 bg-surface border-b border-line">
+    <nav data-theme="control-room" className="sticky top-12 z-30 bg-canvas text-ink border-b border-line">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between min-h-14 py-2 gap-2 flex-wrap">
           <div className="flex items-center gap-2.5 shrink-0">
@@ -63,13 +63,13 @@ export const Navbar: React.FC<NavbarProps> = ({
             </span>
           </div>
 
-          <div className="hidden lg:flex items-center gap-1 bg-sunken p-1 rounded-lg border border-line">
+          <div className="hidden lg:flex items-center gap-1 bg-canvas p-1 rounded-lg border border-line">
             {minifactories.map((mf) => (
               <Button
                 key={mf.id}
                 type="button"
                 size="sm"
-                variant={selectedMinifactoryId === mf.id ? 'primary' : 'ghost'}
+                variant={selectedMinifactoryId === mf.id ? 'secondary' : 'ghost'}
                 icon={Factory}
                 onClick={() => onMinifactoryChange(mf.id)}
               >
@@ -107,12 +107,12 @@ export const Navbar: React.FC<NavbarProps> = ({
           </div>
 
           <div className="flex items-center gap-2">
-            <div className="flex bg-sunken p-1 rounded-lg border border-line gap-1">
+            <div className="flex bg-canvas p-1 rounded-lg border border-line gap-1">
               {!isOperator && (
                 <Button
                   type="button"
                   size="sm"
-                  variant={currentView === 'master' ? 'primary' : 'ghost'}
+                  variant={currentView === 'master' ? 'secondary' : 'ghost'}
                   icon={Wrench}
                   onClick={() => onViewChange('master')}
                 >
@@ -125,7 +125,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 <Button
                   type="button"
                   size="sm"
-                  variant={currentView === 'dashboard' ? 'primary' : 'ghost'}
+                  variant={currentView === 'dashboard' ? 'secondary' : 'ghost'}
                   icon={LayoutDashboard}
                   onClick={() => onViewChange('dashboard')}
                 >
@@ -137,7 +137,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               <Button
                 type="button"
                 size="sm"
-                variant={currentView === 'operator' ? 'primary' : 'ghost'}
+                variant={currentView === 'operator' ? 'secondary' : 'ghost'}
                 icon={Smartphone}
                 onClick={() => onViewChange('operator')}
               >
@@ -148,7 +148,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 <Button
                   type="button"
                   size="sm"
-                  variant={currentView === 'admin' ? 'primary' : 'ghost'}
+                  variant={currentView === 'admin' ? 'secondary' : 'ghost'}
                   icon={UserCheck}
                   onClick={() => onViewChange('admin')}
                 >

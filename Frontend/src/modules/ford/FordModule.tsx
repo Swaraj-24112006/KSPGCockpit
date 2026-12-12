@@ -25,7 +25,10 @@ export default function FordModule({
   return (
     <div className="min-h-screen flex flex-col bg-canvas text-ink">
       {/* Cockpit Integration Header */}
-      <header className="h-12 border-b border-line bg-surface px-4 sm:px-6 flex items-center justify-between sticky top-0 z-50">
+      <header
+        data-theme="control-room"
+        className="h-12 border-b border-line bg-canvas text-ink px-4 sm:px-6 flex items-center justify-between sticky top-0 z-50"
+      >
         <div className="flex items-center gap-3 min-w-0">
           <Button
             variant="secondary"

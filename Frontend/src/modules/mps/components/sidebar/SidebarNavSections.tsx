@@ -58,7 +58,7 @@ interface SidebarNavSectionsProps {
 const navItemClass = (active: boolean) =>
   cx(
     'w-full flex items-center justify-between px-2.5 py-2 rounded-md text-xs font-medium transition-colors cursor-pointer',
-    active ? 'bg-brand-tint text-brand-ink font-semibold' : 'text-ink-muted hover:text-ink hover:bg-sunken'
+    active ? 'bg-brand-tint text-brand-ink font-semibold' : 'text-ink-muted hover:text-ink hover:bg-surface'
   );
 
 export const SidebarNavSections: React.FC<SidebarNavSectionsProps> = ({

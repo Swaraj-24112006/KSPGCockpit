@@ -55,7 +55,10 @@ export default function MpsModule({
       />
 
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
-        <div className="bg-surface border-b border-line px-4 py-1.5 flex items-center justify-between z-30">
+        <div
+          data-theme="control-room"
+          className="bg-canvas text-ink border-b border-line px-4 py-1.5 flex items-center justify-between z-30"
+        >
           <Button
             variant="secondary"
             size="sm"

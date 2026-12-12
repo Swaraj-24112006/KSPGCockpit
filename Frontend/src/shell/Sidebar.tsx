@@ -131,8 +131,9 @@ export default function Sidebar({
         <div className="fixed inset-0 bg-ink/40 z-40 md:hidden" onClick={onMobileClose} />
       )}
       <aside
+        data-theme="control-room"
         className={cx(
-          'fixed md:sticky top-0 left-0 h-screen z-50 md:z-20 shrink-0 bg-surface border-r border-line flex flex-col transition-all print:hidden',
+          'fixed md:sticky top-0 left-0 h-screen z-50 md:z-20 shrink-0 bg-canvas text-ink border-r border-line flex flex-col transition-all print:hidden',
           expanded ? 'w-[232px]' : 'w-[56px]',
           mobileOpen ? 'translate-x-0' : 'max-md:-translate-x-full'
         )}
@@ -158,7 +159,7 @@ export default function Sidebar({
             onClick={() => go('global-dashboard', '/sfc/global-dashboard')}
             className={cx(
               'w-full flex items-center gap-2.5 px-2.5 h-[var(--control-h)] rounded-md text-sm font-medium transition-colors cursor-pointer',
-              activeModule === 'global-dashboard' ? 'bg-brand-tint text-brand-ink font-semibold' : 'text-ink-muted hover:bg-sunken hover:text-ink'
+              activeModule === 'global-dashboard' ? 'bg-brand-tint text-brand-ink font-semibold' : 'text-ink-muted hover:bg-surface hover:text-ink'
             )}
             title="SFC Dashboard"
           >
@@ -181,7 +182,7 @@ export default function Sidebar({
                     }}
                     className={cx(
                       'flex-1 flex items-center justify-between gap-2 px-2.5 h-[var(--control-h)] rounded-md text-sm font-medium transition-colors cursor-pointer min-w-0',
-                      active ? 'bg-brand-tint text-brand-ink font-semibold' : 'text-ink-muted hover:bg-sunken hover:text-ink'
+                      active ? 'bg-brand-tint text-brand-ink font-semibold' : 'text-ink-muted hover:bg-surface hover:text-ink'
                     )}
                     title={m.label}
                   >
@@ -198,7 +199,7 @@ export default function Sidebar({
                       type="button"
                       aria-label={`Toggle ${m.label} submenu`}
                       onClick={() => setOpenMenu((cur) => (cur === m.key ? null : m.key))}
-                      className="p-1.5 rounded-md text-ink-muted hover:bg-sunken hover:text-ink cursor-pointer"
+                      className="p-1.5 rounded-md text-ink-muted hover:bg-surface hover:text-ink cursor-pointer"
                     >
                       {isSubOpen ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
                     </button>
@@ -216,7 +217,7 @@ export default function Sidebar({
                           onClick={() => go(m.key, s.to)}
                           className={cx(
                             'w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-md text-xs font-medium text-left transition-colors cursor-pointer',
-                            subActive ? 'bg-brand-tint text-brand-ink font-semibold' : 'text-ink-muted hover:bg-sunken hover:text-ink'
+                            subActive ? 'bg-brand-tint text-brand-ink font-semibold' : 'text-ink-muted hover:bg-surface hover:text-ink'
                           )}
                         >
                           <span className="truncate">{s.label}</span>

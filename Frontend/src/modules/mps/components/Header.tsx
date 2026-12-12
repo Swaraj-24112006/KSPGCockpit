@@ -39,7 +39,10 @@ export const Header: React.FC<HeaderProps> = ({
   const currentRoleDef = USER_ROLES.find((r) => r.id === currentRole) || USER_ROLES[0];
 
   return (
-    <header className="bg-surface text-ink border-b border-line sticky top-0 z-20 shadow-sm">
+    <header
+      data-theme="control-room"
+      className="bg-canvas text-ink border-b border-line sticky top-0 z-20 shadow-sm"
+    >
       <div className="px-4 py-2 flex items-center justify-between gap-3">
         {/* Left: Sidebar Toggle + Active View Title */}
         <div className="flex items-center gap-2.5 min-w-0">
@@ -52,7 +55,7 @@ export const Header: React.FC<HeaderProps> = ({
             aria-label="Toggle Sidebar"
           />
 
-          <div className="flex items-center gap-2 px-2.5 py-1 rounded-md border border-line bg-sunken text-ink text-xs font-semibold truncate">
+          <div className="flex items-center gap-2 px-2.5 py-1 rounded-md border border-line bg-surface text-ink text-xs font-semibold truncate">
             <Layers className="w-3.5 h-3.5 text-brand shrink-0" />
             <span className="truncate">{activeViewTitle}</span>
           </div>
@@ -109,7 +112,7 @@ export const Header: React.FC<HeaderProps> = ({
 
           {/* Active Role Indicator (Read-only) */}
           <div
-            className="hidden sm:flex items-center gap-1.5 bg-sunken border border-line px-2.5 h-[var(--control-h)] rounded-md text-xs"
+            className="hidden sm:flex items-center gap-1.5 bg-surface border border-line px-2.5 h-[var(--control-h)] rounded-md text-xs"
             title={`Assigned Operating Role: ${currentRoleDef.label}`}
           >
             <ShieldCheck className="w-3.5 h-3.5 text-brand shrink-0" />

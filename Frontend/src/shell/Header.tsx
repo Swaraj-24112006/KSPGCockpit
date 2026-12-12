@@ -48,7 +48,10 @@ export default function Header({
   };
 
   return (
-    <header className="h-12 bg-surface border-b border-line px-4 flex items-center justify-between gap-3 shrink-0 sticky top-0 z-30 print:hidden">
+    <header
+      data-theme="control-room"
+      className="h-12 bg-canvas text-ink border-b border-line px-4 flex items-center justify-between gap-3 shrink-0 sticky top-0 z-30 print:hidden"
+    >
       <div className="flex items-center gap-2.5 min-w-0">
         <Button variant="ghost" size="sm" icon={Menu} aria-label="Open menu" className="md:hidden" onClick={onMenuClick} />
         <span className="text-sm font-semibold text-ink whitespace-nowrap">KSPG Cockpit</span>
@@ -57,7 +60,7 @@ export default function Header({
       </div>
 
       <div className="flex items-center gap-2 shrink-0">
-        <div className="hidden lg:flex items-center rounded-md border border-line bg-sunken p-0.5 gap-0.5" role="group" aria-label="Workspace persona">
+        <div className="hidden lg:flex items-center rounded-md border border-line bg-surface p-0.5 gap-0.5" role="group" aria-label="Workspace persona">
           {PERSONAS.map((p) => (
             <button
               key={p.id}
@@ -65,7 +68,7 @@ export default function Header({
               onClick={() => onPersonaChange(p.id)}
               className={cx(
                 'px-2.5 py-1 rounded-sm text-xs font-medium transition-colors cursor-pointer',
-                persona === p.id ? 'bg-surface text-brand-ink font-semibold shadow-sm' : 'text-ink-muted hover:text-ink'
+                persona === p.id ? 'bg-brand-tint text-brand-ink font-semibold shadow-sm' : 'text-ink-muted hover:text-ink'
               )}
             >
               {p.label}

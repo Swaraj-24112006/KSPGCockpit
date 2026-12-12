@@ -140,6 +140,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       )}
 
       <aside
+        data-theme="control-room"
         onMouseEnter={() => {
           if (isCollapsed && autoCollapseOnHover) setIsHovered(true);
         }}
@@ -147,7 +148,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           if (isCollapsed && autoCollapseOnHover) setIsHovered(false);
         }}
         className={cx(
-          'fixed top-0 bottom-0 left-0 z-40 bg-surface text-ink flex flex-col border-r border-line transition-all duration-200 lg:static',
+          'fixed top-0 bottom-0 left-0 z-40 bg-canvas text-ink flex flex-col border-r border-line transition-all duration-200 lg:static',
           isMobileOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0',
           isExpanded ? 'w-64' : 'w-14'
         )}
@@ -217,7 +218,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                     title={`${item.label} (${item.role})`}
                     className={cx(
                       'w-full flex items-center gap-2.5 px-2.5 py-2 rounded-md text-left transition-colors relative cursor-pointer',
-                      isActive ? 'bg-brand-tint text-brand-ink font-semibold' : 'text-ink-muted hover:text-ink hover:bg-sunken'
+                      isActive ? 'bg-brand-tint text-brand-ink font-semibold' : 'text-ink-muted hover:text-ink hover:bg-surface'
                     )}
                   >
                     {item.icon}
@@ -236,7 +237,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                       </div>
                     ) : (
                       typeof item.badge === 'number' && (
-                        <span className="absolute top-1 right-1 w-4 h-4 rounded-full bg-brand text-white flex items-center justify-center text-xs font-semibold tabular-nums">
+                        <span className="absolute top-1 right-1 w-4 h-4 rounded-full bg-brand-tint text-brand-ink border border-line flex items-center justify-center text-xs font-semibold tabular-nums">
                           {item.badge}
                         </span>
                       )
@@ -256,7 +257,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   setIsMobileOpen(false);
                 }}
                 title={isGerman ? 'Handheld Barcode-Terminal öffnen' : 'Open handheld scanner terminal'}
-                className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-md text-left bg-sunken hover:bg-brand-tint text-ink hover:text-brand-ink border border-line transition-colors cursor-pointer"
+                className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-md text-left bg-surface hover:bg-brand-tint text-ink hover:text-brand-ink border border-line transition-colors cursor-pointer"
               >
                 <Smartphone className="w-4 h-4 shrink-0 text-brand" />
                 {isExpanded && (
@@ -292,7 +293,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 setIsMobileOpen(false);
               }}
               title={t.masterDataBtn}
-              className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-md text-left text-ink-muted hover:text-ink hover:bg-sunken transition-colors cursor-pointer"
+              className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-md text-left text-ink-muted hover:text-ink hover:bg-surface transition-colors cursor-pointer"
             >
               <Database className="w-4 h-4 shrink-0" />
               {isExpanded && (
@@ -312,7 +313,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 setIsMobileOpen(false);
               }}
               title="System logs & traceability audit trail"
-              className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-md text-left text-ink-muted hover:text-ink hover:bg-sunken transition-colors relative cursor-pointer"
+              className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-md text-left text-ink-muted hover:text-ink hover:bg-surface transition-colors relative cursor-pointer"
             >
               <FileText className="w-4 h-4 shrink-0" />
               {isExpanded ? (
@@ -329,7 +330,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 </div>
               ) : (
                 auditLogs.length > 0 && (
-                  <span className="absolute top-1 right-1 w-4 h-4 rounded-full bg-brand text-white flex items-center justify-center text-xs font-semibold tabular-nums">
+                  <span className="absolute top-1 right-1 w-4 h-4 rounded-full bg-brand-tint text-brand-ink border border-line flex items-center justify-center text-xs font-semibold tabular-nums">
                     {auditLogs.length > 99 ? '99+' : auditLogs.length}
                   </span>
                 )
@@ -354,7 +355,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           )}
         </div>
 
-        <div className="p-2.5 border-t border-line bg-sunken flex items-center justify-between text-xs text-ink-muted shrink-0">
+        <div className="p-2.5 border-t border-line bg-surface flex items-center justify-between text-xs text-ink-muted shrink-0">
           {isExpanded ? (
             <>
               <div className="flex items-center gap-1.5 min-w-0">

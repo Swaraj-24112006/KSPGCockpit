@@ -28,7 +28,7 @@ export const SidebarLanguageSelector: React.FC<SidebarLanguageSelectorProps> = (
     )}
 
     {isExpanded ? (
-      <div className="grid grid-cols-2 gap-1 bg-sunken p-1 rounded-md border border-line">
+      <div className="grid grid-cols-2 gap-1 bg-surface p-1 rounded-md border border-line">
         <button
           type="button"
           onClick={() => setLanguage('en')}
@@ -57,7 +57,7 @@ export const SidebarLanguageSelector: React.FC<SidebarLanguageSelectorProps> = (
           type="button"
           onClick={() => setLanguage(language === 'en' ? 'de' : 'en')}
           title={`Current: ${language.toUpperCase()} - Click to switch`}
-          className="w-9 h-9 rounded-md bg-sunken hover:bg-surface text-xs font-semibold flex items-center justify-center text-ink border border-line cursor-pointer"
+          className="w-9 h-9 rounded-md bg-surface hover:bg-sunken text-xs font-semibold flex items-center justify-center text-ink border border-line cursor-pointer"
         >
           {language.toUpperCase()}
         </button>
@@ -85,7 +85,7 @@ export const SidebarInventorySummary: React.FC<SidebarInventorySummaryProps> = (
       <Badge tone="ok" dot>Live</Badge>
     </div>
 
-    <Card padding="none" className="p-2.5 text-xs bg-sunken">
+    <Card padding="none" className="p-2.5 text-xs bg-surface">
       <table className="w-full text-xs">
         <tbody>
           <tr className="border-b border-line">
@@ -113,7 +113,7 @@ export const SidebarInventorySummary: React.FC<SidebarInventorySummaryProps> = (
       </table>
     </Card>
 
-    <div className="bg-sunken border border-line rounded-md p-2 text-xs text-ink-muted space-y-0.5">
+    <div className="bg-surface border border-line rounded-md p-2 text-xs text-ink-muted space-y-0.5">
       <div className="flex items-center gap-1 text-ink font-medium truncate">
         <MapPin className="w-3 h-3 text-brand shrink-0" />
         <span className="truncate">{COMPANY_INFO.name}</span>

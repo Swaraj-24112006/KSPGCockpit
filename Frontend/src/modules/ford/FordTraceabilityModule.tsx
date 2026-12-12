@@ -101,7 +101,10 @@ const MainContent: React.FC<MainContentProps> = ({
       )}
 
       <div className={cx('flex-1 flex flex-col min-w-0 overflow-x-hidden', embedded ? 'min-h-full' : 'min-h-screen')}>
-        <header className={cx('bg-surface border-b border-line', embedded ? 'relative z-10' : 'sticky top-0 z-30')}>
+        <header
+          data-theme="control-room"
+          className={cx('bg-canvas text-ink border-b border-line', embedded ? 'relative z-10' : 'sticky top-0 z-30')}
+        >
           <div className="px-4 sm:px-6 lg:px-8 h-14 flex items-center justify-between gap-4">
             <div className="flex items-center gap-3 min-w-0">
               {showSidebar && (
@@ -168,7 +171,7 @@ const MainContent: React.FC<MainContentProps> = ({
                 {t.masterDataBtn}
               </Button>
 
-              <div className="flex items-center bg-sunken p-0.5 rounded-md border border-line text-xs">
+              <div className="flex items-center bg-surface p-0.5 rounded-md border border-line text-xs">
                 <button
                   type="button"
                   onClick={() => setLanguage('en')}
@@ -195,7 +198,7 @@ const MainContent: React.FC<MainContentProps> = ({
           </div>
 
           {/* Workflow Pipeline Guidance & Navigation Strip */}
-          <div className="bg-sunken border-t border-line px-4 sm:px-6 lg:px-8 py-2">
+          <div className="bg-surface border-t border-line px-4 sm:px-6 lg:px-8 py-2">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
               <div className="flex items-center gap-2 text-ink-muted">
                 <Info className="w-3.5 h-3.5 text-brand shrink-0" />

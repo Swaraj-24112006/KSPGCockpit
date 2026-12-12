@@ -34,7 +34,10 @@ export default function LandingHeader({
   onLogout,
 }: LandingHeaderProps) {
   return (
-    <header className="h-12 bg-surface border-b border-line px-4 sm:px-6 flex items-center justify-between gap-3 sticky top-0 z-30">
+    <header
+      data-theme="control-room"
+      className="h-12 bg-canvas text-ink border-b border-line px-4 sm:px-6 flex items-center justify-between gap-3 sticky top-0 z-30"
+    >
       <div className="flex items-center gap-4 min-w-0">
         <div className="flex items-center gap-2 shrink-0">
           <span className="text-sm font-semibold text-ink whitespace-nowrap">KSPG Cockpit</span>
