@@ -17,6 +17,8 @@ import {
   PinOff,
   X,
   FileText,
+  LogOut,
+  Scan,
   Smartphone,
   LayoutDashboard
 } from 'lucide-react';
@@ -25,6 +27,9 @@ import { SidebarInventorySummary, SidebarLanguageSelector } from './sidebar/Side
 interface SidebarProps {
   onOpenMasterData: (tab?: 'products' | 'customers' | 'logs') => void;
   onOpenMobileTerminal?: () => void;
+  onOpenDiagnostics?: () => void;
+  isWebSerialConnected?: boolean;
+  onLogout?: () => void;
   isMobileOpen: boolean;
   setIsMobileOpen: (open: boolean) => void;
 }
@@ -32,6 +37,9 @@ interface SidebarProps {
 export const Sidebar: React.FC<SidebarProps> = ({
   onOpenMasterData,
   onOpenMobileTerminal,
+  onOpenDiagnostics,
+  isWebSerialConnected = false,
+  onLogout,
   isMobileOpen,
   setIsMobileOpen
 }) => {
@@ -248,32 +256,56 @@ export const Sidebar: React.FC<SidebarProps> = ({
             </nav>
           </div>
 
-          {onOpenMobileTerminal && (
-            <div className="pt-2 border-t border-line">
-              <button
-                type="button"
-                onClick={() => {
-                  onOpenMobileTerminal();
-                  setIsMobileOpen(false);
-                }}
-                title={isGerman ? 'Handheld Barcode-Terminal öffnen' : 'Open handheld scanner terminal'}
-                className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-md text-left bg-surface hover:bg-brand-tint text-ink hover:text-brand-ink border border-line transition-colors cursor-pointer"
-              >
-                <Smartphone className="w-4 h-4 shrink-0 text-brand" />
-                {isExpanded && (
-                  <div className="min-w-0 flex-1 leading-tight">
-                    <div className="flex items-center justify-between gap-1">
-                      <p className="text-xs font-semibold truncate">
-                        {isGerman ? 'Mobil-Terminal' : 'Mobile / Tab mode'}
+          {(onOpenMobileTerminal || onOpenDiagnostics) && (
+            <div className="pt-2 border-t border-line space-y-1.5">
+              {onOpenMobileTerminal && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onOpenMobileTerminal();
+                    setIsMobileOpen(false);
+                  }}
+                  title={isGerman ? 'Handheld Barcode-Terminal öffnen' : 'Open handheld scanner terminal'}
+                  className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-md text-left bg-surface hover:bg-brand-tint text-ink hover:text-brand-ink border border-line transition-colors cursor-pointer"
+                >
+                  <Smartphone className="w-4 h-4 shrink-0 text-brand" />
+                  {isExpanded && (
+                    <div className="min-w-0 flex-1 leading-tight">
+                      <div className="flex items-center justify-between gap-1">
+                        <p className="text-xs font-semibold truncate">
+                          {isGerman ? 'Mobil-Terminal' : 'Mobile / Tab mode'}
+                        </p>
+                        <Badge tone="ok">Scan</Badge>
+                      </div>
+                      <p className="text-xs text-ink-muted truncate">
+                        {isGerman ? 'Direkter Barcode-Scan' : 'Touchscreen scanning'}
                       </p>
-                      <Badge tone="ok">Scan</Badge>
                     </div>
-                    <p className="text-xs text-ink-muted truncate">
-                      {isGerman ? 'Direkter Barcode-Scan' : 'Touchscreen scanning'}
-                    </p>
-                  </div>
-                )}
-              </button>
+                  )}
+                </button>
+              )}
+
+              {onOpenDiagnostics && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onOpenDiagnostics();
+                    setIsMobileOpen(false);
+                  }}
+                  title="Datalogic Gryphon GD4500 Handheld 2D Imager Integration & Test Bench"
+                  className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-md text-left text-ink-muted hover:text-ink hover:bg-surface transition-colors cursor-pointer"
+                >
+                  <Scan className="w-4 h-4 shrink-0" />
+                  {isExpanded && (
+                    <div className="min-w-0 flex-1 flex items-center justify-between gap-1">
+                      <span className="font-code text-xs font-semibold text-ink truncate">GD4500</span>
+                      <Badge tone="ok" dot>
+                        {isWebSerialConnected ? 'Serial' : 'Wedge'}
+                      </Badge>
+                    </div>
+                  )}
+                </button>
+              )}
             </div>
           )}
 
@@ -383,6 +415,22 @@ export const Sidebar: React.FC<SidebarProps> = ({
             </div>
           )}
         </div>
+
+        {onLogout && (
+          <div className="p-2 border-t border-line shrink-0">
+            <Button
+              variant="ghost"
+              size="sm"
+              icon={LogOut}
+              title="Sign out"
+              aria-label="Sign out"
+              className="w-full justify-start"
+              onClick={onLogout}
+            >
+              {isExpanded ? 'Sign out' : undefined}
+            </Button>
+          </div>
+        )}
       </aside>
     </>
   );

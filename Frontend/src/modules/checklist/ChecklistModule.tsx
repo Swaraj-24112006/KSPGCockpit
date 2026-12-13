@@ -1,12 +1,13 @@
-import React, { useState, useEffect, useCallback } from 'react';
-import { ArrowLeft, LogOut, CheckCircle2, AlertTriangle, X } from 'lucide-react';
+import { useState, useEffect, useCallback } from 'react';
+import { ArrowLeft, Compass, CheckCircle2, AlertTriangle, Menu, ShieldAlert, X } from 'lucide-react';
+import { useNavigate } from 'react-router';
 import { AuthUser } from '../../lib/auth';
 import { getUserChecklistRole, getChecklistRoleBadge, hasModuleAccess } from '../../lib/rbac';
 import AccessDeniedModal from '../../shared/components/AccessDeniedModal';
 import { Badge, Button, Card, PageHeader } from '../../ui';
 import { Minifactory, Station } from './types';
 import { INITIAL_MINIFACTORIES } from './data/initialData';
-import { Navbar } from './components/Navbar';
+import { ChecklistSidebar } from './components/ChecklistSidebar';
 import { Dashboard } from './components/Dashboard';
 import { OperatorChecklist } from './components/OperatorChecklist';
 import { CoordinatorAdmin } from './components/CoordinatorAdmin';
@@ -28,6 +29,7 @@ export default function ChecklistModule({
   onLogout,
   onNavigateToSuperadmin,
 }: ChecklistModuleProps) {
+  const navigate = useNavigate();
   const checklistRole = getUserChecklistRole(currentUser);
   if (!hasModuleAccess(currentUser, 'checklist') || checklistRole === 'none') {
     return (
@@ -57,6 +59,7 @@ export default function ChecklistModule({
   const [currentView, setCurrentView] = useState<'dashboard' | 'operator' | 'admin' | 'master'>(
     () => (isOperator ? 'operator' : 'master')
   );
+  const [mobileOpen, setMobileOpen] = useState(false);
   const [selectedMinifactoryId, setSelectedMinifactoryId] = useState<string>('MF2');
   const [backendStatus, setBackendStatus] = useState<'connected' | 'disconnected' | 'checking'>('checking');
 
@@ -221,81 +224,74 @@ export default function ChecklistModule({
     setCurrentView('operator');
   };
 
+  const isSuperadmin = Boolean(currentUser?.is_superadmin || currentUser?.role_category === 'superadmin');
+
   return (
-    <div className="min-h-screen flex flex-col bg-canvas text-ink">
-      <header
-        data-theme="control-room"
-        className="h-12 border-b border-line bg-canvas text-ink px-4 sm:px-6 flex items-center justify-between sticky top-0 z-40"
-      >
-        <div className="flex items-center gap-3">
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            icon={ArrowLeft}
-            onClick={onBackToLanding}
-            title="Return to Daily Work Management dashboard"
-          >
-            Back to DWM dashboard
-          </Button>
-          <h1 className="text-sm sm:text-base font-semibold text-ink">
-            Daily Work Management — Checklist
-          </h1>
-        </div>
+    <div className="min-h-screen flex bg-canvas text-ink">
+      <ChecklistSidebar
+        currentView={currentView}
+        onViewChange={setCurrentView}
+        selectedMinifactoryId={selectedMinifactoryId}
+        onMinifactoryChange={setSelectedMinifactoryId}
+        minifactories={minifactories.map((m) => ({ id: m.id, name: m.name }))}
+        gpsStatus={gpsStatus}
+        backendStatus={backendStatus}
+        isOperator={isOperator}
+        mobileOpen={mobileOpen}
+        onMobileClose={() => setMobileOpen(false)}
+        onLogout={onLogout}
+      />
 
-        <div className="flex items-center gap-2.5">
-          {checklistRole !== 'superadmin' && (
-            <Badge
-              tone={checklistRole === 'coordinator' ? 'info' : 'warn'}
-              title={roleBadge.description}
-            >
-              {roleBadge.label}
-            </Badge>
-          )}
-
-          {currentUser?.is_superadmin && (
-            <Badge tone="danger">SuperAdmin master</Badge>
-          )}
-
-          {onNavigateToSuperadmin && currentUser?.is_superadmin && (
+      <div className="flex-1 flex flex-col min-w-0 min-h-screen bg-canvas text-ink">
+        <header
+          data-theme="control-room"
+          className="h-12 border-b border-line bg-canvas text-ink px-4 sm:px-6 flex items-center justify-between gap-3 sticky top-0 z-40 shrink-0"
+        >
+          <div className="flex items-center gap-2 min-w-0">
             <Button
               type="button"
               variant="ghost"
               size="sm"
-              onClick={onNavigateToSuperadmin}
-              title="Return to SuperAdmin control center"
+              icon={Compass}
+              onClick={() => navigate('/')}
             >
-              SuperAdmin
+              Go to cockpit
             </Button>
-          )}
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              icon={ArrowLeft}
+              onClick={onBackToLanding}
+            >
+              DWM dashboard
+            </Button>
+          </div>
 
-          <span className="text-xs text-ink-muted hidden sm:inline">
-            {currentUser?.full_name || currentUser?.username}
-          </span>
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            icon={LogOut}
-            onClick={onLogout}
-            title="Logout"
-            aria-label="Logout"
-          />
+          <div className="flex items-center gap-2 shrink-0">
+            <Badge tone="info" title={roleBadge.description}>
+              {checklistRole === 'superadmin' ? 'Super Administrator' : roleBadge.label}
+            </Badge>
+
+            {onNavigateToSuperadmin && isSuperadmin && (
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                icon={ShieldAlert}
+                onClick={onNavigateToSuperadmin}
+              >
+                SuperAdmin
+              </Button>
+            )}
+          </div>
+        </header>
+
+        <div className="md:hidden px-4 pt-2 print:hidden">
+          <Button variant="secondary" size="sm" icon={Menu} onClick={() => setMobileOpen(true)}>
+            Menu
+          </Button>
         </div>
-      </header>
-
-      <div className="flex-1 bg-canvas text-ink flex flex-col">
-        <Navbar
-          currentView={currentView}
-          onViewChange={setCurrentView}
-          selectedMinifactoryId={selectedMinifactoryId}
-          onMinifactoryChange={setSelectedMinifactoryId}
-          minifactories={minifactories.map((m) => ({ id: m.id, name: m.name }))}
-          gpsStatus={gpsStatus}
-          backendStatus={backendStatus}
-          userRole={checklistRole || undefined}
-          isOperator={isOperator}
-        />
 
         <main className="flex-1 py-4 sm:py-6">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mb-4">
