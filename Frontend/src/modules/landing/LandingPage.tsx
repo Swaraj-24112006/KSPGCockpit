@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ArrowRight, BarChart3, Boxes, FileSpreadsheet, QrCode, ShieldCheck, type LucideIcon } from 'lucide-react';
+import { ArrowRight, BarChart3, Bell, Boxes, FileSpreadsheet, HelpCircle, LogOut, QrCode, ShieldCheck, type LucideIcon } from 'lucide-react';
 import { logout as authLogout, type AuthUser } from '../../lib/auth';
 import { getRoleBadge, hasModuleAccess, type RoleCategory } from '../../lib/rbac';
 import { Badge, Banner, Button, Card, PageHeader, Stat } from '../../ui';
@@ -173,24 +173,27 @@ export default function LandingPage({
   return (
     <div className="min-h-screen bg-canvas text-ink flex flex-col">
       <LandingHeader
-        currentUser={currentUser}
         roleLabel={roleBadge.label}
         isSuperadmin={isSuperadmin}
-        onLaunchSFC={handleLaunchSFC}
-        onLaunchDWM={handleLaunchDWM}
-        onLaunchMPS={handleLaunchMPS}
-        onLaunchFord={onLaunchFord}
-        onLaunchDailyMd={handleLaunchDailyMd}
-        onShowStagedNotice={showModuleNotice}
         onNavigateToSuperadmin={onNavigateToSuperadmin}
-        onOpenNotifications={() => setShowNotifications(true)}
-        onOpenHelp={() => setShowHelp(true)}
-        onLogout={handleLogout}
       />
 
       <main className="flex-1 w-full max-w-screen-2xl mx-auto px-4 sm:px-6 py-6 space-y-6">
         <PageHeader
           title="KSPG Cockpit"
+          actions={
+            <div className="flex flex-wrap items-center gap-2">
+              <Button variant="secondary" size="sm" icon={Bell} onClick={() => setShowNotifications(true)}>
+                Notifications
+              </Button>
+              <Button variant="secondary" size="sm" icon={HelpCircle} onClick={() => setShowHelp(true)}>
+                Help
+              </Button>
+              <Button variant="ghost" size="sm" icon={LogOut} onClick={handleLogout}>
+                Sign out
+              </Button>
+            </div>
+          }
         />
 
         {toastMessage && (

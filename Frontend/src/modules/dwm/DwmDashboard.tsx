@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ArrowLeft } from 'lucide-react';
+import { Bell, HelpCircle, LogOut } from 'lucide-react';
 import { logout as authLogout, type AuthUser } from '../../lib/auth';
 import { getRoleBadge, hasModuleAccess, type RoleCategory } from '../../lib/rbac';
 import { Badge, Banner, Button, Card, PageHeader, Stat, Tabs } from '../../ui';
@@ -73,14 +73,10 @@ export default function DwmDashboard({
   return (
     <div className="min-h-screen bg-canvas text-ink flex flex-col">
       <DwmHeader
-        currentUser={currentUser}
         roleLabel={roleBadge.label}
         isSuperadmin={isSuperadmin}
         onBackToLanding={onBackToLanding}
         onNavigateToSuperadmin={onNavigateToSuperadmin}
-        onOpenNotifications={() => setShowNotifications(true)}
-        onOpenHelp={() => setShowHelp(true)}
-        onLogout={handleLogout}
       />
 
       <main className="flex-1 w-full max-w-screen-2xl mx-auto px-4 sm:px-6 py-6 space-y-6">
@@ -88,9 +84,17 @@ export default function DwmDashboard({
           title="Daily Work Management"
           description="Operator machine checklists, first and last piece inspections, and shift production boards."
           actions={
-            <Button variant="secondary" size="sm" icon={ArrowLeft} onClick={onBackToLanding}>
-              Back to Cockpit
-            </Button>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button variant="secondary" size="sm" icon={Bell} onClick={() => setShowNotifications(true)}>
+                Notifications
+              </Button>
+              <Button variant="secondary" size="sm" icon={HelpCircle} onClick={() => setShowHelp(true)}>
+                Help
+              </Button>
+              <Button variant="ghost" size="sm" icon={LogOut} onClick={handleLogout}>
+                Sign out
+              </Button>
+            </div>
           }
         />
 

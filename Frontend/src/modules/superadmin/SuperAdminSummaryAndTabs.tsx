@@ -1,16 +1,11 @@
 import { RefreshCw, X } from 'lucide-react';
-import { Badge, Banner, Button, Card, PageHeader, Tabs } from '../../ui';
-import type { SuperAdminTab } from './SuperAdminSidebar';
-import type { SummaryData, UserRow } from './types';
+import { Badge, Banner, Button, Card, PageHeader } from '../../ui';
+import type { SummaryData } from './types';
 
 interface SuperAdminSummaryAndTabsProps {
-  activeTab: SuperAdminTab;
-  setActiveTab: (tab: SuperAdminTab) => void;
   summary: SummaryData | null;
   loadingSummary: boolean;
   summaryError: string | null;
-  users: UserRow[];
-  totalUsersCount: number;
   tempPasswordSuccess: { username: string; tempPass: string } | null;
   setTempPasswordSuccess: (val: { username: string; tempPass: string } | null) => void;
   modRolesSummary: Record<string, Record<string, number>>;
@@ -18,12 +13,9 @@ interface SuperAdminSummaryAndTabsProps {
 }
 
 export function SuperAdminSummaryAndTabs({
-  activeTab,
-  setActiveTab,
   summary,
   loadingSummary,
   summaryError,
-  totalUsersCount,
   tempPasswordSuccess,
   setTempPasswordSuccess,
   modRolesSummary,
@@ -135,21 +127,6 @@ export function SuperAdminSummaryAndTabs({
           (user must change this on first login).
         </Banner>
       )}
-
-      <div className="lg:hidden">
-        <Tabs
-          value={activeTab}
-          onChange={(id) => setActiveTab(id as SuperAdminTab)}
-          tabs={[
-            { id: 'users', label: 'Users', count: totalUsersCount },
-            { id: 'mps', label: 'MPS roles' },
-            { id: 'checklist', label: 'Checklist DWM' },
-            { id: 'daily_md', label: 'Daily MD' },
-            { id: 'roles', label: 'Role matrix' },
-            { id: 'audit', label: 'Audit trail' },
-          ]}
-        />
-      </div>
     </div>
   );
 }

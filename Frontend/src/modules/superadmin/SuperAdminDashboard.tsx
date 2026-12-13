@@ -1,4 +1,7 @@
+import { useState } from 'react';
+import { Menu } from 'lucide-react';
 import type { AuthUser } from '../../lib/auth';
+import { Button } from '../../ui';
 import { ToastContainer } from './hooks';
 import { useSuperAdminState } from './useSuperAdminState';
 import { useSuperAdminUserActions } from './useSuperAdminUserActions';
@@ -36,45 +39,39 @@ export default function SuperAdminDashboard({
   currentUser,
   onLogout,
   onNavigateToCockpit,
-  onNavigateToSfc,
   onNavigateToMps,
   onNavigateToChecklist,
-  onNavigateToFord,
   onNavigateToDailyMd,
 }: SuperAdminDashboardProps) {
+  const [mobileOpen, setMobileOpen] = useState(false);
   const s = useSuperAdminState();
   const userActions = useSuperAdminUserActions(s, currentUser);
   const modActions = useSuperAdminModuleActions(s);
 
   return (
     <div data-density="compact" className="min-h-screen flex flex-col bg-canvas text-ink">
-      <SuperAdminHeader
-        currentUser={currentUser}
-        onLogout={onLogout}
-        onNavigateToCockpit={onNavigateToCockpit}
-        onNavigateToSfc={onNavigateToSfc}
-        onNavigateToMps={onNavigateToMps}
-        onNavigateToChecklist={onNavigateToChecklist}
-        onNavigateToFord={onNavigateToFord}
-        onNavigateToDailyMd={onNavigateToDailyMd}
-      />
+      <SuperAdminHeader onNavigateToCockpit={onNavigateToCockpit} />
 
       <div className="flex flex-1 min-h-0">
         <SuperAdminSidebar
           activeTab={s.activeTab}
           setActiveTab={s.setActiveTab}
           totalUsersCount={s.totalUsersCount}
+          mobileOpen={mobileOpen}
+          onMobileClose={() => setMobileOpen(false)}
+          onLogout={onLogout}
         />
 
         <main className="flex-1 min-w-0 p-5 bg-canvas text-ink space-y-5 overflow-x-hidden">
+          <div className="lg:hidden">
+            <Button variant="secondary" size="sm" icon={Menu} onClick={() => setMobileOpen(true)}>
+              Menu
+            </Button>
+          </div>
           <SuperAdminSummaryAndTabs
-            activeTab={s.activeTab}
-            setActiveTab={s.setActiveTab}
             summary={s.summary}
             loadingSummary={s.loadingSummary}
             summaryError={s.summaryError}
-            users={s.users}
-            totalUsersCount={s.totalUsersCount}
             tempPasswordSuccess={s.tempPasswordSuccess}
             setTempPasswordSuccess={s.setTempPasswordSuccess}
             modRolesSummary={s.modRolesSummary}
