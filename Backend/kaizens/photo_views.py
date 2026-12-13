@@ -31,6 +31,7 @@ from rest_framework.parsers import MultiPartParser, FormParser
 from rest_framework import status as drf_status
 
 from kaizens.models import Kaizen
+from kaizens.views import ensure_kaizen_modify_permission, ensure_kaizen_view_permission
 from core.ratelimit import FileUploadRateThrottle
 
 logger = logging.getLogger(__name__)
@@ -75,6 +76,7 @@ class KaizenPhotoUploadView(APIView):
 
     def post(self, request, pk):
         kaizen = get_object_or_404(Kaizen, pk=pk)
+        ensure_kaizen_modify_permission(request.user, kaizen)
 
         photo_type = request.data.get('photo_type', '').strip().lower()
         if photo_type not in ('before', 'after'):
@@ -169,6 +171,7 @@ class KaizenPhotoUrlsView(APIView):
 
     def get(self, request, pk):
         kaizen = get_object_or_404(Kaizen, pk=pk)
+        ensure_kaizen_view_permission(request.user, kaizen)
 
         return Response({
             'success': True,
@@ -202,6 +205,7 @@ class KaizenPhotoDeleteView(APIView):
             }, status=400)
 
         kaizen = get_object_or_404(Kaizen, pk=pk)
+        ensure_kaizen_modify_permission(request.user, kaizen)
         field = getattr(kaizen, f'photo_{photo_type}')
 
         if not field:

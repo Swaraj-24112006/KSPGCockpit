@@ -66,15 +66,19 @@ def issue_tokens_for_user(user):
     chk_mr = user.module_roles.filter(module_code='checklist').first()
     rf_mr = user.module_roles.filter(module_code='redflag').first()
     sd_mr = user.module_roles.filter(module_code='safety_desk').first()
+    dm_mr = user.module_roles.filter(module_code='daily_md').first()
 
     claims = {
         'username': user.username,
         'email': user.email or '',
         'role': user.role.name if user.role else '',
+        'mini_factory': user.mini_factory or '',
         'mps_role': mps_mr.role_name if mps_mr else '',
         'checklist_role': chk_mr.role_name if chk_mr else '',
         'redflag_role': rf_mr.role_name if rf_mr else '',
         'safety_desk_role': sd_mr.role_name if sd_mr else '',
+        'daily_md_role': dm_mr.role_name if dm_mr else '',
+        'daily_md_mf': (dm_mr.mini_factory if dm_mr and dm_mr.mini_factory else user.mini_factory) or '',
         'is_superuser': user.is_superuser,
         'is_staff': user.is_staff,
     }
@@ -100,14 +104,18 @@ class CustomTokenRefreshSerializer(TokenRefreshSerializer):
                     chk_mr = user.module_roles.filter(module_code='checklist').first()
                     rf_mr = user.module_roles.filter(module_code='redflag').first()
                     sd_mr = user.module_roles.filter(module_code='safety_desk').first()
+                    dm_mr = user.module_roles.filter(module_code='daily_md').first()
                     claims = {
                         'username': user.username,
                         'email': user.email or '',
                         'role': user.role.name if user.role else '',
+                        'mini_factory': user.mini_factory or '',
                         'mps_role': mps_mr.role_name if mps_mr else '',
                         'checklist_role': chk_mr.role_name if chk_mr else '',
                         'redflag_role': rf_mr.role_name if rf_mr else '',
                         'safety_desk_role': sd_mr.role_name if sd_mr else '',
+                        'daily_md_role': dm_mr.role_name if dm_mr else '',
+                        'daily_md_mf': (dm_mr.mini_factory if dm_mr and dm_mr.mini_factory else user.mini_factory) or '',
                         'is_superuser': user.is_superuser,
                         'is_staff': user.is_staff,
                     }

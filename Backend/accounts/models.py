@@ -171,6 +171,7 @@ class UserModuleRole(models.Model):
         ('tpm', 'TPM Total Productive Maintenance'),
         ('mps', 'MPS Supply Chain & Inventory'),
         ('checklist', 'Checklist Daily Work Management'),
+        ('daily_md', 'Daily MD Report & Executive MIS'),
     ]
     ROLE_CHOICES = [
         ('initiator', 'Initiator / Operator'),
@@ -183,7 +184,8 @@ class UserModuleRole(models.Model):
         ('supply_planner', 'Supply / Buyer'),
         ('production', 'Production & Shop Floor'),
         ('management', 'Plant Management'),
-        ('operator', 'Checklist Operator / Verification'),
+        ('operator', 'Checklist / Dashboard Viewer (Operator)'),
+        ('mf_manager', 'Mini-Factory Manager (MF Manager)'),
         ('medical_officer', 'Medical Officer (OHC)'),
         ('none', 'No Access Required'),
     ]
@@ -191,6 +193,7 @@ class UserModuleRole(models.Model):
         ('MF1', 'Mini-Factory 1 (MF1)'),
         ('MF2', 'Mini-Factory 2 (MF2)'),
         ('MF3', 'Mini-Factory 3 (MF3)'),
+        ('M/C', 'Machining (M/C)'),
         ('Central', 'Plant Central / Shared'),
         ('ALL', 'All Mini-Factories (Global)'),
     ]

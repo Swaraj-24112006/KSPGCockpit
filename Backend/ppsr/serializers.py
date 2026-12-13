@@ -133,6 +133,7 @@ class PpsrReportListSerializer(serializers.ModelSerializer):
     Returns only table display columns — omits heavy nested JSON blobs.
     """
     root_cause_analysis = serializers.SerializerMethodField()
+    created_by_username = serializers.SerializerMethodField()
 
     class Meta:
         model = PpsrReport
@@ -156,9 +157,14 @@ class PpsrReportListSerializer(serializers.ModelSerializer):
             'std_status_mf',
             'week',
             'jira_number',
+            'created_by',
+            'created_by_username',
             'created_at',
         ]
         read_only_fields = fields
+
+    def get_created_by_username(self, obj: PpsrReport) -> str:
+        return obj.created_by.username if obj.created_by else ''
 
     def get_root_cause_analysis(self, obj: PpsrReport) -> str:
         """
@@ -206,6 +212,9 @@ class PpsrReportListSerializer(serializers.ModelSerializer):
             'costSavePerAnnum': ret.get('cost_save_per_annum'),
             'stdStatusMF': ret.get('std_status_mf'),
             'jiraNumber': ret.get('jira_number'),
+            'createdBy': ret.get('created_by'),
+            'createdById': ret.get('created_by'),
+            'createdByUsername': ret.get('created_by_username'),
             'createdAt': ret.get('created_at'),
         }
         for k, v in aliases.items():
@@ -213,6 +222,7 @@ class PpsrReportListSerializer(serializers.ModelSerializer):
                 ret[k] = v
         ret['openingDate'] = ret.get('opening_date')
         ret['closingDate'] = ret.get('closing_date')
+        ret['createdBy'] = ret.get('created_by')
         return ret
 
 
@@ -230,15 +240,21 @@ class PpsrReportDetailSerializer(serializers.ModelSerializer):
     standardization_items = StandardizationItemSerializer(many=True, required=False)
     read_across_items = ReadAcrossItemSerializer(many=True, required=False)
     five_whys = FiveWhysChainSerializer(required=False, allow_null=True)
+    created_by_username = serializers.SerializerMethodField()
 
     class Meta:
         model = PpsrReport
         fields = '__all__'
-        read_only_fields = ['id', 'ppsr_no', 'created_at', 'updated_at']
+        read_only_fields = ['id', 'ppsr_no', 'created_by', 'created_at', 'updated_at']
+
+    def get_created_by_username(self, obj: PpsrReport) -> str:
+        return obj.created_by.username if obj.created_by else ''
 
     def to_internal_value(self, data):
         if isinstance(data, dict):
             normalized = dict(data)
+            for protected_key in ('created_by', 'createdBy', 'created_by_id', 'createdById', 'created_by_username', 'createdByUsername'):
+                normalized.pop(protected_key, None)
             mapping = {
                 'ppsrNo': 'ppsr_no',
                 'problemStatement': 'problem_statement',
@@ -597,6 +613,9 @@ class PpsrReportDetailSerializer(serializers.ModelSerializer):
             'perSetRejectionCost': ret.get('per_set_rejection_cost'),
             'ishikawaRootCauses': ret.get('ishikawa_root_causes'),
             'lastSavedStep': ret.get('last_saved_step', 1),
+            'createdBy': ret.get('created_by'),
+            'createdById': ret.get('created_by'),
+            'createdByUsername': ret.get('created_by_username'),
             'createdAt': ret.get('created_at'),
             'updatedAt': ret.get('updated_at'),
         }
@@ -651,6 +670,7 @@ class PpsrReportDetailSerializer(serializers.ModelSerializer):
                 ret[k] = v
         ret['openingDate'] = ret.get('opening_date')
         ret['closingDate'] = ret.get('closing_date')
+        ret['createdBy'] = ret.get('created_by')
 
         # Construct fiveWhysList array with custom branch headings for presentation and sheet inspection
         fw_inst = getattr(instance, 'five_whys', None)
