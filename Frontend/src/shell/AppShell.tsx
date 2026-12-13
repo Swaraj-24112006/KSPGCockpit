@@ -1,4 +1,6 @@
 import { useState, type ReactNode } from 'react';
+import { Menu } from 'lucide-react';
+import { Button } from '../ui';
 import { useSfc } from './SfcContext';
 import Header from './Header';
 import Sidebar from './Sidebar';
@@ -18,16 +20,20 @@ export default function AppShell({
       <Sidebar
         openRedflagsCount={sfc.openRedflagsCount}
         draftsCount={sfc.drafts.length}
+        myKaizensCount={sfc.myKaizens.length}
+        ppsrDraftsCount={sfc.ppsrDrafts.length}
+        ppsrSubmittedCount={sfc.ppsrMySubmitted.length}
         mobileOpen={mobileOpen}
         onMobileClose={() => setMobileOpen(false)}
         onAccessDenied={onAccessDenied}
       />
       <div className="flex-1 flex flex-col min-w-0 min-h-screen">
-        <Header
-          persona={sfc.persona}
-          onPersonaChange={sfc.setPersona}
-          onMenuClick={() => setMobileOpen(true)}
-        />
+        <Header />
+        <div className="md:hidden px-4 pt-2 print:hidden">
+          <Button variant="secondary" size="sm" icon={Menu} onClick={() => setMobileOpen(true)}>
+            Menu
+          </Button>
+        </div>
         <main className="flex-1 pb-16 print:hidden">{children}</main>
       </div>
     </div>

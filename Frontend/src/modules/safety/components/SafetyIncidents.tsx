@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { ChevronLeft, ShieldAlert } from 'lucide-react';
-import { Badge, Banner, Button, PageHeader } from '../../../ui';
+import { Banner, Button, PageHeader } from '../../../ui';
 import { SafetyIncident, SafetyRole, UserPersona } from '../types';
 import { useSafetyData } from '../hooks/useSafetyData';
 import PresentationModeView from './common/PresentationModeView';
@@ -80,14 +80,6 @@ export default function SafetyIncidents({
 
   const data = useSafetyData(activeRole, currentUsername, (v) => setActiveView(v));
 
-  const handleSelectRole = (role: SafetyRole) => {
-    if (!isSuperadmin) return;
-    setActiveRole(role);
-    if (setPersona) setPersona(role);
-    if (role !== 'medical_officer' && activeView === 'raise-accident') setActiveView('accidents');
-    if (role === 'initiator' && activeView === 'accidents') setActiveView('dashboard');
-  };
-
   useEffect(() => {
     if (!initialAction) return;
     if (initialAction === 'dashboard') setActiveView('dashboard');
@@ -141,87 +133,26 @@ export default function SafetyIncidents({
     }
   }, [activeView]);
 
-  const unreadNotifCount = data.notifications.filter((n) => !n.isRead).length;
-  const roleLabelMap: Record<SafetyRole, string> = {
-    initiator: 'Safety initiator',
-    committee: 'Review committee',
-    coordinator: 'Safety coordinator',
-    medical_officer: 'Medical officer',
-  };
-
   return (
     <div className="space-y-6 px-4 sm:px-6 lg:px-8 pt-4 pb-8">
       <PageHeader
         title={currentViewTitle}
         description="Safety observations, near-miss reports, accident records, and 5x5 risk matrix."
         actions={
-          <div className="flex flex-wrap items-center gap-2">
-            {(activeView === 'raise-observation' || activeView === 'raise-nearmiss' || activeView === 'raise-accident') && (
-              <Button
-                size="sm"
-                variant="secondary"
-                icon={ChevronLeft}
-                onClick={() => {
-                  if (activeView === 'raise-observation') setActiveView('observations');
-                  else if (activeView === 'raise-nearmiss') setActiveView('nearmiss');
-                  else if (activeView === 'raise-accident') setActiveView('accidents');
-                }}
-              >
-                Back to register
-              </Button>
-            )}
-
+          activeView === 'raise-observation' || activeView === 'raise-nearmiss' || activeView === 'raise-accident' ? (
             <Button
               size="sm"
-              variant={activeView === 'governance' ? 'primary' : 'secondary'}
-              onClick={() => setActiveView(activeView === 'governance' ? 'dashboard' : 'governance')}
+              variant="secondary"
+              icon={ChevronLeft}
+              onClick={() => {
+                if (activeView === 'raise-observation') setActiveView('observations');
+                else if (activeView === 'raise-nearmiss') setActiveView('nearmiss');
+                else if (activeView === 'raise-accident') setActiveView('accidents');
+              }}
             >
-              <span>Review queue &amp; drafts</span>
-              {unreadNotifCount > 0 && <Badge tone="warn">{unreadNotifCount}</Badge>}
+              Back to register
             </Button>
-
-            <Button
-              size="sm"
-              variant={activeView === 'risk-matrix' ? 'primary' : 'secondary'}
-              onClick={() => setActiveView(activeView === 'risk-matrix' ? 'dashboard' : 'risk-matrix')}
-            >
-              Risk matrix
-            </Button>
-
-            <Button
-              size="sm"
-              variant={activeView === 'timeline' ? 'primary' : 'secondary'}
-              onClick={() => setActiveView(activeView === 'timeline' ? 'dashboard' : 'timeline')}
-            >
-              Timeline
-            </Button>
-
-            {isSuperadmin ? (
-              <div className="flex items-center gap-1 rounded-md bg-sunken p-1 border border-line text-xs">
-                {(
-                  [
-                    { id: 'initiator', label: 'Initiator' },
-                    { id: 'committee', label: 'Committee' },
-                    { id: 'coordinator', label: 'Coordinator' },
-                    { id: 'medical_officer', label: 'Medical officer' },
-                  ] as { id: SafetyRole; label: string }[]
-                ).map((r) => (
-                  <button
-                    key={r.id}
-                    type="button"
-                    onClick={() => handleSelectRole(r.id)}
-                    className={`px-2.5 py-1 rounded text-xs font-medium cursor-pointer ${
-                      activeRole === r.id ? 'bg-surface text-brand-ink border border-line font-semibold' : 'text-ink-muted hover:text-ink'
-                    }`}
-                  >
-                    {r.label}
-                  </button>
-                ))}
-              </div>
-            ) : (
-              <Badge tone="info">{roleLabelMap[activeRole]}</Badge>
-            )}
-          </div>
+          ) : undefined
         }
       />
 

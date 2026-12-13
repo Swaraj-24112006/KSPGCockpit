@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import Dashboard from './dashboard/Dashboard';
 import KaizenSheetForm from './KaizenSheetForm';
 import KaizenReviewBoard from './KaizenReviewBoard';
@@ -7,9 +7,10 @@ import CftMonthlyAwards from '../cft/CftMonthlyAwards';
 import OpenImpactTracker from './OpenImpactTracker';
 import KaizenProcessFlowchart from './KaizenProcessFlowchart';
 import MyDrafts from './MyDrafts';
+import SubmittedForms from './SubmittedForms';
 import AccessDenied from '../../shared/components/AccessDenied';
-import { Button, Card, PageHeader } from '../../ui';
-import { Kaizen, PpsrReport, OpenImpactAction, UserPersona } from '../../types';
+import { Card, PageHeader, Tabs, type TabItem } from '../../ui';
+import { Kaizen, PpsrReport, OpenImpactAction } from '../../types';
 import { RoleCategory, KaizenSubTab, canAccessTab } from '../../lib/rbac';
 
 interface KaizenModuleProps {
@@ -17,6 +18,7 @@ interface KaizenModuleProps {
   setActiveTab: (tab: KaizenSubTab) => void;
   kaizens: Kaizen[];
   drafts: Kaizen[];
+  myKaizens: Kaizen[];
   editingDraft: Kaizen | null;
   setEditingDraft: (draft: Kaizen | null) => void;
   ppsrReports: PpsrReport[];
@@ -32,7 +34,6 @@ interface KaizenModuleProps {
   onDeleteImpactAction: (id: string) => void;
   onUpdatePpsrReport: (id: string, updatedFields: Partial<PpsrReport>) => void;
   onSelectKaizen: (kaizen: Kaizen) => void;
-  handleSetPersona: (persona: UserPersona) => void;
 }
 
 export default function KaizenModule({
@@ -40,6 +41,7 @@ export default function KaizenModule({
   setActiveTab,
   kaizens,
   drafts,
+  myKaizens,
   editingDraft,
   setEditingDraft,
   ppsrReports,
@@ -55,15 +57,24 @@ export default function KaizenModule({
   onDeleteImpactAction,
   onUpdatePpsrReport,
   onSelectKaizen,
-  handleSetPersona
 }: KaizenModuleProps) {
+  const prevTabRef = useRef<KaizenSubTab>(activeTab);
+
+  useEffect(() => {
+    if (prevTabRef.current === 'form' && activeTab !== 'form' && editingDraft) {
+      setEditingDraft(null);
+    }
+    prevTabRef.current = activeTab;
+  }, [activeTab, editingDraft, setEditingDraft]);
+
   if (!canAccessTab(userRole, 'kaizen', activeTab)) {
     const tabLabels: Record<string, string> = {
-      form: 'Log New Kaizen',
-      drafts: 'My Drafts',
-      committee: 'Committee Review',
-      'impact-tracker': 'Impact Point & Closure',
-      list: 'Spreadsheet Register',
+      form: 'Raise Kaizen form',
+      drafts: 'My drafts',
+      submitted: 'Submitted forms',
+      committee: 'Committee review',
+      'impact-tracker': 'Impact point & closure',
+      list: 'Master tracker',
     };
     return (
       <AccessDenied
@@ -75,19 +86,34 @@ export default function KaizenModule({
     );
   }
 
+  const allTabs: (TabItem & { visible: boolean })[] = [
+    { id: 'dashboard', label: 'Dashboard', visible: canAccessTab(userRole, 'kaizen', 'dashboard') },
+    { id: 'form', label: 'Raise Kaizen form', visible: canAccessTab(userRole, 'kaizen', 'form') },
+    { id: 'drafts', label: 'My drafts', count: drafts.length, visible: canAccessTab(userRole, 'kaizen', 'drafts') },
+    { id: 'submitted', label: 'Submitted forms', count: myKaizens.length, visible: canAccessTab(userRole, 'kaizen', 'submitted') },
+    { id: 'committee', label: 'Committee review', visible: canAccessTab(userRole, 'kaizen', 'committee') },
+    { id: 'list', label: 'Master tracker', visible: canAccessTab(userRole, 'kaizen', 'list') },
+    { id: 'impact-tracker', label: 'Impact tracker', visible: canAccessTab(userRole, 'kaizen', 'impact-tracker') },
+    { id: 'process-flowchart', label: 'Flowchart & standards', visible: canAccessTab(userRole, 'kaizen', 'process-flowchart') },
+  ];
+  const visibleTabs = allTabs.filter((t) => t.visible);
+
   return (
     <div className="space-y-1">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4 space-y-2">
         <PageHeader
           title="Kaizen tracker"
-          description="  "
-          actions={
-            canAccessTab(userRole, 'kaizen', 'form') && activeTab !== 'form' ? (
-              <Button variant="primary" size="sm" onClick={() => setActiveTab('form')}>
-                Raise Kaizen form
-              </Button>
-            ) : undefined
-          }
+          description="Continuous improvement sheets, draft management, and workflow status tracking."
+        />
+        <Tabs
+          tabs={visibleTabs}
+          value={activeTab}
+          onChange={(tabId) => {
+            if (tabId === 'form') {
+              setEditingDraft(null);
+            }
+            setActiveTab(tabId as KaizenSubTab);
+          }}
         />
       </div>
 
@@ -100,9 +126,6 @@ export default function KaizenModule({
             if (canAccessTab(userRole, 'kaizen', tab as any)) {
               if (tab === 'form') {
                 setEditingDraft(null);
-                handleSetPersona('operator');
-              } else if (tab === 'committee') {
-                handleSetPersona('committee');
               }
               setActiveTab(tab as any);
             }
@@ -122,6 +145,23 @@ export default function KaizenModule({
             setEditingDraft(null);
             setActiveTab('form');
           }}
+        />
+      )}
+
+      {activeTab === 'submitted' && (
+        <SubmittedForms
+          submittedKaizens={myKaizens}
+          draftsCount={drafts.length}
+          onInspectKaizen={onSelectKaizen}
+          onContinueRework={(kaizen) => {
+            setEditingDraft(kaizen);
+            setActiveTab('form');
+          }}
+          onStartNew={() => {
+            setEditingDraft(null);
+            setActiveTab('form');
+          }}
+          onOpenDrafts={() => setActiveTab('drafts')}
         />
       )}
 

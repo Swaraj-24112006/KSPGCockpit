@@ -11,8 +11,8 @@ import ErrorBoundary from './components/common/ErrorBoundary';
 import RedFlagPresentationMode from './components/RedFlagPresentationMode';
 import { RedFlagTrackerTab } from './components/RedFlagTrackerTab';
 import { RedFlagSustenanceTab } from './components/RedFlagSustenanceTab';
-import { Button, Dialog, PageHeader, Select, Tabs } from '../../ui';
-import { Plus, Download } from 'lucide-react';
+import { Button, Dialog, PageHeader } from '../../ui';
+import { Download } from 'lucide-react';
 
 interface RedFlagSystemProps {
   redFlags: RedFlag[];
@@ -56,7 +56,7 @@ export default function RedFlagSystem({
   const [category5MFilter, setCategory5MFilter] = useState<string>('All');
   const [viewLayout, setViewLayout] = useState<'table' | 'cards'>('table');
 
-  const { actions, showDevRoleSwitch, totalCount, currentPage, pageSize, setPage, currentUser } = useRedFlag();
+  const { actions, totalCount, currentPage, pageSize, setPage, currentUser } = useRedFlag();
   const authRedFlagRole = getUserRedFlagRole(getUser());
   const effectiveModuleRole = (
     (currentUser?.moduleRole && currentUser.moduleRole !== 'none' ? currentUser.moduleRole : null) ||
@@ -174,68 +174,16 @@ export default function RedFlagSystem({
   const underSustenanceCount = safeFlags.filter(r => r.status === 'Under-Sustenance' || (r.sustenanceStartDate && !r.sustenanceAchieved)).length;
   const closedCount = safeFlags.filter(r => r.status === 'Closed' && r.sustenanceAchieved).length;
 
-  const handleTabChange = (nextTab: string) => {
-    if (nextTab === 'form') {
-      setFormWorkflowStage(
-        canRaiseRedFlag ? 'initiator' : effectiveModuleRole === 'quality_reviewer' ? 'quality' : 'containment'
-      );
-    } else if (nextTab === 'presentation' && !presentingFlag && redFlags.length > 0) {
-      setPresentingFlag(redFlags[0]);
-    }
-    setActiveTab(nextTab as typeof activeTab);
-  };
-
   return (
     <div className="space-y-6 px-4 sm:px-6 lg:px-8 pt-4 pb-8 min-h-screen bg-canvas text-ink">
       <PageHeader
         title="Red Flag incident tracker"
         description="Shop floor quality red-flag containment, 5-Why CAPA, and 90-day sustenance verification."
         actions={
-          <div className="flex flex-wrap items-center gap-2">
-            {showDevRoleSwitch && (
-              <div className="w-52">
-                <Select
-                  value={currentRole}
-                  onChange={(e) => setCurrentRole(e.target.value as RedFlagRole)}
-                  title="Switch active role preview in dev mode"
-                >
-                  <option value="Initiator">Initiator (Stage 1)</option>
-                  <option value="Target Person">Action owner (Stage 2 &amp; 3)</option>
-                  <option value="Quality Custodian">Quality reviewer (Stage 4)</option>
-                  <option value="Plant Head">Coordinator (Full access)</option>
-                </Select>
-              </div>
-            )}
-            <Button variant="secondary" size="sm" icon={Download} onClick={exportToCSV}>
-              Export CSV
-            </Button>
-            {canRaiseRedFlag && (
-              <Button
-                variant="danger"
-                size="sm"
-                icon={Plus}
-                onClick={() => {
-                  setFormWorkflowStage('initiator');
-                  setActiveTab('form');
-                }}
-              >
-                Raise stage 1 red flag
-              </Button>
-            )}
-          </div>
+          <Button variant="secondary" size="sm" icon={Download} onClick={exportToCSV}>
+            Export CSV
+          </Button>
         }
-      />
-
-      <Tabs
-        value={activeTab}
-        onChange={handleTabChange}
-        tabs={[
-          { id: 'dashboard', label: 'Dashboard matrix' },
-          { id: 'form', label: '4-Stage workflow forms' },
-          { id: 'tracker', label: 'Master tracker', count: filteredFlags.length },
-          { id: 'presentation', label: 'Presentation mode' },
-          { id: 'other', label: 'Sustenance & print', count: underSustenanceCount > 0 ? underSustenanceCount : undefined },
-        ]}
       />
 
       {activeTab === 'dashboard' && (

@@ -117,13 +117,13 @@ function SfcWorkspace() {
           {activeModule === 'kaizen' && (
             <KaizenModule
               activeTab={activeTab} setActiveTab={(t) => navigate(`/sfc/kaizen/${t}`)}
-              kaizens={sfc.kaizens} drafts={sfc.drafts} editingDraft={sfc.editingDraft} setEditingDraft={sfc.setEditingDraft}
+              kaizens={sfc.kaizens} drafts={sfc.drafts} myKaizens={sfc.myKaizens} editingDraft={sfc.editingDraft} setEditingDraft={sfc.setEditingDraft}
               ppsrReports={sfc.ppsrReports} impactActions={sfc.impactActions} userRole={kaizenRole}
               onAddKaizen={sfc.handleSubmitKaizen} onSaveDraft={sfc.handleSaveDraft} onSubmitKaizen={sfc.handleSubmitKaizen}
               onDeleteDraft={sfc.handleDeleteDraft} onUpdateKaizen={sfc.handleUpdateKaizen}
               onAddImpactAction={sfc.handleAddImpactAction} onUpdateImpactAction={sfc.handleUpdateImpactAction}
               onDeleteImpactAction={sfc.handleDeleteImpactAction} onUpdatePpsrReport={sfc.handleUpdatePpsrReport}
-              onSelectKaizen={sfc.setInspectKaizen} handleSetPersona={sfc.setPersona}
+              onSelectKaizen={sfc.setInspectKaizen}
             />
           )}
           {activeModule === 'redflag' && (
@@ -140,7 +140,7 @@ function SfcWorkspace() {
           {activeModule === 'safety' && (
             <SafetyModule
               incidents={sfc.safetyIncidents} onAddIncident={sfc.handleAddSafetyIncident} onUpdateIncident={sfc.handleUpdateSafetyIncident}
-              initialAction={actionParam} persona={sfc.persona} setPersona={sfc.setPersona}
+              initialAction={actionParam}
               userRole={getUserModuleRole(effectiveUser, 'safety')} onNavigateToModule={(mod, sub) => navigateModule(mod, sub)}
             />
           )}
@@ -151,6 +151,7 @@ function SfcWorkspace() {
               onUpdateReport={sfc.handleUpdatePpsrReport} onUpdateKaizen={sfc.handleUpdateKaizen}
               initialAction={actionParam} onInspectReport={sfc.setInspectPpsr}
               meetings={sfc.ppsrMeetings} onAddMeeting={sfc.handleAddPpsrMeeting} drafts={sfc.ppsrDrafts}
+              submittedReports={sfc.ppsrMySubmitted} onRefreshSubmitted={sfc.fetchPpsrMySubmitted}
               onSaveDraft={sfc.handleSavePpsrDraft} onUpdateDraft={sfc.handleUpdatePpsrDraft} onDeleteDraft={sfc.handleDeletePpsrDraft}
             />
           )}

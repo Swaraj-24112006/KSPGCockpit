@@ -7,7 +7,7 @@ import PpsrMyDrafts from './PpsrMyDrafts';
 import PpsrDashboard from './PpsrDashboard';
 import type { RoleCategory, PpsrSubTab } from '../../lib/rbac';
 import { canAccessPpsrTab } from '../../lib/rbac';
-import { Banner, Badge, Button, Card, PageHeader, Tabs, type TabItem } from '../../ui';
+import { Banner, Badge, Button, Card, PageHeader } from '../../ui';
 import { cx } from '../../lib/cx';
 import { Check, Save, FileEdit, ArrowRight } from 'lucide-react';
 import { usePpsrWizardForm } from './hooks/usePpsrWizardForm';
@@ -136,15 +136,6 @@ export default function PpsrSystem({
 
   const metrics = usePpsrSystemMetrics(onUpdateReport, onAddMeeting);
 
-  const visibleTabs: TabItem[] = [
-    canAccessPpsrTab(resolvedRole, 'dashboard') && { id: 'dashboard', label: 'Overview dashboard' },
-    canAccessPpsrTab(resolvedRole, 'initiate') && { id: 'initiate', label: 'Initiate PPSR' },
-    canAccessPpsrTab(resolvedRole, 'drafts') && { id: 'drafts', label: 'My drafts', count: drafts.length > 0 ? drafts.length : undefined },
-    canAccessPpsrTab(resolvedRole, 'meeting') && { id: 'meeting', label: 'Committee review', count: meetings && meetings.length > 0 ? meetings.length : undefined },
-    canAccessPpsrTab(resolvedRole, 'cft-awards') && { id: 'cft-awards', label: 'Monthly awards' },
-    canAccessPpsrTab(resolvedRole, 'register') && { id: 'register', label: 'PPSR register', count: reports.length },
-  ].filter(Boolean) as TabItem[];
-
   const fallbackTab: PpsrSubTab = canAccessPpsrTab(resolvedRole, 'dashboard')
     ? 'dashboard'
     : resolvedRole === 'committee'
@@ -168,19 +159,6 @@ export default function PpsrSystem({
       <PageHeader
         title="PPSR 8D problem solving"
         description="End-to-end 8D investigations, steering committee reviews, and plant savings tracking."
-        actions={
-          canAccessPpsrTab(resolvedRole, 'initiate') && currentTab !== 'initiate' ? (
-            <Button variant="primary" size="sm" onClick={() => handleSetTab('initiate')}>
-              Initiate 8D report
-            </Button>
-          ) : undefined
-        }
-      />
-
-      <Tabs
-        tabs={visibleTabs}
-        value={currentTab}
-        onChange={(id) => handleSetTab(id as PpsrSubTab)}
       />
 
       {!canAccessPpsrTab(resolvedRole, currentTab) && (

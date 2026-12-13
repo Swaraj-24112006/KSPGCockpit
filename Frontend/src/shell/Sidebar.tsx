@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import {
   ChevronDown, ChevronRight, Compass, Flag, Layers, LayoutDashboard,
-  Lightbulb, PanelLeftClose, PanelLeftOpen, ShieldAlert, Trophy, X,
+  Lightbulb, LogOut, PanelLeftClose, PanelLeftOpen, ShieldAlert, Trophy, X,
 } from 'lucide-react';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
-import { getUser } from '../lib/auth';
+import { getUser, logout as authLogout } from '../lib/auth';
 import {
   canAccessPpsrTab, canAccessTab, getModuleFriendlyName,
   getUserModuleRole, getUserRedFlagRole, hasModuleAccess,
@@ -16,16 +16,22 @@ import { Badge, Button } from '../ui';
 export interface SidebarProps {
   openRedflagsCount: number;
   draftsCount: number;
+  myKaizensCount?: number;
+  ppsrDraftsCount: number;
+  ppsrSubmittedCount?: number;
   mobileOpen: boolean;
   onMobileClose: () => void;
   onAccessDenied: (moduleName: string) => void;
 }
 
-interface SubItem { label: string; to: string; match: (tab?: string, action?: string | null) => boolean; visible?: boolean; badge?: number; }
+interface SubItem { label: string; to: string; match: (tab?: string, action?: string | null) => boolean; visible?: boolean; badge?: number; badgeTone?: 'neutral' | 'info' | 'warn'; }
 
 export default function Sidebar({
   openRedflagsCount,
   draftsCount,
+  myKaizensCount = 0,
+  ppsrDraftsCount,
+  ppsrSubmittedCount = 0,
   mobileOpen,
   onMobileClose,
   onAccessDenied,
@@ -100,19 +106,26 @@ export default function Sidebar({
         { label: '3M sustenance & print', to: '/sfc/redflag?action=other', match: (_, a) => a === 'other' || a === 'sustenance' || a === 'filter-sustenance' },
       ],
     },
-    { key: 'ppsr', label: 'PPSR (8D)', to: `/sfc/ppsr/${defaultPpsr}`, icon: Compass, subs: [
-      { label: 'Dashboard', to: '/sfc/ppsr/dashboard', match: (t, a) => (t === 'dashboard' || (!t && !a)) && a !== 'presentation', visible: canAccessPpsrTab(ppsrRole, 'dashboard') },
-      { label: 'Raise 8D report', to: '/sfc/ppsr/initiate?action=initiate-ppsr', match: (t, a) => t === 'initiate' || a === 'initiate-ppsr', visible: canAccessPpsrTab(ppsrRole, 'initiate') },
-      { label: 'Master tracker', to: '/sfc/ppsr/register?action=register', match: (t, a) => t === 'register' || a === 'register', visible: canAccessPpsrTab(ppsrRole, 'register') },
-      { label: 'Presentation mode', to: '/sfc/ppsr?action=presentation', match: (_, a) => a === 'presentation' },
-      { label: 'CFT best awards', to: '/sfc/ppsr/cft-awards', match: (t) => t === 'cft-awards', visible: canAccessPpsrTab(ppsrRole, 'cft-awards') },
-    ]},
+    { key: 'ppsr', label: 'PPSR (8D)', to: `/sfc/ppsr/${defaultPpsr}`, icon: Compass,
+      badge: ppsrDraftsCount > 0 ? { count: ppsrDraftsCount, tone: 'warn' } : undefined,
+      subs: [
+        { label: 'Dashboard', to: '/sfc/ppsr/dashboard', match: (t, a) => (t === 'dashboard' || (!t && !a)) && a !== 'presentation', visible: canAccessPpsrTab(ppsrRole, 'dashboard') },
+        { label: 'Initiate 8D report', to: '/sfc/ppsr/initiate?action=initiate-ppsr', match: (t, a) => (t === 'initiate' || a === 'initiate-ppsr') && a !== 'presentation', visible: canAccessPpsrTab(ppsrRole, 'initiate') },
+        { label: 'My drafts', to: '/sfc/ppsr/drafts', match: (t, a) => t === 'drafts' && a !== 'presentation', visible: canAccessPpsrTab(ppsrRole, 'drafts'), badge: ppsrDraftsCount },
+        { label: 'Submitted Forms', to: '/sfc/ppsr/submitted', match: (t, a) => t === 'submitted' && a !== 'presentation', visible: canAccessPpsrTab(ppsrRole, 'submitted'), badge: ppsrSubmittedCount, badgeTone: 'info' },
+        { label: 'Committee review', to: '/sfc/ppsr/meeting', match: (t, a) => t === 'meeting' && a !== 'presentation', visible: canAccessPpsrTab(ppsrRole, 'meeting') },
+        { label: 'Master tracker', to: '/sfc/ppsr/register?action=register', match: (t, a) => (t === 'register' || a === 'register') && a !== 'presentation', visible: canAccessPpsrTab(ppsrRole, 'register') },
+        { label: 'Presentation mode', to: '/sfc/ppsr?action=presentation', match: (_, a) => a === 'presentation' },
+        { label: 'CFT best awards', to: '/sfc/ppsr/cft-awards', match: (t, a) => t === 'cft-awards' && a !== 'presentation', visible: canAccessPpsrTab(ppsrRole, 'cft-awards') },
+      ],
+    },
     { key: 'kaizen', label: 'Kaizen Tracker', to: '/sfc/kaizen/dashboard', icon: Lightbulb,
       badge: draftsCount > 0 ? { count: draftsCount, tone: 'warn' } : undefined,
       subs: [
         { label: 'Dashboard', to: '/sfc/kaizen/dashboard', match: (t) => !t || t === 'dashboard' },
         { label: 'Raise Kaizen form', to: '/sfc/kaizen/form', match: (t) => t === 'form', visible: canAccessTab(kaizenRole, 'kaizen', 'form') },
         { label: 'My drafts', to: '/sfc/kaizen/drafts', match: (t) => t === 'drafts', visible: canAccessTab(kaizenRole, 'kaizen', 'drafts'), badge: draftsCount },
+        { label: 'Submitted forms', to: '/sfc/kaizen/submitted', match: (t) => t === 'submitted', visible: canAccessTab(kaizenRole, 'kaizen', 'submitted'), badge: myKaizensCount, badgeTone: 'info' },
         { label: 'Master tracker', to: '/sfc/kaizen/list', match: (t) => t === 'list', visible: canAccessTab(kaizenRole, 'kaizen', 'list') },
         { label: 'Committee review', to: '/sfc/kaizen/committee', match: (t) => t === 'committee', visible: canAccessTab(kaizenRole, 'kaizen', 'committee') },
         { label: 'Impact tracker', to: '/sfc/kaizen/impact-tracker', match: (t) => t === 'impact-tracker', visible: canAccessTab(kaizenRole, 'kaizen', 'impact-tracker') },
@@ -221,7 +234,7 @@ export default function Sidebar({
                           )}
                         >
                           <span className="truncate">{s.label}</span>
-                          {typeof s.badge === 'number' && s.badge > 0 && <Badge tone="warn">{s.badge}</Badge>}
+                          {typeof s.badge === 'number' && s.badge > 0 && <Badge tone={s.badgeTone || 'warn'}>{s.badge}</Badge>}
                         </button>
                       );
                     })}
@@ -231,6 +244,24 @@ export default function Sidebar({
             );
           })}
         </nav>
+
+        <div className="p-2 border-t border-line shrink-0">
+          <Button
+            id="logout-btn"
+            variant="ghost"
+            size="sm"
+            icon={LogOut}
+            title="Sign out"
+            aria-label="Sign out"
+            className="w-full justify-start"
+            onClick={async () => {
+              await authLogout();
+              navigate('/login', { replace: true });
+            }}
+          >
+            {expanded ? 'Sign out' : undefined}
+          </Button>
+        </div>
       </aside>
     </>
   );
