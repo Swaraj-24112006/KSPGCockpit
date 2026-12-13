@@ -112,7 +112,7 @@ export default function Sidebar({
         { label: 'Dashboard', to: '/sfc/ppsr/dashboard', match: (t, a) => (t === 'dashboard' || (!t && !a)) && a !== 'presentation', visible: canAccessPpsrTab(ppsrRole, 'dashboard') },
         { label: 'Initiate 8D report', to: '/sfc/ppsr/initiate?action=initiate-ppsr', match: (t, a) => (t === 'initiate' || a === 'initiate-ppsr') && a !== 'presentation', visible: canAccessPpsrTab(ppsrRole, 'initiate') },
         { label: 'My drafts', to: '/sfc/ppsr/drafts', match: (t, a) => t === 'drafts' && a !== 'presentation', visible: canAccessPpsrTab(ppsrRole, 'drafts'), badge: ppsrDraftsCount },
-        { label: 'Submitted Forms', to: '/sfc/ppsr/submitted', match: (t, a) => t === 'submitted' && a !== 'presentation', visible: canAccessPpsrTab(ppsrRole, 'submitted'), badge: ppsrSubmittedCount, badgeTone: 'info' },
+        { label: 'Submitted forms', to: '/sfc/ppsr/submitted', match: (t, a) => t === 'submitted' && a !== 'presentation', visible: canAccessPpsrTab(ppsrRole, 'submitted'), badge: ppsrSubmittedCount, badgeTone: 'info' },
         { label: 'Committee review', to: '/sfc/ppsr/meeting', match: (t, a) => t === 'meeting' && a !== 'presentation', visible: canAccessPpsrTab(ppsrRole, 'meeting') },
         { label: 'Master tracker', to: '/sfc/ppsr/register?action=register', match: (t, a) => (t === 'register' || a === 'register') && a !== 'presentation', visible: canAccessPpsrTab(ppsrRole, 'register') },
         { label: 'Presentation mode', to: '/sfc/ppsr?action=presentation', match: (_, a) => a === 'presentation' },

@@ -37,6 +37,7 @@ export type KaizenSubTab =
   | 'dashboard' 
   | 'form' 
   | 'drafts'
+  | 'submitted'
   | 'committee' 
   | 'list' 
   | 'cft-awards' 
@@ -47,6 +48,7 @@ export type PpsrSubTab =
   | 'dashboard'
   | 'initiate'
   | 'drafts'
+  | 'submitted'
   | 'meeting'
   | 'cft-awards'
   | 'register';
@@ -63,6 +65,9 @@ export const KAIZEN_TAB_PERMISSIONS: Record<KaizenSubTab, RoleCategory[]> = {
 
   // My Drafts: Initiator, Coordinator, Admin
   'drafts': ['initiator', 'coordinator', 'admin'],
+
+  // Submitted Forms (own submitted Kaizens): Initiator, Coordinator, Admin
+  'submitted': ['initiator', 'coordinator', 'admin'],
 
   // Committee Review: Committee, Coordinator, Admin (Forbidden for Initiator)
   'committee': ['committee', 'coordinator', 'admin'],
@@ -92,6 +97,7 @@ export const PPSR_TAB_PERMISSIONS: Record<PpsrSubTab, RoleCategory[]> = {
   'dashboard': ['initiator', 'coordinator', 'committee', 'admin', 'superadmin'],
   'initiate': ['initiator', 'coordinator', 'admin', 'superadmin'],
   'drafts': ['initiator', 'coordinator', 'admin', 'superadmin'],
+  'submitted': ['initiator', 'coordinator', 'admin', 'superadmin'],
   'meeting': ['committee', 'coordinator', 'admin', 'superadmin'],
   'cft-awards': ['coordinator', 'admin', 'superadmin'],
   'register': ['coordinator', 'admin', 'superadmin'],

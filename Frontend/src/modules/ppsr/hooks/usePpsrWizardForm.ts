@@ -7,10 +7,10 @@ import { buildPpsrPayload, normalizeIshikawaCat } from './ppsrWizardHelpers';
 interface UsePpsrWizardFormParams {
   resolvedRole: RoleCategory;
   handleSetTab: (tab: PpsrSubTab) => void;
-  onAddReport: (data: Partial<PpsrReport>) => void;
-  onUpdateReport: (id: string, data: Partial<PpsrReport>) => void;
-  onSaveDraft?: (data: Partial<PpsrReport>) => void;
-  onUpdateDraft?: (id: string, data: Partial<PpsrReport>) => void;
+  onAddReport: (data: Partial<PpsrReport>) => Promise<boolean> | void;
+  onUpdateReport: (id: string, data: Partial<PpsrReport>) => Promise<boolean> | void;
+  onSaveDraft?: (data: Partial<PpsrReport>) => Promise<boolean> | void;
+  onUpdateDraft?: (id: string, data: Partial<PpsrReport>) => Promise<boolean> | void;
 }
 
 export function usePpsrWizardForm({
@@ -309,13 +309,15 @@ export function usePpsrWizardForm({
     setFormStep(1); setEditingDraftId(null);
   };
 
-  const handleSaveDraft = () => {
+  const handleSaveDraft = async () => {
     const draftPayload: Partial<PpsrReport> = { ...buildPayload(), status: 'Draft', lastSavedStep: formStep };
     if (editingDraftId) {
-      onUpdateDraft?.(editingDraftId, draftPayload);
+      const ok = await onUpdateDraft?.(editingDraftId, draftPayload);
+      if (ok === false) return;
       alert('Draft updated successfully!');
     } else {
-      onSaveDraft?.(draftPayload);
+      const ok = await onSaveDraft?.(draftPayload);
+      if (ok === false) return;
       alert('Draft saved successfully!');
     }
     resetFormState();
@@ -417,7 +419,7 @@ export function usePpsrWizardForm({
     handleSetTab('initiate');
   };
 
-  const handleFormSubmit = (e: React.FormEvent) => {
+  const handleFormSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!title || !problemStatement || !leadOwner) {
       alert("Please enter a Title, Problem description and Lead Owner (Project Leader) to initiate the BE report.");
@@ -425,14 +427,22 @@ export function usePpsrWizardForm({
     }
     const ppsrPayload: Partial<PpsrReport> = { ...buildPayload(), status: 'Open' };
     if (editingDraftId) {
-      onUpdateReport(editingDraftId, ppsrPayload);
+      const ok = await onUpdateReport(editingDraftId, ppsrPayload);
+      if (ok === false) return;
       alert('SUCCESS: Draft submitted! PPSR report initiated and logged to server.');
     } else {
-      onAddReport(ppsrPayload);
+      const ok = await onAddReport(ppsrPayload);
+      if (ok === false) return;
       alert('SUCCESS: Practical Problem Solving Report (PPSR) initiated and logged to server!');
     }
     resetFormState();
-    handleSetTab(canAccessPpsrTab(resolvedRole, 'register') ? 'register' : 'initiate');
+    if (canAccessPpsrTab(resolvedRole, 'submitted')) {
+      handleSetTab('submitted');
+    } else if (canAccessPpsrTab(resolvedRole, 'register')) {
+      handleSetTab('register');
+    } else {
+      handleSetTab('initiate');
+    }
   };
 
   return {

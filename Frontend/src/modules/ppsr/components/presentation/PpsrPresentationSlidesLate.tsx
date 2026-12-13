@@ -8,6 +8,7 @@ import SpecLimitTrendGraph from '../../SpecLimitTrendGraph';
 interface PpsrPresentationSlidesLateProps {
   currentStep: number;
   report: PpsrReport;
+  canReview?: boolean;
   chartData: Array<{ name: string; value: number }>;
   standardizationList: Array<{ no?: number; measure: string; responsible: string; date: string; status: string }>;
   readAcrossList: Array<{ no?: number; proposal: string; responsible: string; deadline: string }>;
@@ -18,6 +19,7 @@ interface PpsrPresentationSlidesLateProps {
 export function PpsrPresentationSlidesLate({
   currentStep,
   report,
+  canReview = true,
   chartData,
   standardizationList,
   readAcrossList,
@@ -208,61 +210,67 @@ export function PpsrPresentationSlidesLate({
               </h3>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
-              <button
-                type="button"
-                onClick={() => handleSaveDecision('Approved')}
-                className={`p-6 rounded-lg border transition flex flex-col items-center text-center cursor-pointer ${
-                  decision === 'Approved'
-                    ? 'bg-ok-tint border-ok ring-2 ring-ok/30 text-ok-ink'
-                    : 'bg-sunken border-control text-ink hover:bg-surface'
-                }`}
-              >
-                <CheckCircle2 className={`w-10 h-10 mb-2 ${decision === 'Approved' ? 'text-ok' : 'text-ink-faint'}`} />
-                <span className="text-base font-semibold">
-                  Approve PPSR study
-                </span>
-                <span className="text-xs text-ink-muted mt-1">
-                  PPSR study complete and validated. Mark study closed.
-                </span>
-              </button>
+            {canReview ? (
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
+                <button
+                  type="button"
+                  onClick={() => handleSaveDecision('Approved')}
+                  className={`p-6 rounded-lg border transition flex flex-col items-center text-center cursor-pointer ${
+                    decision === 'Approved'
+                      ? 'bg-ok-tint border-ok ring-2 ring-ok/30 text-ok-ink'
+                      : 'bg-sunken border-control text-ink hover:bg-surface'
+                  }`}
+                >
+                  <CheckCircle2 className={`w-10 h-10 mb-2 ${decision === 'Approved' ? 'text-ok' : 'text-ink-faint'}`} />
+                  <span className="text-base font-semibold">
+                    Approve PPSR study
+                  </span>
+                  <span className="text-xs text-ink-muted mt-1">
+                    PPSR study complete and validated. Mark study closed.
+                  </span>
+                </button>
 
-              <button
-                type="button"
-                onClick={() => handleSaveDecision('Re-work Needed')}
-                className={`p-6 rounded-lg border transition flex flex-col items-center text-center cursor-pointer ${
-                  decision === 'Re-work Needed'
-                    ? 'bg-danger-tint border-danger ring-2 ring-danger/30 text-danger-ink'
-                    : 'bg-sunken border-control text-ink hover:bg-surface'
-                }`}
-              >
-                <AlertTriangle className={`w-10 h-10 mb-2 ${decision === 'Re-work Needed' ? 'text-danger' : 'text-ink-faint'}`} />
-                <span className="text-base font-semibold">
-                  Request revisions
-                </span>
-                <span className="text-xs text-ink-muted mt-1">
-                  Send feedback notes back to initiator to revise and re-submit.
-                </span>
-              </button>
+                <button
+                  type="button"
+                  onClick={() => handleSaveDecision('Re-work Needed')}
+                  className={`p-6 rounded-lg border transition flex flex-col items-center text-center cursor-pointer ${
+                    decision === 'Re-work Needed'
+                      ? 'bg-danger-tint border-danger ring-2 ring-danger/30 text-danger-ink'
+                      : 'bg-sunken border-control text-ink hover:bg-surface'
+                  }`}
+                >
+                  <AlertTriangle className={`w-10 h-10 mb-2 ${decision === 'Re-work Needed' ? 'text-danger' : 'text-ink-faint'}`} />
+                  <span className="text-base font-semibold">
+                    Request revisions
+                  </span>
+                  <span className="text-xs text-ink-muted mt-1">
+                    Send feedback notes back to initiator to revise and re-submit.
+                  </span>
+                </button>
 
-              <button
-                type="button"
-                onClick={() => handleSaveDecision('In Review')}
-                className={`p-6 rounded-lg border transition flex flex-col items-center text-center cursor-pointer ${
-                  decision === 'In Review'
-                    ? 'bg-warn-tint border-warn ring-2 ring-warn/30 text-warn-ink'
-                    : 'bg-sunken border-control text-ink hover:bg-surface'
-                }`}
-              >
-                <RefreshCw className={`w-10 h-10 mb-2 ${decision === 'In Review' ? 'text-warn' : 'text-ink-faint'}`} />
-                <span className="text-base font-semibold">
-                  Hold / In progress
-                </span>
-                <span className="text-xs text-ink-muted mt-1">
-                  Keep study open for further trial run verification.
-                </span>
-              </button>
-            </div>
+                <button
+                  type="button"
+                  onClick={() => handleSaveDecision('In Review')}
+                  className={`p-6 rounded-lg border transition flex flex-col items-center text-center cursor-pointer ${
+                    decision === 'In Review'
+                      ? 'bg-warn-tint border-warn ring-2 ring-warn/30 text-warn-ink'
+                      : 'bg-sunken border-control text-ink hover:bg-surface'
+                  }`}
+                >
+                  <RefreshCw className={`w-10 h-10 mb-2 ${decision === 'In Review' ? 'text-warn' : 'text-ink-faint'}`} />
+                  <span className="text-base font-semibold">
+                    Hold / In progress
+                  </span>
+                  <span className="text-xs text-ink-muted mt-1">
+                    Keep study open for further trial run verification.
+                  </span>
+                </button>
+              </div>
+            ) : (
+              <div className="p-4 rounded-lg border border-line bg-sunken text-sm text-ink-muted">
+                Committee sign-off decisions are restricted to Steering Committee members and Coordinators.
+              </div>
+            )}
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-5 pt-4">
               <div className="bg-sunken p-5 rounded-lg border border-line space-y-1">

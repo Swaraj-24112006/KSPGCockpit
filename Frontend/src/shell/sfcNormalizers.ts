@@ -56,13 +56,32 @@ export const normalizeImpactAssessment = (ia: any): KaizenImpactAssessment | und
   };
 };
 
+const KAIZEN_STATUS_LABELS: Record<string, string> = {
+  draft: 'Draft',
+  submitted: 'Submitted',
+  pending: 'Pending review',
+  approved: 'Approved',
+  good_point: 'Good point',
+  'good point': 'Good point',
+  rejected: 'Rejected',
+  rework: 'Returned for rework',
+  closed: 'Closed',
+};
+
 export const normalizeKaizen = (k: any): Kaizen => {
-  const rawStatus = (k.status || '').toLowerCase().trim();
-  let normalizedStatus: 'Draft' | 'Pending' | 'Approved' | 'Good Point' | 'Rejected' = 'Pending';
+  const rawStatus = (k.rawStatus || k.status || '').toLowerCase().trim();
+  let normalizedStatus: Kaizen['status'] = 'Pending';
   if (rawStatus === 'draft') normalizedStatus = 'Draft';
+  else if (rawStatus === 'closed') normalizedStatus = 'Closed';
   else if (rawStatus === 'approved') normalizedStatus = 'Approved';
   else if (rawStatus === 'good_point' || rawStatus === 'good point') normalizedStatus = 'Good Point';
   else if (rawStatus === 'rejected') normalizedStatus = 'Rejected';
+
+  const statusDisplay =
+    k.statusDisplay ||
+    k.status_display ||
+    KAIZEN_STATUS_LABELS[rawStatus] ||
+    normalizedStatus;
 
   const rawClass = (k.classification || '').toLowerCase().trim();
   let normalizedClass: 'Kaizen' | 'Good Point' | 'Pending' | 'None' = 'Pending';
@@ -83,6 +102,8 @@ export const normalizeKaizen = (k: any): Kaizen => {
     result: k.result || '',
     remark: k.remark || '',
     status: normalizedStatus,
+    rawStatus: rawStatus || 'pending',
+    statusDisplay,
     classification: normalizedClass,
     benefits: {
       p: Boolean(rawB.p ?? rawB.productivity),
@@ -112,6 +133,11 @@ export const normalizeKaizen = (k: any): Kaizen => {
     photoBeforeUrl: k.photoBeforeUrl || k.photo_before_url || k.photoBefore || k.photo_before || null,
     photoAfterUrl: k.photoAfterUrl || k.photo_after_url || k.photoAfter || k.photo_after || null,
     createdAt: k.createdAt || k.created_at || new Date().toISOString(),
+    updatedAt: k.updatedAt || k.updated_at || k.createdAt || k.created_at || new Date().toISOString(),
+    submittedAt: k.submittedAt || k.submitted_at || null,
+    createdBy: k.createdBy ?? k.created_by,
+    createdByName: k.createdByName || k.created_by_name || '',
+    isEditable: Boolean(k.isEditable ?? k.is_editable ?? (rawStatus === 'draft' || rawStatus === 'rework')),
     impactAssessment: normalizeImpactAssessment(k.impactAssessment || k.impact_assessment),
   };
 };
@@ -183,6 +209,8 @@ export const normalizePpsrReport = (p: any): PpsrReport => ({
   status: p.status || 'Open',
   targetDate: p.targetDate || p.target_date || '',
   leadOwner: p.leadOwner || p.lead_owner || '',
+  createdBy: p.createdBy ?? p.created_by ?? null,
+  createdByUsername: p.createdByUsername || p.created_by_username || '',
   createdAt: p.createdAt || p.created_at || new Date().toISOString(),
   openingDate: p.openingDate || p.opening_date || '',
   closingDate: p.closingDate || p.closing_date || '',

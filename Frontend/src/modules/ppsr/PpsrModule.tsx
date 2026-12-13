@@ -7,8 +7,8 @@ interface PpsrModuleProps {
   reports: PpsrReport[];
   kaizens: Kaizen[];
   userRole?: RoleCategory;
-  onAddReport: (reportData: Partial<PpsrReport>) => void;
-  onUpdateReport: (id: string, updatedFields: Partial<PpsrReport>) => void;
+  onAddReport: (reportData: Partial<PpsrReport>) => Promise<boolean> | void;
+  onUpdateReport: (id: string, updatedFields: Partial<PpsrReport>) => Promise<boolean> | void;
   onUpdateKaizen: (id: string, updatedFields: Partial<Kaizen>) => void;
   activePpsrTab?: PpsrSubTab;
   setActivePpsrTab?: (tab: PpsrSubTab) => void;
@@ -17,10 +17,12 @@ interface PpsrModuleProps {
   onInspectReport: (report: PpsrReport) => void;
   meetings: PpsrMeetingLog[];
   onAddMeeting: (meetingData: Partial<PpsrMeetingLog>) => void;
-  // Draft support
+  // Draft & operator submitted tracking support
   drafts?: PpsrReport[];
-  onSaveDraft?: (data: Partial<PpsrReport>) => void;
-  onUpdateDraft?: (id: string, data: Partial<PpsrReport>) => void;
+  submittedReports?: PpsrReport[];
+  onRefreshSubmitted?: () => Promise<void> | void;
+  onSaveDraft?: (data: Partial<PpsrReport>) => Promise<boolean> | void;
+  onUpdateDraft?: (id: string, data: Partial<PpsrReport>) => Promise<boolean> | void;
   onDeleteDraft?: (id: string) => void;
 }
 
@@ -39,6 +41,8 @@ export default function PpsrModule({
   onAddMeeting,
   userRole,
   drafts,
+  submittedReports,
+  onRefreshSubmitted,
   onSaveDraft,
   onUpdateDraft,
   onDeleteDraft,
@@ -59,6 +63,8 @@ export default function PpsrModule({
       onAddMeeting={onAddMeeting}
       userRole={userRole}
       drafts={drafts}
+      submittedReports={submittedReports}
+      onRefreshSubmitted={onRefreshSubmitted}
       onSaveDraft={onSaveDraft}
       onUpdateDraft={onUpdateDraft}
       onDeleteDraft={onDeleteDraft}

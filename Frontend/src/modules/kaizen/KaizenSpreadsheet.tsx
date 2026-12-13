@@ -17,12 +17,12 @@ interface KaizenSpreadsheetProps {
 function rowStripe(k: Kaizen): 'ok' | 'danger' | 'warn' | undefined {
   if (k.status === 'Rejected') return 'danger';
   if (k.status === 'Pending') return 'warn';
-  if (k.status === 'Approved' || k.status === 'Good Point') return 'ok';
+  if (k.status === 'Approved' || k.status === 'Good Point' || k.status === 'Closed') return 'ok';
   return undefined;
 }
 
 function statusTone(status: string): 'ok' | 'danger' | 'warn' | 'neutral' {
-  if (status === 'Approved' || status === 'Good Point') return 'ok';
+  if (status === 'Approved' || status === 'Good Point' || status === 'Closed') return 'ok';
   if (status === 'Rejected') return 'danger';
   return 'warn';
 }
@@ -55,7 +55,11 @@ export default function KaizenSpreadsheet({ kaizens, onSelectKaizen, onUpdateKai
   const openCommitteeReviewModal = (k: Kaizen) => {
     setCommitteeReviewKaizen(k);
     setReviewClassification(k.classification || 'Kaizen');
-    setReviewStatus(k.status || 'Approved');
+    setReviewStatus(
+      k.status === 'Pending' || k.status === 'Approved' || k.status === 'Good Point' || k.status === 'Rejected'
+        ? k.status
+        : 'Approved'
+    );
     setReviewCostSave(k.costSave || 0);
     setReviewRemark(k.remark || '');
     setReviewBenefits(k.benefits || { p: false, q: false, c: false, d: false, s: false, m: false });

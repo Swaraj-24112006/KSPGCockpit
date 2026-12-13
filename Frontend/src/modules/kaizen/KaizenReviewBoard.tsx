@@ -120,7 +120,11 @@ export default function KaizenReviewBoard({ kaizens, onUpdateKaizen }: KaizenRev
   const openReviewModal = (k: Kaizen) => {
     setReviewModalKaizen(k);
     setClassification(k.classification || 'Kaizen');
-    setStatus(k.status || 'Approved');
+    setStatus(
+      k.status === 'Pending' || k.status === 'Approved' || k.status === 'Good Point' || k.status === 'Rejected'
+        ? k.status
+        : 'Approved'
+    );
     setRemark(k.remark || '');
     setCostSave(k.costSave || 0);
     setApprovedBy(k.approvedBy || 'Rajesh Patil (Supervisor)');

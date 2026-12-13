@@ -1,5 +1,6 @@
 import React from 'react';
 import { PpsrReport } from '../../../../types';
+import type { PpsrSubTab } from '../../../../lib/rbac';
 import { Eye, Compass, Plus } from 'lucide-react';
 import { Badge, Button, Table, Th, Tr, Td, TableEmpty } from '../../../../ui';
 import { cx } from '../../../../lib/cx';
@@ -26,7 +27,7 @@ interface PpsrDashboardLiveRegisterProps {
   onSelectReport: (report: PpsrReport) => void;
   onInspectReport?: (report: PpsrReport) => void;
   onPresentReport?: (report: PpsrReport) => void;
-  onNavigateToTab?: (tab: 'dashboard' | 'initiate' | 'drafts' | 'meeting' | 'cft-awards' | 'register') => void;
+  onNavigateToTab?: (tab: PpsrSubTab) => void;
 }
 
 export const PpsrDashboardLiveRegister: React.FC<PpsrDashboardLiveRegisterProps> = ({
@@ -38,13 +39,15 @@ export const PpsrDashboardLiveRegister: React.FC<PpsrDashboardLiveRegisterProps>
   onPresentReport,
   onNavigateToTab
 }) => {
-  const { selectedYear } = data;
+  const { selectedYear, selectedStatus } = data;
   const { filteredReports, isPre2026YearSelected } = analytics;
+  const closedReports = filteredReports.filter(r => r.status === 'Closed');
 
   return (
     <PpsrChartCard
-      title="10. Live PPSR 8D register"
-      badge={`${filteredReports.length} reports`}
+      title="10. Closed PPSR 8D register"
+      subtitle="Only finalized and Closed PPSR 8D reports are displayed in this dashboard register."
+      badge={`${closedReports.length} closed`}
       headerRight={
         onNavigateToTab && (
           <Button size="sm" variant="primary" icon={Plus} onClick={() => onNavigateToTab('initiate')}>
@@ -70,7 +73,7 @@ export const PpsrDashboardLiveRegister: React.FC<PpsrDashboardLiveRegisterProps>
               </tr>
             </thead>
             <tbody>
-              {filteredReports.map(r => {
+              {closedReports.map(r => {
                 const isCurrent = selectedReport?.id === r.id;
                 const rowSavings = getReportSavings(r);
                 const hasDefect = typeof r.pctBefore === 'number' || typeof r.pctAfter === 'number';
@@ -164,11 +167,13 @@ export const PpsrDashboardLiveRegister: React.FC<PpsrDashboardLiveRegisterProps>
                   </Tr>
                 );
               })}
-              {filteredReports.length === 0 && (
+              {closedReports.length === 0 && (
                 <TableEmpty colSpan={9}>
                   {isPre2026YearSelected
-                    ? `Pre-2026 static year (${selectedYear}) selected. Switch to All or 2026 live to inspect live 8D reports.`
-                    : 'No live 8D reports match the active filter combination.'}
+                    ? `Pre-2026 static year (${selectedYear}) selected. Switch to All or 2026 live to inspect Closed 8D reports.`
+                    : selectedStatus !== 'ALL' && selectedStatus !== 'Closed'
+                    ? 'Only Closed PPSR reports are shown in this register. Clear the status filter or use Submitted Forms to track Open/In-Progress reports.'
+                    : 'No Closed PPSR 8D reports match the active filter combination.'}
                 </TableEmpty>
               )}
             </tbody>

@@ -5,7 +5,7 @@ import { formatIndianRupees, formatIndianRupeesCompact } from '../../../utils';
 import { Badge, Button, Card, Table, TableEmpty, Td, Th, Tr } from '../../../ui';
 import { cx } from '../../../lib/cx';
 import { PowerBiVisualCard } from './common/SfcPowerBiShared';
-import { cleanEmployeeName } from './dashboardHelpers';
+import { cleanEmployeeName, isClosedKaizen } from './dashboardHelpers';
 
 interface DashboardMatrixAndRegisterProps {
   darkTheme: boolean;
@@ -43,6 +43,10 @@ export function DashboardMatrixAndRegister(props: DashboardMatrixAndRegisterProp
     setSelectedDept,
     filteredKaizens,
   } = props;
+
+  // In the main dashboard register at the end (and station sheets list), only show closed/implemented Kaizen forms
+  const closedDecompMachines = decompMachines.filter(isClosedKaizen);
+  const closedRegisterKaizens = filteredKaizens.filter(isClosedKaizen);
 
   return (
     <>
@@ -140,7 +144,7 @@ export function DashboardMatrixAndRegister(props: DashboardMatrixAndRegisterProp
                     isExpanded ? 'flex-1 overflow-y-auto' : 'max-h-56 overflow-y-auto'
                   )}
                 >
-                  {decompMachines.map((k) => (
+                  {closedDecompMachines.map((k) => (
                     <button
                       key={k.id}
                       type="button"
@@ -244,8 +248,8 @@ export function DashboardMatrixAndRegister(props: DashboardMatrixAndRegisterProp
 
       <PowerBiVisualCard
         darkTheme={darkTheme}
-        title="9. Live 2026 Kaizen drill-through register"
-        badge={`${filteredKaizens.length} sheets`}
+        title="9. Live 2026 Kaizen drill-through register (closed forms)"
+        badge={`${closedRegisterKaizens.length} closed sheets`}
         accentColor="indigo"
       >
         {(isExpanded) => (
@@ -264,15 +268,14 @@ export function DashboardMatrixAndRegister(props: DashboardMatrixAndRegisterProp
                 </tr>
               </thead>
               <tbody>
-                {filteredKaizens.length === 0 ? (
-                  <TableEmpty colSpan={8}>No Kaizen sheets match the current filter.</TableEmpty>
+                {closedRegisterKaizens.length === 0 ? (
+                  <TableEmpty colSpan={8}>No closed Kaizen sheets match the current filter.</TableEmpty>
                 ) : (
-                  filteredKaizens.map((k) => {
-                    const isImpl = k.status === 'Approved' || k.status === 'Good Point';
+                  closedRegisterKaizens.map((k) => {
                     return (
                       <Tr
                         key={k.id}
-                        status={isImpl ? 'ok' : k.status === 'Rejected' ? 'danger' : 'warn'}
+                        status="ok"
                         onClick={() => onSelectKaizen(k)}
                         className="cursor-pointer"
                       >
@@ -300,8 +303,8 @@ export function DashboardMatrixAndRegister(props: DashboardMatrixAndRegisterProp
                           {formatIndianRupees(k.costSave || 0)}
                         </Td>
                         <Td className="text-center whitespace-nowrap">
-                          <Badge tone={isImpl ? 'ok' : k.status === 'Rejected' ? 'danger' : 'warn'}>
-                            {k.status}
+                          <Badge tone="ok">
+                            {k.statusDisplay || k.status}
                           </Badge>
                         </Td>
                         <Td className="text-center">

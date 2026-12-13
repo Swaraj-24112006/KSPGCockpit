@@ -8,6 +8,7 @@ import { PpsrPresentationSlidesLate } from './components/presentation/PpsrPresen
 
 interface PpsrPresentationModeProps {
   report: PpsrReport;
+  canReview?: boolean;
   onClose: () => void;
   onUpdateReport: (id: string, data: Partial<PpsrReport>) => void;
   onOpenEditMode?: (report: PpsrReport) => void;
@@ -15,6 +16,7 @@ interface PpsrPresentationModeProps {
 
 export default function PpsrPresentationMode({
   report,
+  canReview = true,
   onClose,
   onUpdateReport,
   onOpenEditMode
@@ -169,6 +171,7 @@ export default function PpsrPresentationMode({
     >
       <PpsrPresentationSidebar
         report={report}
+        canReview={canReview}
         currentStep={currentStep}
         setCurrentStep={setCurrentStep}
         activeLeftTab={activeLeftTab}
@@ -248,6 +251,7 @@ export default function PpsrPresentationMode({
           <PpsrPresentationSlidesLate
             currentStep={currentStep}
             report={report}
+            canReview={canReview}
             chartData={chartData}
             standardizationList={standardizationList}
             readAcrossList={readAcrossList}

@@ -143,10 +143,23 @@ export function normalizeDepartment(raw: string | undefined): string {
   return clean;
 }
 
+export function isClosedKaizen(k: Kaizen): boolean {
+  const raw = (k.rawStatus || k.status || '').toLowerCase().trim();
+  return (
+    k.status === 'Approved' ||
+    k.status === 'Good Point' ||
+    k.status === 'Closed' ||
+    raw === 'approved' ||
+    raw === 'good_point' ||
+    raw === 'closed'
+  );
+}
+
 export function normalizeKaizenRecord(k: any): Kaizen {
-  const rawStatus = (k.status || '').toLowerCase().trim();
-  let normalizedStatus: 'Draft' | 'Pending' | 'Approved' | 'Good Point' | 'Rejected' = 'Pending';
+  const rawStatus = (k.rawStatus || k.status || '').toLowerCase().trim();
+  let normalizedStatus: Kaizen['status'] = 'Pending';
   if (rawStatus === 'draft') normalizedStatus = 'Draft';
+  else if (rawStatus === 'closed') normalizedStatus = 'Closed';
   else if (rawStatus === 'approved') normalizedStatus = 'Approved';
   else if (rawStatus === 'good_point' || rawStatus === 'good point') normalizedStatus = 'Good Point';
   else if (rawStatus === 'rejected') normalizedStatus = 'Rejected';

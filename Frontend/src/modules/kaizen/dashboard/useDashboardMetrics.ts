@@ -6,6 +6,7 @@ import {
   cleanEmployeeName,
   getKaizenYear,
   getKaizenMonth,
+  isClosedKaizen,
   normalizeDepartment,
 } from './dashboardHelpers';
 
@@ -52,9 +53,9 @@ export function useDashboardMetrics(params: {
     });
 
     const totalLive = live2026Kaizens.length;
-    const approvedLive = live2026Kaizens.filter(k => k.status === 'Approved' || k.status === 'Good Point').length;
+    const approvedLive = live2026Kaizens.filter(isClosedKaizen).length;
     const costSavedLive = live2026Kaizens
-      .filter(k => k.status === 'Approved' || k.status === 'Good Point')
+      .filter(isClosedKaizen)
       .reduce((s, k) => s + (Number(k.costSave) || 0), 0);
     const uniqueEmployees = new Set(live2026Kaizens.map(k => cleanEmployeeName(k.ideaBy)).filter(Boolean)).size;
 
@@ -64,19 +65,19 @@ export function useDashboardMetrics(params: {
       : 0;
 
     // Real department counts from database records
-    const mf1 = live2026Kaizens.filter(k => normalizeDepartment(k.minifactory) === 'MF1' && (k.status === 'Approved' || k.status === 'Good Point')).length;
-    const mf2 = live2026Kaizens.filter(k => normalizeDepartment(k.minifactory) === 'MF2' && (k.status === 'Approved' || k.status === 'Good Point')).length;
-    const mf3 = live2026Kaizens.filter(k => normalizeDepartment(k.minifactory) === 'MF3' && (k.status === 'Approved' || k.status === 'Good Point')).length;
-    const mc = live2026Kaizens.filter(k => normalizeDepartment(k.minifactory) === 'Machining' && (k.status === 'Approved' || k.status === 'Good Point')).length;
-    const maint = live2026Kaizens.filter(k => normalizeDepartment(k.minifactory) === 'Maintenance' && (k.status === 'Approved' || k.status === 'Good Point')).length;
-    const qa = live2026Kaizens.filter(k => normalizeDepartment(k.minifactory) === 'Quality' && (k.status === 'Approved' || k.status === 'Good Point')).length;
+    const mf1 = live2026Kaizens.filter(k => normalizeDepartment(k.minifactory) === 'MF1' && isClosedKaizen(k)).length;
+    const mf2 = live2026Kaizens.filter(k => normalizeDepartment(k.minifactory) === 'MF2' && isClosedKaizen(k)).length;
+    const mf3 = live2026Kaizens.filter(k => normalizeDepartment(k.minifactory) === 'MF3' && isClosedKaizen(k)).length;
+    const mc = live2026Kaizens.filter(k => normalizeDepartment(k.minifactory) === 'Machining' && isClosedKaizen(k)).length;
+    const maint = live2026Kaizens.filter(k => normalizeDepartment(k.minifactory) === 'Maintenance' && isClosedKaizen(k)).length;
+    const qa = live2026Kaizens.filter(k => normalizeDepartment(k.minifactory) === 'Quality' && isClosedKaizen(k)).length;
 
     // Real top contributor
     const contributorScores: Record<string, number> = {};
     live2026Kaizens.forEach(k => {
       const name = cleanEmployeeName(k.ideaBy);
       if (name && name !== 'Shopfloor Contributor') {
-        contributorScores[name] = (contributorScores[name] || 0) + (k.status === 'Approved' || k.status === 'Good Point' ? 1 : 0.5);
+        contributorScores[name] = (contributorScores[name] || 0) + (isClosedKaizen(k) ? 1 : 0.5);
       }
     });
 
@@ -189,7 +190,7 @@ export function useDashboardMetrics(params: {
       }
       // 4. Status Filter
       if (selectedStatus !== 'ALL') {
-        const isImpl = k.status === 'Approved' || k.status === 'Good Point';
+        const isImpl = isClosedKaizen(k);
         if (selectedStatus === 'Implemented' && !isImpl) return false;
         if (selectedStatus === 'Pending' && isImpl) return false;
       }
@@ -255,7 +256,7 @@ export function useDashboardMetrics(params: {
         };
       }
       map[name].total += 1;
-      if (k.status === 'Approved' || k.status === 'Good Point') {
+      if (isClosedKaizen(k)) {
         map[name].implemented += 1;
       } else {
         map[name].pending += 1;
@@ -278,7 +279,7 @@ export function useDashboardMetrics(params: {
 
   const top3RoiKaizens = useMemo(() => {
     return [...liveKaizens]
-      .filter(k => k.status === 'Approved' || k.status === 'Good Point' || (Number(k.costSave) || 0) > 0)
+      .filter(k => isClosedKaizen(k) || (Number(k.costSave) || 0) > 0)
       .sort((a, b) => (Number(b.costSave) || 0) - (Number(a.costSave) || 0))
       .slice(0, 3);
   }, [liveKaizens]);
@@ -297,7 +298,7 @@ export function useDashboardMetrics(params: {
         const d = normalizeDepartment(k.minifactory);
         if (!map[d]) map[d] = { dept: d, total: 0, implemented: 0, savings: 0 };
         map[d].total += 1;
-        if (k.status === 'Approved' || k.status === 'Good Point') map[d].implemented += 1;
+        if (isClosedKaizen(k)) map[d].implemented += 1;
         map[d].savings += Number(k.costSave) || 0;
       });
     }
@@ -310,12 +311,12 @@ export function useDashboardMetrics(params: {
   const totalCount = selectedStaticRow ? selectedStaticRow.totalImplemented : filteredKaizens.length;
   const implementedCount = selectedStaticRow
     ? selectedStaticRow.totalImplemented
-    : filteredKaizens.filter(k => k.status === 'Approved' || k.status === 'Good Point').length;
+    : filteredKaizens.filter(isClosedKaizen).length;
   const pendingCount = selectedStaticRow ? 0 : totalCount - implementedCount;
   const implRatePct = totalCount > 0 ? Math.round((implementedCount / totalCount) * 100) : 0;
   const totalSavings = selectedStaticRow
     ? selectedStaticRow.costSavedINR
-    : filteredKaizens.filter(k => k.status === 'Approved' || k.status === 'Good Point').reduce((sum, k) => sum + (Number(k.costSave) || 0), 0);
+    : filteredKaizens.filter(isClosedKaizen).reduce((sum, k) => sum + (Number(k.costSave) || 0), 0);
   const avgSavingsPerSheet = implementedCount > 0 ? Math.round(totalSavings / implementedCount) : 0;
 
   const fiveMClosedCount = selectedStaticRow
@@ -348,7 +349,7 @@ export function useDashboardMetrics(params: {
         groups[key] = { name: key, total: 0, implemented: 0, pending: 0, savings: 0 };
       }
       groups[key].total += 1;
-      if (k.status === 'Approved' || k.status === 'Good Point') {
+      if (isClosedKaizen(k)) {
         groups[key].implemented += 1;
       } else {
         groups[key].pending += 1;
@@ -423,7 +424,7 @@ export function useDashboardMetrics(params: {
     const depts = ['MF1', 'MF2', 'MF3', 'Machining', 'Maintenance', 'Quality'];
     return depts.map(d => {
       const items = filteredKaizens.filter(k => (k.minifactory || 'MF1') === d);
-      const impl = items.filter(k => k.status === 'Approved' || k.status === 'Good Point').length;
+      const impl = items.filter(isClosedKaizen).length;
       const sav = items.reduce((s, k) => s + (k.costSave || 0), 0);
       return {
         dept: d,

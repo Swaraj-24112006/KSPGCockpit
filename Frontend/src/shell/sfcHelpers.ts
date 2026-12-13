@@ -63,7 +63,7 @@ export const buildKaizenPayload = (k: Partial<Kaizen>, titleFallback?: string) =
     prepared_by: k.preparedBy || '',
     remark: k.remark || '',
     result: k.result || '',
-    status: 'draft',
+    status: k.rawStatus === 'rework' ? 'rework' : 'draft',
     classification: 'pending',
   };
   if (k.benefits) {

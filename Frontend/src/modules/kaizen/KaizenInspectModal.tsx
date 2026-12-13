@@ -77,8 +77,16 @@ export default function KaizenInspectModal({
               </div>
               <div className="p-3">
                 <span className="text-xs text-ink-muted block">Version - status</span>
-                <Badge tone={kaizen.status === 'Pending' ? 'warn' : 'ok'}>
-                  <span className="font-code">V1.0 - {kaizen.status}</span>
+                <Badge
+                  tone={
+                    kaizen.status === 'Rejected'
+                      ? 'danger'
+                      : kaizen.status === 'Pending' || kaizen.status === 'Draft'
+                        ? 'warn'
+                        : 'ok'
+                  }
+                >
+                  <span className="font-code">V1.0 - {kaizen.statusDisplay || kaizen.status}</span>
                 </Badge>
               </div>
             </div>

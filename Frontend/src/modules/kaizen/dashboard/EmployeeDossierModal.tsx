@@ -2,6 +2,7 @@ import { X } from 'lucide-react';
 import { Kaizen } from '../../../types';
 import { formatIndianRupees } from '../../../utils';
 import { Badge, Button, Card, Stat } from '../../../ui';
+import { isClosedKaizen } from './dashboardHelpers';
 
 interface EmployeeDossierModalProps {
   inspectedEmployeeObj: any;
@@ -17,6 +18,8 @@ export function EmployeeDossierModal({
   setSelectedEmployee,
 }: EmployeeDossierModalProps) {
   if (!inspectedEmployeeObj) return null;
+
+  const closedSheets = (inspectedEmployeeObj.kaizenList || []).filter(isClosedKaizen);
 
   return (
     <div className="fixed inset-0 z-50 bg-ink/40 flex items-center justify-center p-2 sm:p-4">
@@ -64,10 +67,10 @@ export function EmployeeDossierModal({
 
           <Card className="space-y-4">
             <h3 className="text-sm font-semibold text-ink border-b border-line pb-2">
-              Submitted Kaizen sheets by {inspectedEmployeeObj.name}
+              Closed Kaizen sheets by {inspectedEmployeeObj.name} ({closedSheets.length})
             </h3>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {inspectedEmployeeObj.kaizenList.map((k: Kaizen) => (
+              {closedSheets.map((k: Kaizen) => (
                 <Card
                   key={k.id}
                   onClick={() => {

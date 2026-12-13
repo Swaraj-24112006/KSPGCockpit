@@ -1,5 +1,6 @@
 import React from 'react';
 import { PpsrReport } from '../../types';
+import type { PpsrSubTab } from '../../lib/rbac';
 import type { Pre2026PpsrHistoricalRow } from './components/dashboard/ppsrDashboardUtils';
 import { usePpsrDashboardData } from './hooks/usePpsrDashboardData';
 import { usePpsrDashboardAnalytics } from './hooks/usePpsrDashboardAnalytics';
@@ -21,7 +22,7 @@ interface PpsrDashboardProps {
   onSelectReport: (report: PpsrReport) => void;
   onInspectReport?: (report: PpsrReport) => void;
   onPresentReport?: (report: PpsrReport) => void;
-  onNavigateToTab?: (tab: 'dashboard' | 'initiate' | 'drafts' | 'meeting' | 'cft-awards' | 'register') => void;
+  onNavigateToTab?: (tab: PpsrSubTab) => void;
 }
 
 export const PpsrDashboard: React.FC<PpsrDashboardProps> = ({

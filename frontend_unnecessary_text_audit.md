@@ -277,7 +277,7 @@ Delete the `description` prop (or make `PageHeader` stop rendering it, which fix
 
 | Line | Cat | Text to remove |
 |---|---|---|
-| 84 | A | Continuous improvement suggestions, committee review, and verified savings. |
+| 84 | A |    |
 | 135 | C | Click on any entry row to inspect, print, or review its complete Kaizen sheet. |
 
 ### `src/kaizen/KaizenPresentationMode.tsx`

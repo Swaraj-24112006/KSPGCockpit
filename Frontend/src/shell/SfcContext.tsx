@@ -19,6 +19,7 @@ interface SfcContextValue {
   setPersona: (p: UserPersona) => void;
   kaizens: Kaizen[];
   drafts: Kaizen[];
+  myKaizens: Kaizen[];
   editingDraft: Kaizen | null;
   setEditingDraft: (k: Kaizen | null) => void;
   redFlags: RedFlag[];
@@ -28,6 +29,7 @@ interface SfcContextValue {
   ppsrReports: PpsrReport[];
   ppsrMeetings: PpsrMeetingLog[];
   ppsrDrafts: PpsrReport[];
+  ppsrMySubmitted: PpsrReport[];
   impactActions: OpenImpactAction[];
   isLoading: boolean;
   openRedflagsCount: number;
@@ -46,11 +48,12 @@ interface SfcContextValue {
   handleAddFiveSAudit: (fsData: Partial<FiveSAudit>) => Promise<void>;
   handleAddSafetyIncident: (sfData: Partial<SafetyIncident>) => Promise<void>;
   handleUpdateSafetyIncident: (id: string, sfData: Partial<SafetyIncident>) => Promise<void>;
-  handleAddPpsrReport: (ppsrData: Partial<PpsrReport>) => Promise<void>;
-  handleUpdatePpsrReport: (id: string, ppsrData: Partial<PpsrReport>) => Promise<void>;
-  handleSavePpsrDraft: (draftData: Partial<PpsrReport>) => Promise<void>;
-  handleUpdatePpsrDraft: (id: string, draftData: Partial<PpsrReport>) => Promise<void>;
+  handleAddPpsrReport: (ppsrData: Partial<PpsrReport>) => Promise<boolean>;
+  handleUpdatePpsrReport: (id: string, ppsrData: Partial<PpsrReport>) => Promise<boolean>;
+  handleSavePpsrDraft: (draftData: Partial<PpsrReport>) => Promise<boolean>;
+  handleUpdatePpsrDraft: (id: string, draftData: Partial<PpsrReport>) => Promise<boolean>;
   handleDeletePpsrDraft: (id: string) => Promise<void>;
+  fetchPpsrMySubmitted: () => Promise<void>;
   handleAddPpsrMeeting: (mtgData: Partial<PpsrMeetingLog>) => Promise<void>;
   handleAddImpactAction: (actData: Partial<OpenImpactAction>) => Promise<void>;
   handleUpdateImpactAction: (id: string, updates: Partial<OpenImpactAction>) => Promise<void>;
@@ -65,6 +68,7 @@ export function SfcProvider({ children }: { children: React.ReactNode }) {
   const [persona, setPersonaState] = useState<UserPersona>('manager');
   const [kaizens, setKaizens] = useState<Kaizen[]>([]);
   const [drafts, setDrafts] = useState<Kaizen[]>([]);
+  const [myKaizens, setMyKaizens] = useState<Kaizen[]>([]);
   const [editingDraft, setEditingDraft] = useState<Kaizen | null>(null);
   const [redFlags, setRedFlags] = useState<RedFlag[]>([]);
   const [fiveSAudits, setFiveSAudits] = useState<FiveSAudit[]>([]);
@@ -72,6 +76,7 @@ export function SfcProvider({ children }: { children: React.ReactNode }) {
   const [ppsrReports, setPpsrReports] = useState<PpsrReport[]>([]);
   const [ppsrMeetings, setPpsrMeetings] = useState<PpsrMeetingLog[]>([]);
   const [ppsrDrafts, setPpsrDrafts] = useState<PpsrReport[]>([]);
+  const [ppsrMySubmitted, setPpsrMySubmitted] = useState<PpsrReport[]>([]);
   const [impactActions, setImpactActions] = useState<OpenImpactAction[]>([]);
   const [toast, setToast] = useState<{ message: string; type: 'success' | 'info' } | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -111,6 +116,10 @@ export function SfcProvider({ children }: { children: React.ReactNode }) {
         const rawDrafts = Array.isArray(dataD.data) ? dataD.data : Array.isArray(dataD) ? dataD : [];
         setDrafts(rawDrafts.map(normalizeKaizen));
       }
+      const listMine = await fetchPaginatedList('/api/v1/kaizens/my-kaizens/?all=true');
+      if (listMine) {
+        setMyKaizens(listMine.map(normalizeKaizen).filter((k) => k.rawStatus !== 'draft' && k.status !== 'Draft'));
+      }
       const dataR = await fetchJsonSafe('/api/redflags');
       if (dataR?.success && Array.isArray(dataR.data)) setRedFlags(dataR.data);
       const dataF = await fetchJsonSafe('/api/fivesaudits');
@@ -129,6 +138,11 @@ export function SfcProvider({ children }: { children: React.ReactNode }) {
       if (dataPpsrDrafts) {
         const rawDrafts = Array.isArray(dataPpsrDrafts) ? dataPpsrDrafts : dataPpsrDrafts.results || dataPpsrDrafts.data || [];
         setPpsrDrafts(rawDrafts.map(normalizePpsrReport));
+      }
+      const dataPpsrSubmitted = await fetchJsonSafe('/api/v1/ppsr/reports/my-submitted/?all=true');
+      if (dataPpsrSubmitted) {
+        const rawSubmitted = Array.isArray(dataPpsrSubmitted) ? dataPpsrSubmitted : dataPpsrSubmitted.results || dataPpsrSubmitted.data || [];
+        setPpsrMySubmitted(rawSubmitted.map(normalizePpsrReport));
       }
       const dataI = await fetchJsonSafe('/api/v1/impact-actions/');
       if (dataI) {
@@ -155,9 +169,16 @@ export function SfcProvider({ children }: { children: React.ReactNode }) {
       });
       const data = await res.json();
       if (data.success || data.id) {
-        kaizenId = data.data?.id || data.id || kaizenId;
+        kaizenId = String(data.data?.id || data.id || kaizenId || '');
         if (kaizenId && draftData.photoBeforeFile) await uploadKaizenPhoto(kaizenId, 'before', draftData.photoBeforeFile).catch(() => {});
         if (kaizenId && draftData.photoAfterFile) await uploadKaizenPhoto(kaizenId, 'after', draftData.photoAfterFile).catch(() => {});
+        if (kaizenId) {
+          const refreshed = await fetchJsonSafe(`/api/v1/kaizens/${kaizenId}/`);
+          const rawSaved = refreshed?.data || data.data || data;
+          if (rawSaved?.id) {
+            setEditingDraft(normalizeKaizen(rawSaved));
+          }
+        }
         await fetchAllData();
         const now = new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true });
         alert(`Draft "${draftData.title || 'Untitled'}" saved successfully at ${now}! You can continue editing anytime from My Drafts.`);
@@ -200,7 +221,7 @@ export function SfcProvider({ children }: { children: React.ReactNode }) {
         await fetchAllData();
         triggerAnalyticsInvalidation();
         setEditingDraft(null);
-        navigate('/sfc/kaizen/dashboard');
+        navigate('/sfc/kaizen/submitted');
         alert('🎉 Your Kaizen Sheet was successfully submitted for committee review!');
       } else {
         const errMsg = submitData.details ? Object.values(submitData.details).join('\n• ') : submitData.message || submitData.error?.message || JSON.stringify(submitData);
@@ -329,20 +350,41 @@ export function SfcProvider({ children }: { children: React.ReactNode }) {
     } catch {}
   };
 
-  const handleAddPpsrReport = async (ppsrData: Partial<PpsrReport>) => {
+  const fetchPpsrMySubmitted = async () => {
     try {
-      const res = await authFetch('/api/v1/ppsr/reports/', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(ppsrData) });
-      if (!res.ok) { const err = await res.json().catch(() => ({})); alert(`Failed to save PPSR: ${JSON.stringify(err)}`); return; }
+      const res = await authFetch('/api/v1/ppsr/reports/my-submitted/?all=true');
+      if (!res.ok) return;
       const data = await res.json();
-      const report = data.data || (data.id ? data : null);
-      if (report) { setPpsrReports((prev) => [normalizePpsrReport(report), ...prev]); triggerAnalyticsInvalidation(); }
+      const results = Array.isArray(data) ? data : data.results || [];
+      setPpsrMySubmitted(results.map(normalizePpsrReport));
     } catch {}
   };
 
-  const handleUpdatePpsrReport = async (id: string, ppsrData: Partial<PpsrReport>) => {
+  const handleAddPpsrReport = async (ppsrData: Partial<PpsrReport>): Promise<boolean> => {
+    try {
+      const res = await authFetch('/api/v1/ppsr/reports/', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(ppsrData) });
+      if (!res.ok) { const err = await res.json().catch(() => ({})); alert(`Failed to save PPSR: ${err?.detail || JSON.stringify(err)}`); return false; }
+      const data = await res.json();
+      const report = data.data || (data.id ? data : null);
+      if (report) {
+        const normalized = normalizePpsrReport(report);
+        setPpsrReports((prev) => [normalized, ...prev]);
+        setPpsrMySubmitted((prev) => [normalized, ...prev.filter((p) => p.id !== normalized.id)]);
+        fetchPpsrMySubmitted();
+        triggerAnalyticsInvalidation();
+        return true;
+      }
+      return false;
+    } catch {
+      alert('Failed to submit PPSR report.');
+      return false;
+    }
+  };
+
+  const handleUpdatePpsrReport = async (id: string, ppsrData: Partial<PpsrReport>): Promise<boolean> => {
     try {
       const res = await authFetch(`/api/v1/ppsr/reports/${id}/`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(ppsrData) });
-      if (!res.ok) { const err = await res.json().catch(() => ({})); alert(`Failed to update PPSR: ${JSON.stringify(err)}`); return; }
+      if (!res.ok) { const err = await res.json().catch(() => ({})); alert(`Failed to update PPSR: ${err?.detail || JSON.stringify(err)}`); return false; }
       const data = await res.json();
       const report = data.data || (data.id ? data : null);
       if (report) {
@@ -350,35 +392,57 @@ export function SfcProvider({ children }: { children: React.ReactNode }) {
         if (normalized.status !== 'Draft') {
           setPpsrReports((prev) => (prev.some((p) => p.id === id) ? prev.map((p) => (p.id === id ? normalized : p)) : [normalized, ...prev]));
           setPpsrDrafts((prev) => prev.filter((d) => d.id !== id));
-        } else fetchPpsrDrafts();
+          setPpsrMySubmitted((prev) => (prev.some((p) => p.id === id) ? prev.map((p) => (p.id === id ? normalized : p)) : [normalized, ...prev]));
+          fetchPpsrDrafts();
+          fetchPpsrMySubmitted();
+        } else {
+          fetchPpsrDrafts();
+        }
         triggerAnalyticsInvalidation();
+        return true;
       }
-    } catch {}
+      return false;
+    } catch {
+      alert('Failed to update PPSR report.');
+      return false;
+    }
   };
 
-  const handleSavePpsrDraft = async (draftData: Partial<PpsrReport>) => {
+  const handleSavePpsrDraft = async (draftData: Partial<PpsrReport>): Promise<boolean> => {
     try {
       const res = await authFetch('/api/v1/ppsr/reports/', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(draftData) });
-      if (!res.ok) { const err = await res.json().catch(() => ({})); alert(`Failed to save draft: ${JSON.stringify(err)}`); return; }
-      fetchPpsrDrafts();
-    } catch {}
+      if (!res.ok) { const err = await res.json().catch(() => ({})); alert(`Failed to save draft: ${err?.detail || JSON.stringify(err)}`); return false; }
+      await fetchPpsrDrafts();
+      return true;
+    } catch {
+      alert('Failed to save PPSR draft.');
+      return false;
+    }
   };
 
-  const handleUpdatePpsrDraft = async (id: string, draftData: Partial<PpsrReport>) => {
+  const handleUpdatePpsrDraft = async (id: string, draftData: Partial<PpsrReport>): Promise<boolean> => {
     try {
       const res = await authFetch(`/api/v1/ppsr/reports/${id}/`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(draftData) });
-      if (!res.ok) return;
+      if (!res.ok) { const err = await res.json().catch(() => ({})); alert(`Failed to update draft: ${err?.detail || JSON.stringify(err)}`); return false; }
       if (draftData.status && draftData.status !== 'Draft') {
-        fetchPpsrDrafts();
+        await fetchPpsrDrafts();
         const data = await res.json().catch(() => null);
         const report = data?.data || (data?.id ? data : null);
         if (report) {
           const normalized = normalizePpsrReport(report);
           setPpsrReports((prev) => (prev.some((p) => p.id === id) ? prev.map((p) => (p.id === id ? normalized : p)) : [normalized, ...prev]));
+          setPpsrMySubmitted((prev) => [normalized, ...prev.filter((p) => p.id !== normalized.id)]);
         }
+        await fetchPpsrMySubmitted();
         triggerAnalyticsInvalidation();
-      } else fetchPpsrDrafts();
-    } catch {}
+      } else {
+        await fetchPpsrDrafts();
+      }
+      return true;
+    } catch {
+      alert('Failed to update PPSR draft.');
+      return false;
+    }
   };
 
   const handleDeletePpsrDraft = async (id: string) => {
@@ -431,15 +495,15 @@ export function SfcProvider({ children }: { children: React.ReactNode }) {
   return (
     <SfcContext.Provider
       value={{
-        persona, setPersona, kaizens, drafts, editingDraft, setEditingDraft,
+        persona, setPersona, kaizens, drafts, myKaizens, editingDraft, setEditingDraft,
         redFlags, setRedFlags, fiveSAudits, safetyIncidents, ppsrReports,
-        ppsrMeetings, ppsrDrafts, impactActions, isLoading, openRedflagsCount,
+        ppsrMeetings, ppsrDrafts, ppsrMySubmitted, impactActions, isLoading, openRedflagsCount,
         inspectKaizen, setInspectKaizen, inspectPpsr, setInspectPpsr, toast, setToast,
         handleSaveDraft, handleSubmitKaizen, handleDeleteDraft, handleUpdateKaizen,
         handleAddRedFlag, handleUpdateRedFlag, handleAddFiveSAudit,
         handleAddSafetyIncident, handleUpdateSafetyIncident, handleAddPpsrReport,
         handleUpdatePpsrReport, handleSavePpsrDraft, handleUpdatePpsrDraft,
-        handleDeletePpsrDraft, handleAddPpsrMeeting, handleAddImpactAction,
+        handleDeletePpsrDraft, fetchPpsrMySubmitted, handleAddPpsrMeeting, handleAddImpactAction,
         handleUpdateImpactAction, handleDeleteImpactAction,
       }}
     >

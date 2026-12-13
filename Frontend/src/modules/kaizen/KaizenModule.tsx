@@ -9,7 +9,7 @@ import KaizenProcessFlowchart from './KaizenProcessFlowchart';
 import MyDrafts from './MyDrafts';
 import SubmittedForms from './SubmittedForms';
 import AccessDenied from '../../shared/components/AccessDenied';
-import { Card, PageHeader, Tabs, type TabItem } from '../../ui';
+import { Card, PageHeader } from '../../ui';
 import { Kaizen, PpsrReport, OpenImpactAction } from '../../types';
 import { RoleCategory, KaizenSubTab, canAccessTab } from '../../lib/rbac';
 
@@ -86,34 +86,12 @@ export default function KaizenModule({
     );
   }
 
-  const allTabs: (TabItem & { visible: boolean })[] = [
-    { id: 'dashboard', label: 'Dashboard', visible: canAccessTab(userRole, 'kaizen', 'dashboard') },
-    { id: 'form', label: 'Raise Kaizen form', visible: canAccessTab(userRole, 'kaizen', 'form') },
-    { id: 'drafts', label: 'My drafts', count: drafts.length, visible: canAccessTab(userRole, 'kaizen', 'drafts') },
-    { id: 'submitted', label: 'Submitted forms', count: myKaizens.length, visible: canAccessTab(userRole, 'kaizen', 'submitted') },
-    { id: 'committee', label: 'Committee review', visible: canAccessTab(userRole, 'kaizen', 'committee') },
-    { id: 'list', label: 'Master tracker', visible: canAccessTab(userRole, 'kaizen', 'list') },
-    { id: 'impact-tracker', label: 'Impact tracker', visible: canAccessTab(userRole, 'kaizen', 'impact-tracker') },
-    { id: 'process-flowchart', label: 'Flowchart & standards', visible: canAccessTab(userRole, 'kaizen', 'process-flowchart') },
-  ];
-  const visibleTabs = allTabs.filter((t) => t.visible);
-
   return (
     <div className="space-y-1">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4 space-y-2">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4">
         <PageHeader
           title="Kaizen tracker"
           description="Continuous improvement sheets, draft management, and workflow status tracking."
-        />
-        <Tabs
-          tabs={visibleTabs}
-          value={activeTab}
-          onChange={(tabId) => {
-            if (tabId === 'form') {
-              setEditingDraft(null);
-            }
-            setActiveTab(tabId as KaizenSubTab);
-          }}
         />
       </div>
 

@@ -4,6 +4,7 @@ import PpsrPresentationMode from './PpsrPresentationMode';
 import PpsrMonthlyAwards from './PPSRMonthlyAwards';
 import PpsrReviewBoard from './PpsrReviewBoard';
 import PpsrMyDrafts from './PpsrMyDrafts';
+import PpsrSubmittedForms from './PpsrSubmittedForms';
 import PpsrDashboard from './PpsrDashboard';
 import type { RoleCategory, PpsrSubTab } from '../../lib/rbac';
 import { canAccessPpsrTab } from '../../lib/rbac';
@@ -23,8 +24,8 @@ import { PpsrSystemModals } from './components/system/PpsrSystemModals';
 interface PpsrSystemProps {
   reports: PpsrReport[];
   kaizens?: Kaizen[];
-  onAddReport: (data: Partial<PpsrReport>) => void;
-  onUpdateReport: (id: string, data: Partial<PpsrReport>) => void;
+  onAddReport: (data: Partial<PpsrReport>) => Promise<boolean> | void;
+  onUpdateReport: (id: string, data: Partial<PpsrReport>) => Promise<boolean> | void;
   onUpdateKaizen?: (id: string, data: Partial<Kaizen>) => void;
   activePpsrTab?: PpsrSubTab;
   setActivePpsrTab?: (tab: PpsrSubTab) => void;
@@ -35,8 +36,10 @@ interface PpsrSystemProps {
   onAddMeeting?: (data: Partial<PpsrMeetingLog>) => void;
   userRole?: RoleCategory;
   drafts?: PpsrReport[];
-  onSaveDraft?: (data: Partial<PpsrReport>) => void;
-  onUpdateDraft?: (id: string, data: Partial<PpsrReport>) => void;
+  submittedReports?: PpsrReport[];
+  onRefreshSubmitted?: () => Promise<void> | void;
+  onSaveDraft?: (data: Partial<PpsrReport>) => Promise<boolean> | void;
+  onUpdateDraft?: (id: string, data: Partial<PpsrReport>) => Promise<boolean> | void;
   onDeleteDraft?: (id: string) => void;
 }
 
@@ -53,6 +56,8 @@ export default function PpsrSystem({
   onAddMeeting,
   userRole = 'initiator',
   drafts = [],
+  submittedReports = [],
+  onRefreshSubmitted,
   onSaveDraft,
   onUpdateDraft,
   onDeleteDraft,
@@ -94,6 +99,12 @@ export default function PpsrSystem({
       if (onClearInitialAction) onClearInitialAction();
     } else if (initialAction === 'initiate-ppsr' || initialAction === 'initiate') {
       if (canAccessPpsrTab(resolvedRole, 'initiate')) handleSetTab('initiate');
+      if (onClearInitialAction) onClearInitialAction();
+    } else if (initialAction === 'drafts') {
+      if (canAccessPpsrTab(resolvedRole, 'drafts')) handleSetTab('drafts');
+      if (onClearInitialAction) onClearInitialAction();
+    } else if (initialAction === 'submitted') {
+      if (canAccessPpsrTab(resolvedRole, 'submitted')) handleSetTab('submitted');
       if (onClearInitialAction) onClearInitialAction();
     } else if (initialAction === 'meeting' || initialAction === 'committee') {
       if (canAccessPpsrTab(resolvedRole, 'meeting')) handleSetTab('meeting');
@@ -295,8 +306,12 @@ export default function PpsrSystem({
                 onClick={() => {
                   if (wizard.formStep > 1) {
                     wizard.setFormStep(wizard.formStep - 1);
-                  } else {
+                  } else if (canAccessPpsrTab(resolvedRole, 'submitted')) {
+                    handleSetTab('submitted');
+                  } else if (canAccessPpsrTab(resolvedRole, 'register')) {
                     handleSetTab('register');
+                  } else {
+                    handleSetTab('dashboard');
                   }
                 }}
               >
@@ -353,6 +368,21 @@ export default function PpsrSystem({
         />
       )}
 
+      {currentTab === 'submitted' && canAccessPpsrTab(resolvedRole, 'submitted') && (
+        <PpsrSubmittedForms
+          submittedReports={submittedReports}
+          draftsCount={drafts.length}
+          onInspectReport={onInspectReport}
+          onPresentReport={(r) => setPresentingReport(r)}
+          onRefresh={onRefreshSubmitted}
+          onOpenDrafts={() => handleSetTab('drafts')}
+          onStartNew={() => {
+            wizard.resetFormState();
+            handleSetTab('initiate');
+          }}
+        />
+      )}
+
       {currentTab === 'meeting' && canAccessPpsrTab(resolvedRole, 'meeting') && (
         <PpsrReviewBoard
           reports={reports}
@@ -368,6 +398,7 @@ export default function PpsrSystem({
       {presentingReport && (
         <PpsrPresentationMode
           report={presentingReport}
+          canReview={canAccessPpsrTab(resolvedRole, 'meeting')}
           onClose={() => setPresentingReport(null)}
           onUpdateReport={onUpdateReport}
           onOpenEditMode={(report) => metrics.handleStartEditingReport(report)}

@@ -7,7 +7,7 @@ import { Badge, Button, Card, Table, TableEmpty, Td, Th, Tr } from '../../../../
 function rowStripe(k: Kaizen): 'ok' | 'danger' | 'warn' | undefined {
   if (k.status === 'Rejected') return 'danger';
   if (k.status === 'Pending') return 'warn';
-  if (k.status === 'Approved' || k.status === 'Good Point') return 'ok';
+  if (k.status === 'Approved' || k.status === 'Good Point' || k.status === 'Closed') return 'ok';
   return undefined;
 }
 

@@ -16,6 +16,7 @@ export const PPSR_PRESENTATION_STEPS = [
 
 interface PpsrPresentationSidebarProps {
   report: PpsrReport;
+  canReview?: boolean;
   currentStep: number;
   setCurrentStep: (s: number) => void;
   activeLeftTab: 'steps' | 'feedback';
@@ -39,6 +40,7 @@ interface PpsrPresentationSidebarProps {
 
 export function PpsrPresentationSidebar({
   report,
+  canReview = true,
   currentStep,
   setCurrentStep,
   activeLeftTab,
@@ -172,101 +174,105 @@ export function PpsrPresentationSidebar({
               );
             })}
 
-            <div className="mt-4 pt-4 border-t border-line space-y-2 px-1">
-              <span className="text-xs font-medium text-ink-muted block">
-                Quick committee decision
-              </span>
-              <div className="grid grid-cols-3 gap-1.5">
-                <Button
-                  type="button"
-                  size="sm"
-                  variant={decision === 'Approved' ? 'primary' : 'secondary'}
-                  onClick={() => handleSaveDecision('Approved')}
-                >
-                  Approve
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant={decision === 'Re-work Needed' ? 'danger' : 'secondary'}
-                  onClick={() => handleSaveDecision('Re-work Needed')}
-                >
-                  Re-work
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant={decision === 'In Review' ? 'primary' : 'secondary'}
-                  onClick={() => handleSaveDecision('In Review')}
-                >
-                  Hold
-                </Button>
+            {canReview && (
+              <div className="mt-4 pt-4 border-t border-line space-y-2 px-1">
+                <span className="text-xs font-medium text-ink-muted block">
+                  Quick committee decision
+                </span>
+                <div className="grid grid-cols-3 gap-1.5">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={decision === 'Approved' ? 'primary' : 'secondary'}
+                    onClick={() => handleSaveDecision('Approved')}
+                  >
+                    Approve
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={decision === 'Re-work Needed' ? 'danger' : 'secondary'}
+                    onClick={() => handleSaveDecision('Re-work Needed')}
+                  >
+                    Re-work
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={decision === 'In Review' ? 'primary' : 'secondary'}
+                    onClick={() => handleSaveDecision('In Review')}
+                  >
+                    Hold
+                  </Button>
+                </div>
               </div>
-            </div>
+            )}
           </div>
         )}
 
         {activeLeftTab === 'feedback' && (
           <div className="space-y-4">
-            <Card padding="md" className="bg-sunken">
-              <form onSubmit={handleAddFeedback} className="space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold text-ink">
-                    Log feedback for step 0{currentStep}
-                  </span>
-                  <Badge tone="info" className="tabular-nums">
-                    Slide {currentStep}
-                  </Badge>
-                </div>
+            {canReview && (
+              <Card padding="md" className="bg-sunken">
+                <form onSubmit={handleAddFeedback} className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-semibold text-ink">
+                      Log feedback for step 0{currentStep}
+                    </span>
+                    <Badge tone="info" className="tabular-nums">
+                      Slide {currentStep}
+                    </Badge>
+                  </div>
 
-                <Field label="Reviewer name / role">
-                  <Input
-                    type="text"
-                    value={reviewerName}
-                    onChange={(e) => setReviewerName(e.target.value)}
-                    placeholder="e.g. Quality Manager"
-                  />
-                </Field>
+                  <Field label="Reviewer name / role">
+                    <Input
+                      type="text"
+                      value={reviewerName}
+                      onChange={(e) => setReviewerName(e.target.value)}
+                      placeholder="e.g. Quality Manager"
+                    />
+                  </Field>
 
-                <Field label="Feedback classification">
-                  <Select
-                    value={feedbackType}
-                    onChange={(e) => setFeedbackType(e.target.value as any)}
+                  <Field label="Feedback classification">
+                    <Select
+                      value={feedbackType}
+                      onChange={(e) => setFeedbackType(e.target.value as any)}
+                    >
+                      <option value="revision_needed">Revision needed / Correction</option>
+                      <option value="clarification">Clarification / Question</option>
+                      <option value="approved">Step approved / Good</option>
+                      <option value="general">General suggestion</option>
+                    </Select>
+                  </Field>
+
+                  <Field label="Correction / Comment">
+                    <Textarea
+                      rows={3}
+                      value={commentText}
+                      onChange={(e) => setCommentText(e.target.value)}
+                      placeholder="Enter specific feedback or required changes..."
+                    />
+                  </Field>
+
+                  <Button
+                    type="submit"
+                    variant="primary"
+                    size="sm"
+                    icon={Plus}
+                    disabled={!commentText.trim()}
+                    className="w-full justify-center"
                   >
-                    <option value="revision_needed">Revision needed / Correction</option>
-                    <option value="clarification">Clarification / Question</option>
-                    <option value="approved">Step approved / Good</option>
-                    <option value="general">General suggestion</option>
-                  </Select>
-                </Field>
+                    Save committee note
+                  </Button>
 
-                <Field label="Correction / Comment">
-                  <Textarea
-                    rows={3}
-                    value={commentText}
-                    onChange={(e) => setCommentText(e.target.value)}
-                    placeholder="Enter specific feedback or required changes..."
-                  />
-                </Field>
-
-                <Button
-                  type="submit"
-                  variant="primary"
-                  size="sm"
-                  icon={Plus}
-                  disabled={!commentText.trim()}
-                  className="w-full justify-center"
-                >
-                  Save committee note
-                </Button>
-
-                {feedbackSuccessMsg && (
-                  <p className="text-xs text-ok-ink font-medium text-center">
-                    {feedbackSuccessMsg}
-                  </p>
-                )}
-              </form>
-            </Card>
+                  {feedbackSuccessMsg && (
+                    <p className="text-xs text-ok-ink font-medium text-center">
+                      {feedbackSuccessMsg}
+                    </p>
+                  )}
+                </form>
+              </Card>
+            )}
 
             <div className="space-y-2">
               <span className="text-xs font-medium text-ink-muted block px-1 tabular-nums">
@@ -306,7 +312,7 @@ export function PpsrPresentationSidebar({
         )}
       </div>
 
-      {onOpenEditMode && (
+      {canReview && onOpenEditMode && (
         <div className="p-3 bg-sunken border-t border-line shrink-0">
           <Button
             type="button"
