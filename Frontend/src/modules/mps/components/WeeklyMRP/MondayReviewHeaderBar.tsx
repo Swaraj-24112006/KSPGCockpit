@@ -22,6 +22,7 @@ import {
 import { Badge, Banner, Button, Card, Input } from '../../../../ui';
 import { UserRole, VendorDeliverySchedule, WeekDefinition } from '../../types';
 import { MonthSelect, TodayButton } from '../PeriodControls';
+import { formatMiniFactoryLabel } from '../../utils/lineCapacityEngine';
 import { findWeekForDate, todayISO } from '../../utils/dateContext';
 import { HistoryDrawerFilter } from './HistoryDrawer';
 import {
@@ -214,7 +215,7 @@ export const MondayReviewHeaderBar: React.FC<MondayReviewHeaderBarProps> = ({
             >
               {miniFactories.map((mf) => (
                 <option key={mf} value={mf}>
-                  {mf === 'ALL' ? 'All divisions' : mf.replace(/_/g, ' ')}
+                  {mf === 'ALL' ? 'All mini-factories' : formatMiniFactoryLabel(mf)}
                 </option>
               ))}
             </select>

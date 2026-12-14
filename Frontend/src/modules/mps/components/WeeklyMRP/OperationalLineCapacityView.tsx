@@ -16,6 +16,12 @@ import {
 } from '../../types';
 import { LineCapacityHeaderAndForecast } from './LineCapacityHeaderAndForecast';
 import { LineCapacityCard } from './LineCapacityCard';
+import {
+  canonicalMiniFactoryKey,
+  formatMiniFactoryLabel,
+  matchesMiniFactoryFilter,
+  normalizeMiniFactoryName
+} from '../../utils/lineCapacityEngine';
 
 interface OperationalLineCapacityViewProps {
   capacityResult: LineCapacityWeekResult;
@@ -66,38 +72,77 @@ export const OperationalLineCapacityView: React.FC<OperationalLineCapacityViewPr
   const shiftsLimitPerDay = capacityResult.config.shiftsPerDay || 3;
 
   const miniFactories = useMemo(() => {
-    const map = new Map<string, { name: string; count: number; overLimit: number }>();
+    const map = new Map<string, { key: string; name: string; label: string; count: number; overLimit: number }>();
     capacityResult.lines.forEach((line) => {
-      const mf = line.miniFactory || 'Pumps_Division';
-      const entry = map.get(mf) || { name: mf, count: 0, overLimit: 0 };
+      const mf = normalizeMiniFactoryName(line.miniFactory);
+      const key = canonicalMiniFactoryKey(mf);
+      const entry = map.get(key) || {
+        key,
+        name: mf,
+        label: formatMiniFactoryLabel(mf),
+        count: 0,
+        overLimit: 0
+      };
       entry.count += 1;
       if (line.requiredShiftsPerDay > shiftsLimitPerDay) {
         entry.overLimit += 1;
       }
-      map.set(mf, entry);
+      map.set(key, entry);
     });
-    return Array.from(map.values()).sort((a, b) => a.name.localeCompare(b.name));
+    const all = Array.from(map.values());
+    const assigned = all
+      .filter((e) => e.key !== 'unassigned')
+      .sort((a, b) => a.label.localeCompare(b.label, undefined, { numeric: true }));
+    const unassigned = all.find((e) => e.key === 'unassigned');
+    return unassigned ? [...assigned, unassigned] : assigned;
   }, [capacityResult.lines, shiftsLimitPerDay]);
 
   const activeMiniFactory =
     selectedMiniFactory === 'ALL' ||
-    miniFactories.some((mf) => mf.name === selectedMiniFactory)
+    miniFactories.some((mf) => canonicalMiniFactoryKey(mf.name) === canonicalMiniFactoryKey(selectedMiniFactory))
       ? selectedMiniFactory
       : 'ALL';
 
+  const scopedByFactoryLines = useMemo(
+    () =>
+      capacityResult.lines.filter((line) =>
+        matchesMiniFactoryFilter(line.miniFactory, activeMiniFactory)
+      ),
+    [capacityResult.lines, activeMiniFactory]
+  );
+
   const visibleLines = useMemo(() => {
-    return capacityResult.lines.filter((line) => {
-      const matchesMf =
-        activeMiniFactory === 'ALL' || (line.miniFactory || 'Pumps_Division') === activeMiniFactory;
-      const matchesStatus = statusFilter === 'ALL' || line.criticality === statusFilter;
-      return matchesMf && matchesStatus;
-    });
-  }, [capacityResult.lines, activeMiniFactory, statusFilter]);
+    return scopedByFactoryLines.filter(
+      (line) => statusFilter === 'ALL' || line.criticality === statusFilter
+    );
+  }, [scopedByFactoryLines, statusFilter]);
+
+  const scopedTotals = useMemo(() => {
+    const totalReqHours =
+      Math.round(scopedByFactoryLines.reduce((s, l) => s + l.totalRequiredHours, 0) * 100) / 100;
+    const totalAvailHours =
+      Math.round(scopedByFactoryLines.reduce((s, l) => s + l.availableHours, 0) * 100) / 100;
+    return {
+      totalLines: scopedByFactoryLines.length,
+      lowLinesCount: scopedByFactoryLines.filter((l) => l.criticality === 'LOW').length,
+      mediumLinesCount: scopedByFactoryLines.filter((l) => l.criticality === 'MEDIUM').length,
+      criticalLinesCount: scopedByFactoryLines.filter((l) => l.criticality === 'CRITICAL').length,
+      totalGrossTarget: scopedByFactoryLines.reduce((s, l) => s + l.totalBalanceQty, 0),
+      totalRequiredHours: totalReqHours,
+      totalAvailableHours: totalAvailHours,
+      totalRequiredShifts:
+        Math.round(scopedByFactoryLines.reduce((s, l) => s + l.totalRequiredShifts, 0) * 100) / 100,
+      totalAvailableShifts:
+        Math.round(scopedByFactoryLines.reduce((s, l) => s + l.availableShifts, 0) * 100) / 100,
+      overallUtilizationPct:
+        totalAvailHours > 0 ? Math.round((totalReqHours / totalAvailHours) * 10000) / 100 : 0
+    };
+  }, [scopedByFactoryLines]);
 
   const overThreeShiftsLines = useMemo(
     () =>
-      capacityResult.lines.filter((line) => line.requiredShiftsPerDay > shiftsLimitPerDay),
-    [capacityResult.lines, shiftsLimitPerDay]
+      scopedByFactoryLines.filter((line) => line.requiredShiftsPerDay > shiftsLimitPerDay),
+    [scopedByFactoryLines, shiftsLimitPerDay]
   );
 
   const hasDefinedWeeks = capacityResult.hasDefinedWeeks ?? monthWeeks.length > 0;
@@ -136,20 +181,20 @@ export const OperationalLineCapacityView: React.FC<OperationalLineCapacityViewPr
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <Stat
           label="Active production lines"
-          value={capacityResult.totals.totalLines}
-          hint={`${capacityResult.totals.lowLinesCount} low · ${capacityResult.totals.mediumLinesCount} med · ${capacityResult.totals.criticalLinesCount} crit`}
+          value={scopedTotals.totalLines}
+          hint={`${scopedTotals.lowLinesCount} low · ${scopedTotals.mediumLinesCount} med · ${scopedTotals.criticalLinesCount} crit`}
         />
 
         <Stat
           label="Weekly gross demand"
-          value={capacityResult.totals.totalGrossTarget.toLocaleString()}
+          value={scopedTotals.totalGrossTarget.toLocaleString()}
           hint={`FGs across ${capacityResult.week.weekLabel}`}
         />
 
         <Stat
           label="Required / available hours"
-          value={`${capacityResult.totals.totalRequiredHours.toLocaleString()} / ${capacityResult.totals.totalAvailableHours.toLocaleString()} h`}
-          hint={`Overall load: ${capacityResult.totals.overallUtilizationPct}% (${capacityResult.totals.totalRequiredShifts} / ${capacityResult.totals.totalAvailableShifts} shifts)`}
+          value={`${scopedTotals.totalRequiredHours.toLocaleString()} / ${scopedTotals.totalAvailableHours.toLocaleString()} h`}
+          hint={`Overall load: ${scopedTotals.overallUtilizationPct}% (${scopedTotals.totalRequiredShifts} / ${scopedTotals.totalAvailableShifts} shifts)`}
         />
 
         <Stat
@@ -179,10 +224,10 @@ export const OperationalLineCapacityView: React.FC<OperationalLineCapacityViewPr
           </Button>
 
           {miniFactories.map((mf) => {
-            const active = activeMiniFactory === mf.name;
+            const active = canonicalMiniFactoryKey(activeMiniFactory) === mf.key && activeMiniFactory !== 'ALL';
             return (
               <Button
-                key={mf.name}
+                key={mf.key}
                 type="button"
                 role="tab"
                 aria-selected={active}
@@ -190,7 +235,7 @@ export const OperationalLineCapacityView: React.FC<OperationalLineCapacityViewPr
                 size="sm"
                 onClick={() => setSelectedMiniFactory(mf.name)}
               >
-                <span>{mf.name.replace(/_/g, ' ')}</span>
+                <span>{mf.label}</span>
                 <span className="tabular-nums opacity-80">({mf.count})</span>
                 {mf.overLimit > 0 && <Badge tone="danger">{mf.overLimit}</Badge>}
               </Button>

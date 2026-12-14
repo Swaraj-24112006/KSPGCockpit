@@ -75,7 +75,7 @@ export const MpsViewSwitch: React.FC<MpsViewSwitchProps> = ({ state }) => {
           setSelectedMonth={handleSelectMonth}
           weeks={weeksForUi}
           monthlyPlans={monthlyPlans}
-          boms={boms}
+          boms={lineCapacity.enrichedBoms}
           vendorBuyers={vendorBuyers}
           mb51List={mb51List}
           stockList={stockList}
@@ -94,7 +94,7 @@ export const MpsViewSwitch: React.FC<MpsViewSwitchProps> = ({ state }) => {
         <MondayReviewCockpit
           monthlyPlans={monthlyPlans}
           weeks={weeksForUi}
-          boms={boms}
+          boms={lineCapacity.enrichedBoms}
           vendorBuyers={vendorBuyers}
           mb51List={mb51List}
           stockList={stockList}
@@ -133,7 +133,7 @@ export const MpsViewSwitch: React.FC<MpsViewSwitchProps> = ({ state }) => {
           onSelectWeek={setSelectedWeekId}
           weeks={weeksForUi}
           monthlyPlans={monthlyPlans}
-          boms={boms}
+          boms={lineCapacity.enrichedBoms}
           vendorBuyers={vendorBuyers}
           mb51List={mb51List}
           stockList={stockList}
@@ -149,7 +149,7 @@ export const MpsViewSwitch: React.FC<MpsViewSwitchProps> = ({ state }) => {
         <PerformanceDashboard
           monthlyPlans={monthlyPlans}
           weeks={weeksForUi}
-          boms={boms}
+          boms={lineCapacity.enrichedBoms}
           vendorBuyers={vendorBuyers}
           mb51List={mb51List}
           stockList={stockList}
@@ -315,6 +315,7 @@ export const MpsViewSwitch: React.FC<MpsViewSwitchProps> = ({ state }) => {
           onUpdateCapacityMasters={lineCapacity.setCapacityMasters}
           capacityConfig={lineCapacity.capacityConfig}
           onUpdateCapacityConfig={lineCapacity.setCapacityConfig}
+          onRefreshCapacity={lineCapacity.refresh}
           canManage={permissions.canManageLineCapacity}
         />
       )}

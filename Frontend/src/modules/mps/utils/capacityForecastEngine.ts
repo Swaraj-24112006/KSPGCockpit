@@ -186,7 +186,7 @@ export function computeCapacityForecast(
       const miniFactory =
         (cap?.miniFactory || hdr?.miniFactory || '').trim() ||
         miniFactoryByLine.get(lineName) ||
-        'Pumps_Division';
+        'Unassigned';
       if (lineName !== 'Unassigned' && !miniFactoryByLine.has(lineName)) {
         miniFactoryByLine.set(lineName, miniFactory);
       }
@@ -258,7 +258,7 @@ export function computeCapacityForecast(
 
       cells.push({
         line: lineName,
-        miniFactory: miniFactoryByLine.get(lineName) || 'Pumps_Division',
+        miniFactory: miniFactoryByLine.get(lineName) || 'Unassigned',
         weekId: wk.id,
         month: wk.month,
         weekNo: wk.weekNo,

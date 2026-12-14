@@ -21,6 +21,7 @@ interface LineCapacityMasterManagerProps {
   onUpdateCapacityMasters?: (items: LineCapacityMasterItem[]) => void;
   capacityConfig?: LineCapacityConfigState;
   onUpdateCapacityConfig?: (cfg: LineCapacityConfigState) => void;
+  onRefreshCapacity?: () => Promise<void> | void;
   canManage?: boolean;
 }
 
@@ -28,12 +29,14 @@ export const LineCapacityMasterManager: React.FC<LineCapacityMasterManagerProps>
   onUpdateCapacityMasters,
   capacityConfig,
   onUpdateCapacityConfig,
+  onRefreshCapacity,
   canManage = true
 }) => {
   const m = useLineCapacityMaster({
     onUpdateCapacityMasters,
     capacityConfig,
     onUpdateCapacityConfig,
+    onRefreshCapacity,
     canManage
   });
 
@@ -133,7 +136,7 @@ export const LineCapacityMasterManager: React.FC<LineCapacityMasterManagerProps>
                   m.setIsUploadModalOpen(true);
                 }}
               >
-                Upload CSV
+                Upload Excel / CSV
               </Button>
             )}
 
@@ -185,6 +188,23 @@ export const LineCapacityMasterManager: React.FC<LineCapacityMasterManagerProps>
                 className="pl-9"
               />
             </div>
+
+            <Select
+              id="capacity-mf-filter"
+              value={m.miniFactoryFilter}
+              onChange={(e) => {
+                m.setMiniFactoryFilter(e.target.value);
+                m.setLineFilter('ALL');
+              }}
+              className="w-auto min-w-[190px]"
+            >
+              <option value="ALL">All mini-factories ({m.uniqueMiniFactories.length})</option>
+              {m.uniqueMiniFactories.map((mf) => (
+                <option key={mf.key} value={mf.value}>
+                  {mf.label}
+                </option>
+              ))}
+            </Select>
 
             <Select
               id="capacity-line-filter"

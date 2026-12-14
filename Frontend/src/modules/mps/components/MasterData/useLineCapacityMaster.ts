@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import * as XLSX from 'xlsx';
 import { LineCapacityConfigState, LineCapacityMasterItem } from '../../types';
 import lineCapacityService, {
   LineCapacityMasterDTO,
@@ -8,6 +9,7 @@ import lineCapacityService, {
 } from '../../services/lineCapacityService';
 import fgHeaderService, { FGHeaderDTO } from '../../services/fgHeaderService';
 import { ApiError } from '../../services/api';
+import { extractUniqueMiniFactories, matchesMiniFactoryFilter } from '../../utils/lineCapacityEngine';
 
 function downloadBlobFile(blob: Blob, fileName: string) {
   const url = URL.createObjectURL(blob);
@@ -24,9 +26,16 @@ export function useLineCapacityMaster(params: {
   onUpdateCapacityMasters?: (items: LineCapacityMasterItem[]) => void;
   capacityConfig?: LineCapacityConfigState;
   onUpdateCapacityConfig?: (cfg: LineCapacityConfigState) => void;
+  onRefreshCapacity?: () => Promise<void> | void;
   canManage: boolean;
 }) {
-  const { onUpdateCapacityMasters, capacityConfig, onUpdateCapacityConfig, canManage } = params;
+  const {
+    onUpdateCapacityMasters,
+    capacityConfig,
+    onUpdateCapacityConfig,
+    onRefreshCapacity,
+    canManage
+  } = params;
 
   const [apiData, setApiData] = useState<LineCapacityMasterDTO[]>([]);
   const [allRecords, setAllRecords] = useState<LineCapacityMasterDTO[]>([]);
@@ -41,6 +50,7 @@ export function useLineCapacityMaster(params: {
   const [totalCount, setTotalCount] = useState(0);
 
   const [searchTerm, setSearchTerm] = useState('');
+  const [miniFactoryFilter, setMiniFactoryFilter] = useState<string>('ALL');
   const [lineFilter, setLineFilter] = useState<string>('ALL');
 
   const [inlineEditFg, setInlineEditFg] = useState<string | null>(null);
@@ -121,6 +131,7 @@ export function useLineCapacityMaster(params: {
       try {
         const filters: Record<string, string> = { page: String(page) };
         if (searchTerm.trim()) filters.search = searchTerm.trim();
+        if (miniFactoryFilter !== 'ALL') filters.mini_factory = miniFactoryFilter;
         if (lineFilter !== 'ALL') filters.line = lineFilter;
 
         const res = await lineCapacityService.list(filters);
@@ -135,7 +146,7 @@ export function useLineCapacityMaster(params: {
         setLoading(false);
       }
     },
-    [searchTerm, lineFilter]
+    [searchTerm, miniFactoryFilter, lineFilter]
   );
 
   useEffect(() => {
@@ -148,13 +159,20 @@ export function useLineCapacityMaster(params: {
     fgHeaderService.listAll().then(setFgOptions).catch(() => {});
   }, [fetchAllAndSync, fetchConfig]);
 
+  const uniqueMiniFactories = useMemo(
+    () => extractUniqueMiniFactories(allRecords.map((r) => r.mini_factory)),
+    [allRecords]
+  );
+
   const uniqueLines = useMemo(() => {
     const set = new Set<string>();
     allRecords.forEach((r) => {
-      if (r.line) set.add(r.line);
+      if (r.line && matchesMiniFactoryFilter(r.mini_factory, miniFactoryFilter)) {
+        set.add(r.line);
+      }
     });
     return Array.from(set).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
-  }, [allRecords]);
+  }, [allRecords, miniFactoryFilter]);
 
   const lineSummaries = useMemo(() => {
     const map = new Map<
@@ -235,6 +253,7 @@ export function useLineCapacityMaster(params: {
       setSuccessMsg(`Updated capacity rate for ${fgCode}.`);
       cancelInlineEdit();
       await Promise.all([fetchRates(currentPage), fetchAllAndSync()]);
+      await onRefreshCapacity?.();
     } catch (err: unknown) {
       const apiErr = err as ApiError;
       setError(apiErr?.message || `Failed to update ${fgCode}.`);
@@ -276,6 +295,7 @@ export function useLineCapacityMaster(params: {
           : `Applied ${targetEff}% efficiency across ${fgCodes.length} FG(s) on ${line}.`
       );
       await Promise.all([fetchRates(currentPage), fetchAllAndSync()]);
+      await onRefreshCapacity?.();
     } catch (err: unknown) {
       const apiErr = err as ApiError;
       setError(apiErr?.message || `Failed to update efficiency for ${line}.`);
@@ -363,6 +383,7 @@ export function useLineCapacityMaster(params: {
       setIsAddModalOpen(false);
       setAddForm({ fg_code: '', max_output_per_hr: '100', efficiency: '' });
       await Promise.all([fetchRates(1), fetchAllAndSync()]);
+      await onRefreshCapacity?.();
     } catch (err: unknown) {
       const apiErr = err as ApiError;
       setError(apiErr?.message || 'Failed to add capacity record.');
@@ -381,6 +402,7 @@ export function useLineCapacityMaster(params: {
       await lineCapacityService.delete(row.fg_code);
       setSuccessMsg(`Deleted capacity record for ${row.fg_code}.`);
       await Promise.all([fetchRates(currentPage), fetchAllAndSync()]);
+      await onRefreshCapacity?.();
     } catch (err: unknown) {
       const apiErr = err as ApiError;
       setError(apiErr?.message || `Failed to delete ${row.fg_code}.`);
@@ -394,13 +416,31 @@ export function useLineCapacityMaster(params: {
     setUploading(true);
     setError(null);
     try {
-      const res = await lineCapacityService.uploadCSV(uploadFile);
+      let fileToUpload = uploadFile;
+      if (uploadFile.name.toLowerCase().endsWith('.xls')) {
+        const buffer = await uploadFile.arrayBuffer();
+        const workbook = XLSX.read(buffer, { type: 'array' });
+        const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+        const csvText = XLSX.utils.sheet_to_csv(firstSheet);
+        fileToUpload = new File(
+          [csvText],
+          uploadFile.name.replace(/\.xls$/i, '.csv'),
+          { type: 'text/csv' }
+        );
+      }
+
+      const res = await lineCapacityService.uploadCSV(fileToUpload);
       setUploadResult(res);
       setSuccessMsg(`Imported ${res.imported_rows} line capacity record(s).`);
-      await Promise.all([fetchRates(1), fetchAllAndSync()]);
+      await Promise.all([
+        fetchRates(1),
+        fetchAllAndSync(),
+        fgHeaderService.listAll().then(setFgOptions).catch(() => {})
+      ]);
+      await onRefreshCapacity?.();
     } catch (err: unknown) {
       const apiErr = err as ApiError;
-      setError(apiErr?.message || 'Failed to upload line capacity CSV.');
+      setError(apiErr?.message || 'Failed to upload line capacity file.');
     } finally {
       setUploading(false);
     }
@@ -422,6 +462,7 @@ export function useLineCapacityMaster(params: {
     try {
       const filters: Record<string, string> = {};
       if (searchTerm.trim()) filters.search = searchTerm.trim();
+      if (miniFactoryFilter !== 'ALL') filters.mini_factory = miniFactoryFilter;
       if (lineFilter !== 'ALL') filters.line = lineFilter;
       const blob = await lineCapacityService.exportCSV(filters);
       downloadBlobFile(blob, `line_capacity_master_${new Date().toISOString().slice(0, 10)}.csv`);
@@ -435,6 +476,7 @@ export function useLineCapacityMaster(params: {
     apiData,
     fgOptions,
     availableFgsToAdd,
+    uniqueMiniFactories,
     uniqueLines,
     lineSummaries,
     loading,
@@ -448,6 +490,8 @@ export function useLineCapacityMaster(params: {
     totalCount,
     searchTerm,
     setSearchTerm,
+    miniFactoryFilter,
+    setMiniFactoryFilter,
     lineFilter,
     setLineFilter,
     inlineEditFg,

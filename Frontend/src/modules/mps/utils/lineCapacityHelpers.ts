@@ -36,6 +36,56 @@ export function normalizeCapacityLineName(rawLine?: string): string {
   return LEGACY_LINE_ALIASES[cleaned.toUpperCase()] || cleaned;
 }
 
+export function normalizeMiniFactoryName(rawMf?: string | null): string {
+  const cleaned = (rawMf || '').trim().replace(/\s+/g, ' ');
+  return cleaned || 'Unassigned';
+}
+
+export function canonicalMiniFactoryKey(rawMf?: string | null): string {
+  const cleaned = normalizeMiniFactoryName(rawMf);
+  if (cleaned.toLowerCase() === 'unassigned') return 'unassigned';
+  return cleaned.toLowerCase().replace(/[\s_-]+/g, '');
+}
+
+export function formatMiniFactoryLabel(rawMf?: string | null): string {
+  return normalizeMiniFactoryName(rawMf).replace(/_/g, ' ');
+}
+
+export function extractUniqueMiniFactories(
+  rawValues: Array<string | undefined | null>
+): Array<{ value: string; label: string; key: string }> {
+  const byKey = new Map<string, { value: string; label: string; key: string }>();
+
+  rawValues.forEach((raw) => {
+    const normalized = normalizeMiniFactoryName(raw);
+    const key = canonicalMiniFactoryKey(normalized);
+    if (!key) return;
+    if (!byKey.has(key)) {
+      byKey.set(key, {
+        value: normalized,
+        label: formatMiniFactoryLabel(normalized),
+        key
+      });
+    }
+  });
+
+  const allEntries = Array.from(byKey.values());
+  const assignedEntries = allEntries.filter((e) => e.key !== 'unassigned');
+  const unassignedEntry = allEntries.find((e) => e.key === 'unassigned');
+
+  assignedEntries.sort((a, b) => a.label.localeCompare(b.label, undefined, { numeric: true }));
+  // Only expose Unassigned as a filter category when there are both assigned/unassigned or unassigned-only data
+  return unassignedEntry ? [...assignedEntries, unassignedEntry] : assignedEntries;
+}
+
+export function matchesMiniFactoryFilter(
+  itemMiniFactory: string | undefined | null,
+  selectedFilter: string
+): boolean {
+  if (!selectedFilter || selectedFilter === 'ALL') return true;
+  return canonicalMiniFactoryKey(itemMiniFactory) === canonicalMiniFactoryKey(selectedFilter);
+}
+
 export function resolveEfficiencyRatio(
   itemEfficiency: number | null | undefined,
   configDefault: number = 0.8

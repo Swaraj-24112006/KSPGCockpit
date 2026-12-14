@@ -43,6 +43,7 @@ import {
   discoverMiniFactories,
   filterCockpitItems
 } from './mondayReviewActions';
+import { matchesMiniFactoryFilter } from '../../utils/lineCapacityEngine';
 
 export const useMondayReviewCockpit = ({
   monthlyPlans,
@@ -179,13 +180,18 @@ export const useMondayReviewCockpit = ({
   };
 
   const miniFactories = discoverMiniFactories(cockpit.cockpitItems, capacityResult?.lines || []);
+  const activeMiniFactory =
+    selectedMiniFactory === 'ALL' ||
+    miniFactories.some((mf) => mf !== 'ALL' && matchesMiniFactoryFilter(mf, selectedMiniFactory))
+      ? selectedMiniFactory
+      : 'ALL';
   const {
     filteredCapacityLines,
     lineCapacityByName,
     capacityFgByCode,
     materialDelayedLinesCount,
     capacityAlertCount
-  } = buildCapacityLookups(capacityResult?.lines || [], selectedMiniFactory);
+  } = buildCapacityLookups(capacityResult?.lines || [], activeMiniFactory);
 
   const toggleFGExpand = (fgCode: string) => {
     setExpandedFGMap((prev) => ({ ...prev, [fgCode]: !prev[fgCode] }));
@@ -199,7 +205,7 @@ export const useMondayReviewCockpit = ({
   };
 
   const filteredCockpitItems = filterCockpitItems(cockpit.cockpitItems, {
-    selectedMiniFactory,
+    selectedMiniFactory: activeMiniFactory,
     horizonFilter,
     criticalityFilter,
     vendorHeatmapFilter,
@@ -393,7 +399,7 @@ export const useMondayReviewCockpit = ({
     currentRoleDef,
     selectedWeekId,
     setSelectedWeekId,
-    selectedMiniFactory,
+    selectedMiniFactory: activeMiniFactory,
     setSelectedMiniFactory,
     criticalityFilter,
     setCriticalityFilter,

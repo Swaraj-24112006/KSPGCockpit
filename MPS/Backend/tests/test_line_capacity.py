@@ -234,7 +234,7 @@ class TestLineCapacityMaster:
         assert export_res.status_code == status.HTTP_200_OK
         export_text = b''.join(export_res.streaming_content).decode('utf-8')
         parsed_export = list(csv.reader(io.StringIO(export_text)))
-        assert parsed_export[0] == ['Lines', 'Part no.', 'Description', 'Output/Hr', 'Line Efficiency']
+        assert parsed_export[0] == ['MF', 'Lines', 'Part no.', 'Description', 'Output/Hr', 'Line Efficiency']
         assert len(parsed_export) == 4  # header + 3 rows
 
         # Template download check
@@ -242,8 +242,48 @@ class TestLineCapacityMaster:
         assert tpl_res.status_code == status.HTTP_200_OK
         tpl_text = b''.join(tpl_res.streaming_content).decode('utf-8')
         parsed_tpl = list(csv.reader(io.StringIO(tpl_text)))
-        assert parsed_tpl[0] == ['Lines', 'Part no.', 'Description', 'Output/Hr', 'Line Efficiency']
+        assert parsed_tpl[0] == ['MF', 'Lines', 'Part no.', 'Description', 'Output/Hr', 'Line Efficiency']
         assert len(parsed_tpl) >= 2
+
+    def test_excel_xlsx_upload_with_mf_column_and_factory_filter(self, api_client):
+        import openpyxl
+
+        wb = openpyxl.Workbook()
+        ws = wb.active
+        ws.append(['MF', 'Lines', 'Part no.', 'Description', 'Output/Hr', 'Line Efficiency'])
+        ws.append(['MF-1', 'Line-1', '7.06496.03.0', 'Panther VP', 120, 85])
+        ws.append(['MF-2', 'Line-2', '7.09629.01.0', 'FAM-B VOP', 95, None])
+        ws.append(['Pumps_Division', 'A-OIL2', '7.08437.01.0', 'OP BR10', 80, 90])
+
+        buf = io.BytesIO()
+        wb.save(buf)
+        buf.seek(0)
+
+        xlsx_file = SimpleUploadedFile(
+            'capacity_with_mf.xlsx',
+            buf.getvalue(),
+            content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        )
+
+        upload_res = api_client.post(
+            '/api/capacity/master/upload-csv/',
+            data={'file': xlsx_file},
+            format='multipart',
+            HTTP_X_MPS_ROLE='production',
+        )
+        assert upload_res.status_code == status.HTTP_201_CREATED, upload_res.data
+        assert upload_res.json()['imported_rows'] == 3
+        assert upload_res.json()['error_rows'] == 0
+
+        mf1_res = api_client.get('/api/capacity/master/?paginate=false&mini_factory=mf-1')
+        assert mf1_res.status_code == status.HTTP_200_OK
+        assert [r['fg_code'] for r in mf1_res.json()] == ['7.06496.03.0']
+        assert mf1_res.json()[0]['mini_factory'] == 'MF-1'
+
+        pumps_res = api_client.get('/api/capacity/master/?paginate=false&mini_factory=Pumps%20Division')
+        assert pumps_res.status_code == status.HTTP_200_OK
+        assert [r['fg_code'] for r in pumps_res.json()] == ['7.08437.01.0']
+        assert pumps_res.json()[0]['line'] == 'Line-3'
 
 
 @pytest.mark.django_db

@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, type Dispatch, type SetStateAction } from 'react';
 import {
   BOMItem,
   CapacityForecastResult,
@@ -45,9 +45,10 @@ export interface UseLineCapacityParams {
 
 export interface UseLineCapacityReturn {
   capacityMasters: LineCapacityMasterItem[];
-  setCapacityMasters: React.Dispatch<React.SetStateAction<LineCapacityMasterItem[]>>;
+  setCapacityMasters: Dispatch<SetStateAction<LineCapacityMasterItem[]>>;
   capacityConfig: LineCapacityConfigState;
-  setCapacityConfig: React.Dispatch<React.SetStateAction<LineCapacityConfigState>>;
+  setCapacityConfig: Dispatch<SetStateAction<LineCapacityConfigState>>;
+  enrichedBoms: BOMItem[];
   capacityResult: LineCapacityWeekResult;
   capacityForecast: CapacityForecastResult;
   overThreeShiftsCount: number;
@@ -195,18 +196,22 @@ export function useLineCapacity({
   );
 
   const enrichedBoms = useMemo(() => {
-    if (boms.length === 0 || fgHeaders.length === 0) return boms;
-    const headerByFg = new Map(fgHeaders.map((h) => [h.fgCode, h]));
+    if (boms.length === 0 || (fgHeaders.length === 0 && capacityMasters.length === 0)) return boms;
+    const headerByFg = new Map<string, { fgCode: string; fgDescription?: string; miniFactory?: string; line?: string }>();
+    fgHeaders.forEach((h) => headerByFg.set(h.fgCode, h));
+    const capByFg = new Map<string, LineCapacityMasterItem>();
+    capacityMasters.forEach((c) => capByFg.set(c.fgCode, c));
     return boms.map((b) => {
       const hdr = headerByFg.get(b.fgCode);
-      if (!hdr) return b;
+      const cap = capByFg.get(b.fgCode);
+      if (!hdr && !cap) return b;
       return {
         ...b,
-        line: b.line || hdr.line || '',
-        miniFactory: b.miniFactory || hdr.miniFactory || '',
+        line: cap?.line || hdr?.line || b.line || '',
+        miniFactory: cap?.miniFactory || hdr?.miniFactory || b.miniFactory || '',
       };
     });
-  }, [boms, fgHeaders]);
+  }, [boms, fgHeaders, capacityMasters]);
 
   const cockpit = useMemo(() => {
     return computeMondayReviewCockpit(
@@ -297,6 +302,7 @@ export function useLineCapacity({
     setCapacityMasters,
     capacityConfig,
     setCapacityConfig,
+    enrichedBoms,
     capacityResult,
     capacityForecast,
     overThreeShiftsCount,

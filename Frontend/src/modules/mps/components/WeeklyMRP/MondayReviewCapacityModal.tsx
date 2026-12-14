@@ -14,6 +14,7 @@ import {
   Tr
 } from '../../../../ui';
 import { LineCapacitySummary, LineCapacityWeekResult, WeekDefinition } from '../../types';
+import { formatMiniFactoryLabel } from '../../utils/lineCapacityEngine';
 
 interface MondayReviewCapacityModalProps {
   isOpen: boolean;
@@ -87,8 +88,8 @@ export const MondayReviewCapacityModal: React.FC<MondayReviewCapacityModalProps>
           <Stat
             label={`Scope (${
               selectedMiniFactory === 'ALL'
-                ? 'All divisions'
-                : selectedMiniFactory.replace(/_/g, ' ')
+                ? 'All mini-factories'
+                : formatMiniFactoryLabel(selectedMiniFactory)
             })`}
             value={`${filteredCapacityLines.length} line${
               filteredCapacityLines.length !== 1 ? 's' : ''
@@ -153,7 +154,7 @@ export const MondayReviewCapacityModal: React.FC<MondayReviewCapacityModalProps>
                     <div className="space-y-1">
                       <div className="flex items-center gap-2 flex-wrap">
                         <span className="font-semibold text-ink text-sm">{line.line}</span>
-                        <Badge tone="neutral">{line.miniFactory.replace(/_/g, ' ')}</Badge>
+                        <Badge tone="neutral">{formatMiniFactoryLabel(line.miniFactory)}</Badge>
                         <Badge
                           tone={
                             line.criticality === 'CRITICAL'

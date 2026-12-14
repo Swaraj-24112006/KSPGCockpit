@@ -239,7 +239,7 @@ export function computeManagementProductionLossReport(
         fgDescription: plan.fgDescription,
         customerName: plan.customerName || 'OEM Automotive Client',
         line: bom.line || 'Line-1',
-        miniFactory: bom.miniFactory || 'Pumps_Division',
+        miniFactory: (bom.miniFactory || '').trim() || 'Unassigned',
         bomUsageQty: bom.qty,
         uom,
         unitPriceINR,

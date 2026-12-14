@@ -7,7 +7,11 @@ import {
   MondayReviewActionItem,
   PlanFreezeStatus
 } from '../../types';
-import { normalizeCapacityLineName } from '../../utils/lineCapacityEngine';
+import {
+  extractUniqueMiniFactories,
+  matchesMiniFactoryFilter,
+  normalizeCapacityLineName
+} from '../../utils/lineCapacityEngine';
 import {
   ActionFormData,
   CriticalityFilterType,
@@ -19,31 +23,19 @@ export const discoverMiniFactories = (
   cockpitItems: FGWeekProductionCockpitItem[],
   capacityLines: LineCapacitySummary[]
 ): string[] => {
-  const discovered = Array.from(
-    new Set(
-      [
-        ...cockpitItems.map((i) => i.miniFactory),
-        ...capacityLines.map((l) => l.miniFactory)
-      ]
-        .map((mf) => (mf || '').trim())
-        .filter(Boolean)
-    )
-  ).sort();
-
-  return [
-    'ALL',
-    ...(discovered.length > 0
-      ? discovered
-      : ['Pumps_Division', 'Valves_Division', 'Oil_Systems', 'EGR_Division'])
-  ];
+  const unique = extractUniqueMiniFactories([
+    ...cockpitItems.map((i) => i.miniFactory),
+    ...capacityLines.map((l) => l.miniFactory)
+  ]);
+  return ['ALL', ...unique.map((u) => u.value)];
 };
 
 export const buildCapacityLookups = (
   capacityLines: LineCapacitySummary[],
   selectedMiniFactory: string
 ) => {
-  const filteredCapacityLines = capacityLines.filter(
-    (l) => selectedMiniFactory === 'ALL' || l.miniFactory === selectedMiniFactory
+  const filteredCapacityLines = capacityLines.filter((l) =>
+    matchesMiniFactoryFilter(l.miniFactory, selectedMiniFactory)
   );
   const lineCapacityByName = new Map<string, LineCapacitySummary>();
   const capacityFgByCode = new Map<string, { line: LineCapacitySummary; fg: LineCapacityFGLoadItem }>();
@@ -91,7 +83,7 @@ export const filterCockpitItems = (
   } = params;
 
   return items.filter((item) => {
-    if (selectedMiniFactory !== 'ALL' && item.miniFactory !== selectedMiniFactory) return false;
+    if (!matchesMiniFactoryFilter(item.miniFactory, selectedMiniFactory)) return false;
     if (horizonFilter === 'NEXT_WEEK_AT_RISK' && !item.hasNextWeekRisk) return false;
     if (criticalityFilter === 'CRITICAL_ONLY' && item.criticalComponentsCount === 0) return false;
     if (criticalityFilter === 'NEXT_WEEK_RISK' && !item.hasNextWeekRisk) return false;

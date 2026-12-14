@@ -17,6 +17,7 @@ import {
   WeekDefinition
 } from '../../types';
 import { MonthSelect, TodayButton } from '../PeriodControls';
+import { matchesMiniFactoryFilter } from '../../utils/lineCapacityEngine';
 
 interface LineCapacityHeaderAndForecastProps {
   capacityResult: LineCapacityWeekResult;
@@ -243,9 +244,8 @@ export const LineCapacityHeaderAndForecast: React.FC<LineCapacityHeaderAndForeca
       {capacityForecast &&
         capacityForecast.upcomingWeeks.length > 0 &&
         (() => {
-          const scopedAlerts = capacityForecast.alerts.filter(
-            (a) =>
-              activeMiniFactory === 'ALL' || (a.miniFactory || 'Pumps_Division') === activeMiniFactory
+          const scopedAlerts = capacityForecast.alerts.filter((a) =>
+            matchesMiniFactoryFilter(a.miniFactory, activeMiniFactory)
           );
           const upcomingLabel = capacityForecast.upcomingWeeks.map((w) => `W${w.weekNo}`).join(', ');
           const critCount = scopedAlerts.filter((a) => a.severity === 'CRITICAL').length;

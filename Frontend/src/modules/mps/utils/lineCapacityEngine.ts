@@ -16,6 +16,11 @@ import {
   DEFAULT_LINE_CAPACITY_CONFIG,
   round2,
   normalizeCapacityLineName,
+  normalizeMiniFactoryName,
+  canonicalMiniFactoryKey,
+  formatMiniFactoryLabel,
+  extractUniqueMiniFactories,
+  matchesMiniFactoryFilter,
   resolveEfficiencyRatio,
   getWeekWorkingDaysInfo,
   classifyCapacityCriticality,
@@ -27,6 +32,11 @@ import {
 export {
   DEFAULT_LINE_CAPACITY_CONFIG,
   normalizeCapacityLineName,
+  normalizeMiniFactoryName,
+  canonicalMiniFactoryKey,
+  formatMiniFactoryLabel,
+  extractUniqueMiniFactories,
+  matchesMiniFactoryFilter,
   resolveEfficiencyRatio,
   getWeekWorkingDaysInfo,
   classifyCapacityCriticality
@@ -159,7 +169,9 @@ export function computeLineCapacitySummaries(
     const miniFactory =
       lineName === 'Unassigned'
         ? 'Unassigned'
-        : master?.miniFactory || header?.miniFactory || cockpitItem?.miniFactory || 'Pumps_Division';
+        : normalizeMiniFactoryName(
+            master?.miniFactory || header?.miniFactory || cockpitItem?.miniFactory
+          );
     if (miniFactory && !miniFactoryByLine.has(lineName)) {
       miniFactoryByLine.set(lineName, miniFactory);
     }
@@ -359,7 +371,7 @@ export function computeLineCapacitySummaries(
 
     return {
       line: lineName,
-      miniFactory: miniFactoryByLine.get(lineName) || 'Pumps_Division',
+      miniFactory: miniFactoryByLine.get(lineName) || 'Unassigned',
       weekId: selectedWeek.id,
       weekNo: selectedWeek.weekNo,
       weekLabel: selectedWeek.weekLabel,

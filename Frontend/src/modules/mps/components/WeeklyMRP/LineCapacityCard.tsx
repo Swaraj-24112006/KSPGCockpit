@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import { Badge, Banner, Button, Card, Table, Td, Th, Tr } from '../../../../ui';
 import { CapacityCriticality, LineCapacitySummary } from '../../types';
+import { formatMiniFactoryLabel } from '../../utils/lineCapacityEngine';
 
 const CRITICALITY_BADGE: Record<
   CapacityCriticality,
@@ -66,7 +67,7 @@ export const LineCapacityCard: React.FC<LineCapacityCardProps> = ({
           <div className="flex items-center gap-2 flex-wrap">
             <h3 className="text-base font-semibold text-ink">{line.line}</h3>
             <Badge tone="neutral">
-              {(line.miniFactory || 'Pumps_Division').replace(/_/g, ' ')}
+              {formatMiniFactoryLabel(line.miniFactory)}
             </Badge>
             <Badge tone={style.tone}>
               {style.label}

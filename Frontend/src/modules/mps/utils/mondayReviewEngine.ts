@@ -170,7 +170,7 @@ export function computeMondayReviewCockpit(
     const ratePaceGap = askingDailyRate - currentDailyRate;
 
     const fgBOMItems = boms.filter((b) => b.fgCode === plan.fgCode);
-    const miniFactory = fgBOMItems.find((b) => b.miniFactory)?.miniFactory || 'Pumps_Division';
+    const miniFactory = (fgBOMItems.find((b) => b.miniFactory)?.miniFactory || '').trim() || 'Unassigned';
     const line = fgBOMItems.find((b) => b.line)?.line || 'Line-1';
 
     let fgCriticalShortages = 0;

@@ -53,11 +53,11 @@ export const LineCapacityAddModal: React.FC<LineCapacityAddModalProps> = ({
       <form id="line-capacity-add-form" onSubmit={onSubmit} className="space-y-4">
         {fgOptions.length === 0 ? (
           <Banner tone="warn" title="No BOM FG headers found">
-            Create FG headers via BOM / FG Header Master first, or use Upload CSV to auto-register missing headers.
+            Create FG headers via BOM / FG Header Master first, or use Upload Excel / CSV to auto-register missing headers.
           </Banner>
         ) : availableFgsToAdd.length === 0 ? (
           <Banner tone="info">
-            All existing BOM FG headers already have line capacity records configured. Edit inline in the table or upload CSV for new parts.
+            All existing BOM FG headers already have line capacity records configured. Edit inline in the table or upload Excel / CSV for new parts.
           </Banner>
         ) : null}
 
@@ -140,7 +140,7 @@ export const LineCapacityUploadModal: React.FC<LineCapacityUploadModalProps> = (
     <Dialog
       open={isOpen}
       onClose={onClose}
-      title="Upload line capacity CSV"
+      title="Upload line capacity Excel / CSV"
       size="lg"
       footer={
         <>
@@ -165,7 +165,7 @@ export const LineCapacityUploadModal: React.FC<LineCapacityUploadModalProps> = (
           <div className="flex items-center gap-2">
             <FileSpreadsheet className="w-4 h-4 text-ok shrink-0" />
             <span>
-              Columns: <strong className="text-ink">Lines, Part no., Description, Output/Hr, Line Efficiency</strong>
+              Columns: <strong className="text-ink">MF, Lines, Part no., Description, Output/Hr, Line Efficiency</strong>
             </span>
           </div>
           <Button type="button" variant="ghost" size="sm" onClick={onDownloadTemplate}>
@@ -173,10 +173,10 @@ export const LineCapacityUploadModal: React.FC<LineCapacityUploadModalProps> = (
           </Button>
         </div>
 
-        <Field label="Select CSV file">
+        <Field label="Select Excel (.xlsx, .xls) or CSV file">
           <input
             type="file"
-            accept=".csv"
+            accept=".csv, .xlsx, .xlsm, .xls"
             onChange={(e) => setUploadFile(e.target.files?.[0] || null)}
             className="w-full text-sm text-ink-muted file:mr-4 file:py-1.5 file:px-3 file:rounded-md file:border file:border-line file:text-xs file:font-medium file:bg-brand-tint file:text-brand-ink border border-control rounded-md p-1.5"
           />
