@@ -226,7 +226,7 @@ export function PpsrPresentationSlidesLate({
                     Approve PPSR study
                   </span>
                   <span className="text-xs text-ink-muted mt-1">
-                    PPSR study complete and validated. Mark study closed.
+                    Approve study and forward to Coordinator for manual closing date entry.
                   </span>
                 </button>
 
@@ -284,8 +284,12 @@ export function PpsrPresentationSlidesLate({
                 <p className="text-base font-semibold text-ink">
                   {report.coach ? `Coach: ${report.coach}` : 'Steering Committee'}
                 </p>
-                <p className={`text-xs font-medium ${decision === 'Approved' ? 'text-ok-ink' : 'text-warn-ink'}`}>
-                  {decision === 'Approved' ? 'Committee approved and verified' : `Current status: ${decision}`}
+                <p className={`text-xs font-medium ${report.status === 'Closed' ? 'text-ok-ink' : 'text-warn-ink'}`}>
+                  {report.status === 'Closed'
+                    ? `Closed on ${report.closingDate || 'verified date'}`
+                    : decision === 'Approved'
+                      ? 'Committee approved — pending Coordinator closing date'
+                      : `Current status: ${decision}`}
                 </p>
               </div>
             </div>

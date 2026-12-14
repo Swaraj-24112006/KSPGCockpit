@@ -9,6 +9,7 @@ interface PpsrModuleProps {
   userRole?: RoleCategory;
   onAddReport: (reportData: Partial<PpsrReport>) => Promise<boolean> | void;
   onUpdateReport: (id: string, updatedFields: Partial<PpsrReport>) => Promise<boolean> | void;
+  onCloseReport?: (id: string, closingDate: string, remarks?: string) => Promise<boolean> | void;
   onUpdateKaizen: (id: string, updatedFields: Partial<Kaizen>) => void;
   activePpsrTab?: PpsrSubTab;
   setActivePpsrTab?: (tab: PpsrSubTab) => void;
@@ -31,6 +32,7 @@ export default function PpsrModule({
   kaizens,
   onAddReport,
   onUpdateReport,
+  onCloseReport,
   onUpdateKaizen,
   activePpsrTab,
   setActivePpsrTab,
@@ -53,6 +55,7 @@ export default function PpsrModule({
       kaizens={kaizens}
       onAddReport={onAddReport}
       onUpdateReport={onUpdateReport}
+      onCloseReport={onCloseReport}
       onUpdateKaizen={onUpdateKaizen}
       activePpsrTab={activePpsrTab}
       setActivePpsrTab={setActivePpsrTab}

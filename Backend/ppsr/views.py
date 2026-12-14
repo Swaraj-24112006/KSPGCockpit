@@ -10,6 +10,7 @@ import os
 from datetime import date
 import logging
 from django.utils import timezone
+from django.utils.dateparse import parse_date
 from django.conf import settings
 from django.db.models import Avg, Count, Sum, Q
 from django.http import FileResponse, Http404
@@ -153,6 +154,8 @@ class PpsrReportViewSet(PpsrRateLimitMixin, viewsets.ModelViewSet):
             return [IsPpsrInitiatorOrAbove()]
         if self.action in ('decision', 'metrics'):
             return [IsPpsrCommitteeOrAbove()]
+        if self.action == 'close':
+            return [IsPpsrCoordinatorOrAdmin(), IsPpsrReportAccessAllowed()]
         if self.action == 'feedback' and self.request.method in ('POST', 'PATCH', 'PUT', 'DELETE'):
             return [IsPpsrCommitteeOrAbove()]
         if self.action == 'destroy':
@@ -390,15 +393,67 @@ class PpsrReportViewSet(PpsrRateLimitMixin, viewsets.ModelViewSet):
         closing_date = request.data.get('closing_date') or request.data.get('closingDate')
         custom_status = request.data.get('status')
 
+        is_authenticated_non_coordinator = (
+            request.user
+            and request.user.is_authenticated
+            and not is_ppsr_coordinator_or_admin(request.user)
+        )
+        if is_authenticated_non_coordinator and (closing_date or custom_status == 'Closed'):
+            return Response(
+                {'detail': 'Only the PPSR Coordinator can enter the manual closing date and finalize PPSR closure.'},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
         if decision:
             report.committee_decision = decision
-            if custom_status:
-                report.status = custom_status
-            elif decision == 'Approved':
-                report.status = 'Closed'
+            if decision == 'Approved':
+                if custom_status == 'Closed':
+                    if not closing_date:
+                        return Response(
+                            {
+                                'detail': 'Closing date must be manually entered by the PPSR Coordinator to finalize closure.',
+                                'closing_date': ['Closing date is required.'],
+                            },
+                            status=status.HTTP_400_BAD_REQUEST,
+                        )
+                    parsed_closing = parse_date(str(closing_date).strip())
+                    if not parsed_closing:
+                        return Response(
+                            {'detail': 'Invalid closing date format. Use YYYY-MM-DD.'},
+                            status=status.HTTP_400_BAD_REQUEST,
+                        )
+                    report.status = 'Closed'
+                    report.closing_date = parsed_closing
+                else:
+                    # Committee Approval forwards PPSR to Coordinator Final Closure stage (In-Progress, closing_date=None)
+                    report.status = 'In-Progress' if (not custom_status or custom_status == 'Open') else custom_status
+                    report.closing_date = None
             elif decision == 'Re-work Needed':
                 report.status = 'In-Progress'
+                report.closing_date = None
+            else:
+                report.status = custom_status or 'In-Progress'
+                if report.status != 'Closed':
+                    report.closing_date = None
         elif custom_status:
+            if custom_status == 'Closed':
+                if not closing_date:
+                    return Response(
+                        {
+                            'detail': 'Closing date must be manually entered by the PPSR Coordinator to finalize closure.',
+                            'closing_date': ['Closing date is required.'],
+                        },
+                        status=status.HTTP_400_BAD_REQUEST,
+                    )
+                parsed_closing = parse_date(str(closing_date).strip())
+                if not parsed_closing:
+                    return Response(
+                        {'detail': 'Invalid closing date format. Use YYYY-MM-DD.'},
+                        status=status.HTTP_400_BAD_REQUEST,
+                    )
+                report.closing_date = parsed_closing
+            else:
+                report.closing_date = None
             report.status = custom_status
 
         if sign:
@@ -408,17 +463,63 @@ class PpsrReportViewSet(PpsrRateLimitMixin, viewsets.ModelViewSet):
         elif decision and not report.committee_decision_date:
             report.committee_decision_date = timezone.localdate()
 
-        if report.status == 'Closed':
-            if closing_date:
-                report.closing_date = closing_date
-            elif not report.closing_date:
-                report.closing_date = report.committee_decision_date or timezone.localdate()
-        else:
-            report.closing_date = None
+        report.save()
+        invalidate_all_for_report(str(report.id))
+        serializer = PpsrReportDetailSerializer(report, context={'request': request})
+        return Response(serializer.data, status=status.HTTP_200_OK)
+
+    # ------------------------------------------------------------------------
+    # Coordinator Final Closure Action — Manual Closing Date Entry
+    # ------------------------------------------------------------------------
+    @action(detail=True, methods=['patch'], url_path='close')
+    def close(self, request, pk=None):
+        """
+        PATCH /api/v1/ppsr/reports/<id>/close/
+        Coordinator-only final closure stage.
+        Requires Committee approval (`committee_decision == 'Approved'`) and a
+        manually entered `closing_date` (YYYY-MM-DD). Never auto-populates today's date.
+        """
+        report = self.get_object()
+        if report.status == 'Draft':
+            return Response(
+                {'detail': 'Draft reports cannot be closed. Submit the PPSR for committee review first.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        if report.committee_decision != 'Approved':
+            return Response(
+                {'detail': 'PPSR must be approved by the Steering Committee before final Coordinator closure.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        raw_closing_date = request.data.get('closing_date') or request.data.get('closingDate')
+        if not raw_closing_date or not str(raw_closing_date).strip():
+            return Response(
+                {
+                    'detail': 'Closing date is required and must be manually entered.',
+                    'closing_date': ['Closing date is required.'],
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        parsed_closing = parse_date(str(raw_closing_date).strip())
+        if not parsed_closing:
+            return Response(
+                {
+                    'detail': 'Invalid closing date format. Use YYYY-MM-DD.',
+                    'closing_date': ['Invalid date format. Use YYYY-MM-DD.'],
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        report.closing_date = parsed_closing
+        report.status = 'Closed'
+        if 'remarks' in request.data and request.data.get('remarks') is not None:
+            report.remarks = str(request.data.get('remarks'))
 
         report.save()
         invalidate_all_for_report(str(report.id))
-        serializer = PpsrReportDetailSerializer(report)
+        serializer = PpsrReportDetailSerializer(report, context={'request': request})
         return Response(serializer.data, status=status.HTTP_200_OK)
 
     # ------------------------------------------------------------------------

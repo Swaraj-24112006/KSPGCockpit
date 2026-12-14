@@ -19,6 +19,7 @@ export interface SidebarProps {
   myKaizensCount?: number;
   ppsrDraftsCount: number;
   ppsrSubmittedCount?: number;
+  ppsrPendingClosureCount?: number;
   mobileOpen: boolean;
   onMobileClose: () => void;
   onAccessDenied: (moduleName: string) => void;
@@ -32,6 +33,7 @@ export default function Sidebar({
   myKaizensCount = 0,
   ppsrDraftsCount,
   ppsrSubmittedCount = 0,
+  ppsrPendingClosureCount = 0,
   mobileOpen,
   onMobileClose,
   onAccessDenied,
@@ -114,6 +116,7 @@ export default function Sidebar({
         { label: 'My drafts', to: '/sfc/ppsr/drafts', match: (t, a) => t === 'drafts' && a !== 'presentation', visible: canAccessPpsrTab(ppsrRole, 'drafts'), badge: ppsrDraftsCount },
         { label: 'Submitted forms', to: '/sfc/ppsr/submitted', match: (t, a) => t === 'submitted' && a !== 'presentation', visible: canAccessPpsrTab(ppsrRole, 'submitted'), badge: ppsrSubmittedCount, badgeTone: 'info' },
         { label: 'Committee review', to: '/sfc/ppsr/meeting', match: (t, a) => t === 'meeting' && a !== 'presentation', visible: canAccessPpsrTab(ppsrRole, 'meeting') },
+        { label: 'Final closure', to: '/sfc/ppsr/closure', match: (t, a) => t === 'closure' && a !== 'presentation', visible: canAccessPpsrTab(ppsrRole, 'closure'), badge: ppsrPendingClosureCount, badgeTone: 'warn' },
         { label: 'Master tracker', to: '/sfc/ppsr/register?action=register', match: (t, a) => (t === 'register' || a === 'register') && a !== 'presentation', visible: canAccessPpsrTab(ppsrRole, 'register') },
         { label: 'Presentation mode', to: '/sfc/ppsr?action=presentation', match: (_, a) => a === 'presentation' },
         { label: 'CFT best awards', to: '/sfc/ppsr/cft-awards', match: (t, a) => t === 'cft-awards' && a !== 'presentation', visible: canAccessPpsrTab(ppsrRole, 'cft-awards') },

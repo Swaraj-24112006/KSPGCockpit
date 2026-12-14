@@ -5,6 +5,7 @@ import PpsrMonthlyAwards from './PPSRMonthlyAwards';
 import PpsrReviewBoard from './PpsrReviewBoard';
 import PpsrMyDrafts from './PpsrMyDrafts';
 import PpsrSubmittedForms from './PpsrSubmittedForms';
+import PpsrCoordinatorClosure from './PpsrCoordinatorClosure';
 import PpsrDashboard from './PpsrDashboard';
 import type { RoleCategory, PpsrSubTab } from '../../lib/rbac';
 import { canAccessPpsrTab } from '../../lib/rbac';
@@ -26,6 +27,7 @@ interface PpsrSystemProps {
   kaizens?: Kaizen[];
   onAddReport: (data: Partial<PpsrReport>) => Promise<boolean> | void;
   onUpdateReport: (id: string, data: Partial<PpsrReport>) => Promise<boolean> | void;
+  onCloseReport?: (id: string, closingDate: string, remarks?: string) => Promise<boolean> | void;
   onUpdateKaizen?: (id: string, data: Partial<Kaizen>) => void;
   activePpsrTab?: PpsrSubTab;
   setActivePpsrTab?: (tab: PpsrSubTab) => void;
@@ -47,6 +49,7 @@ export default function PpsrSystem({
   reports,
   onAddReport,
   onUpdateReport,
+  onCloseReport,
   activePpsrTab,
   setActivePpsrTab,
   initialAction,
@@ -108,6 +111,9 @@ export default function PpsrSystem({
       if (onClearInitialAction) onClearInitialAction();
     } else if (initialAction === 'meeting' || initialAction === 'committee') {
       if (canAccessPpsrTab(resolvedRole, 'meeting')) handleSetTab('meeting');
+      if (onClearInitialAction) onClearInitialAction();
+    } else if (initialAction === 'closure') {
+      if (canAccessPpsrTab(resolvedRole, 'closure')) handleSetTab('closure');
       if (onClearInitialAction) onClearInitialAction();
     } else if (initialAction === 'register') {
       if (canAccessPpsrTab(resolvedRole, 'register')) handleSetTab('register');
@@ -390,6 +396,15 @@ export default function PpsrSystem({
           onInspectReport={onInspectReport}
           meetings={meetings}
           onAddMeeting={onAddMeeting}
+        />
+      )}
+
+      {currentTab === 'closure' && canAccessPpsrTab(resolvedRole, 'closure') && (
+        <PpsrCoordinatorClosure
+          reports={reports}
+          onCloseReport={onCloseReport}
+          onInspectReport={onInspectReport}
+          onPresentReport={(r) => setPresentingReport(r)}
         />
       )}
 

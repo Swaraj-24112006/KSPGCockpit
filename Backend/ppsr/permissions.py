@@ -92,12 +92,12 @@ def can_access_ppsr_report_object(request, obj, action: str | None = None) -> bo
 
     # 1. Draft Privacy: ONLY the creator may list/view/edit/update/delete/inspect their draft
     if getattr(obj, 'status', None) == 'Draft':
-        if action in ('decision', 'metrics'):
+        if action in ('decision', 'metrics', 'close'):
             return False
         return is_owner
 
     # 2. Submitted Reports (`Open`, `In-Progress`, `Closed`)
-    if action == 'destroy':
+    if action in ('destroy', 'close'):
         return is_ppsr_coordinator_or_admin(request.user)
 
     if action in ('decision', 'metrics'):

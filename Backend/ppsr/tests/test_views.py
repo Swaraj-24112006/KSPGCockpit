@@ -166,16 +166,58 @@ class PpsrViewsTestCase(TestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.report1.refresh_from_db()
         self.assertEqual(self.report1.committee_decision, 'Approved')
-        self.assertEqual(self.report1.status, 'Closed')
+        # Committee approval routes to Coordinator Final Closure without setting status=Closed or closing_date
+        self.assertEqual(self.report1.status, 'In-Progress')
         self.assertEqual(self.report1.steering_committee_sign, 'Steering Committee Chair')
-        self.assertEqual(self.report1.closing_date, date(2026, 9, 10))
-        self.assertEqual(response.data['closing_date'], '2026-09-10')
+        self.assertIsNone(self.report1.closing_date)
+        self.assertIsNone(response.data['closing_date'])
 
-    def test_decision_action_rework(self):
-        # First close it so closing_date gets populated, then reopen via Re-work Needed
+    def test_close_action_requires_manual_closing_date_after_approval(self):
+        # Cannot close unapproved report
+        unapproved_res = self.client.patch(
+            f'/api/ppsr/reports/{self.report2.id}/close/',
+            {'closing_date': '2026-09-15'},
+            format='json',
+        )
+        self.assertEqual(unapproved_res.status_code, status.HTTP_400_BAD_REQUEST)
+
+        # Committee approves report1 first
         self.client.patch(f'/api/ppsr/reports/{self.report1.id}/decision/', {
             'committee_decision': 'Approved',
             'committee_decision_date': '2026-09-10',
+        }, format='json')
+
+        # Missing or invalid closing_date is rejected (never auto-filled with today)
+        missing_date = self.client.patch(f'/api/ppsr/reports/{self.report1.id}/close/', {}, format='json')
+        self.assertEqual(missing_date.status_code, status.HTTP_400_BAD_REQUEST)
+
+        invalid_date = self.client.patch(
+            f'/api/ppsr/reports/{self.report1.id}/close/',
+            {'closing_date': 'not-a-date'},
+            format='json',
+        )
+        self.assertEqual(invalid_date.status_code, status.HTTP_400_BAD_REQUEST)
+
+        # Coordinator submits explicit manual closing_date
+        close_res = self.client.patch(
+            f'/api/ppsr/reports/{self.report1.id}/close/',
+            {'closing_date': '2026-09-14', 'remarks': 'Verified and closed manually'},
+            format='json',
+        )
+        self.assertEqual(close_res.status_code, status.HTTP_200_OK, close_res.data)
+        self.report1.refresh_from_db()
+        self.assertEqual(self.report1.status, 'Closed')
+        self.assertEqual(self.report1.closing_date, date(2026, 9, 14))
+        self.assertEqual(close_res.data['closing_date'], '2026-09-14')
+
+    def test_decision_action_rework(self):
+        # Approve then close manually, then reopen via Re-work Needed -> clears closing_date
+        self.client.patch(f'/api/ppsr/reports/{self.report1.id}/decision/', {
+            'committee_decision': 'Approved',
+            'committee_decision_date': '2026-09-10',
+        }, format='json')
+        self.client.patch(f'/api/ppsr/reports/{self.report1.id}/close/', {
+            'closing_date': '2026-09-12',
         }, format='json')
         payload = {
             'committee_decision': 'Re-work Needed',

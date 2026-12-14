@@ -60,9 +60,12 @@ export function PpsrReviewTable({
           ) : (
             filteredReports.map((r, index) => {
               const openingDate = r.openingDate || (r.createdAt ? r.createdAt.split('T')[0] : r.discoveredOn || '-');
+              const isPendingCoordinatorClose = r.status !== 'Closed' && r.committeeDecision === 'Approved';
               const closingDate = r.status === 'Closed'
                 ? (r.closingDate || r.committeeDecisionDate || r.ppsrEndDate || '-')
-                : 'Pending';
+                : isPendingCoordinatorClose
+                  ? 'Awaiting coordinator'
+                  : 'Pending';
               const rowStatus = r.committeeDecision === 'Re-work Needed'
                 ? 'danger'
                 : r.status === 'Closed'
@@ -172,17 +175,22 @@ export function PpsrReviewTable({
                   </Td>
 
                   <Td className="border-r border-line text-center">
-                    <Badge
-                      tone={
-                        r.committeeDecision === 'Approved'
-                          ? 'ok'
-                          : r.committeeDecision === 'Re-work Needed'
-                            ? 'danger'
-                            : 'warn'
-                      }
-                    >
-                      {r.committeeDecision || (r.status === 'Closed' ? 'Approved' : 'In Review')}
-                    </Badge>
+                    <div className="inline-flex flex-col items-center gap-1">
+                      <Badge
+                        tone={
+                          r.committeeDecision === 'Approved'
+                            ? 'ok'
+                            : r.committeeDecision === 'Re-work Needed'
+                              ? 'danger'
+                              : 'warn'
+                        }
+                      >
+                        {r.committeeDecision || (r.status === 'Closed' ? 'Approved' : 'In Review')}
+                      </Badge>
+                      {isPendingCoordinatorClose && (
+                        <Badge tone="warn">Pending closure</Badge>
+                      )}
+                    </div>
                   </Td>
 
                   <Td className="text-ink-muted max-w-xs truncate" title={r.remarks}>

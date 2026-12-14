@@ -294,14 +294,37 @@ class PpsrOperatorPrivacyTestCase(TestCase):
         self.assertEqual(my_a_rework_rows[0]['status'], 'In-Progress')
         self.assertEqual(my_a_rework_rows[0]['committeeDecision'], 'Re-work Needed')
 
-        # 8. Committee finally closes Alpha's report -> reflects as Closed in /my-submitted/ AND becomes visible to Beta
-        close_res = committee_client.patch(f'/api/v1/ppsr/reports/{draft_id}/decision/', {
+        # 8. Committee approves Alpha's report -> moves to In-Progress (awaiting Coordinator manual closure), still hidden from Beta
+        approve_res = committee_client.patch(f'/api/v1/ppsr/reports/{draft_id}/decision/', {
             'committee_decision': 'Approved',
             'steering_committee_sign': 'Quality Reviewer',
         }, format='json')
+        self.assertEqual(approve_res.status_code, status.HTTP_200_OK)
+        self.assertEqual(approve_res.data['status'], 'In-Progress')
+        self.assertEqual(approve_res.data['committeeDecision'], 'Approved')
+        self.assertIsNone(approve_res.data['closingDate'])
+
+        self.assertEqual(client_b.get(f'/api/v1/ppsr/reports/{draft_id}/').status_code, status.HTTP_403_FORBIDDEN)
+        self.assertNotIn(str(draft_id), {r['id'] for r in client_b.get('/api/v1/ppsr/reports/?all=true').data})
+
+        # Committee cannot perform Coordinator Final Closure directly
+        self.assertEqual(
+            committee_client.patch(
+                f'/api/v1/ppsr/reports/{draft_id}/close/',
+                {'closing_date': '2026-12-10'},
+                format='json',
+            ).status_code,
+            status.HTTP_403_FORBIDDEN,
+        )
+
+        # Coordinator manually enters closing date -> Closed in /my-submitted/ AND visible to Beta
+        close_res = coord_client.patch(f'/api/v1/ppsr/reports/{draft_id}/close/', {
+            'closing_date': '2026-12-10',
+            'remarks': 'Verified closing date entered by Coordinator',
+        }, format='json')
         self.assertEqual(close_res.status_code, status.HTTP_200_OK)
         self.assertEqual(close_res.data['status'], 'Closed')
-        self.assertIsNotNone(close_res.data['closingDate'])
+        self.assertEqual(close_res.data['closingDate'], '2026-12-10')
 
         my_a_closed = client_a.get('/api/v1/ppsr/reports/my-submitted/')
         my_a_closed_rows = my_a_closed.data.get('results', my_a_closed.data)

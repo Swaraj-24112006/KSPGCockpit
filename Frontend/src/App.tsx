@@ -148,7 +148,7 @@ function SfcWorkspace() {
             <PpsrModule
               reports={sfc.ppsrReports} kaizens={sfc.kaizens} userRole={ppsrRole} activePpsrTab={activePpsrTab}
               setActivePpsrTab={(t) => navigate(`/sfc/ppsr/${t}`)} onAddReport={sfc.handleAddPpsrReport}
-              onUpdateReport={sfc.handleUpdatePpsrReport} onUpdateKaizen={sfc.handleUpdateKaizen}
+              onUpdateReport={sfc.handleUpdatePpsrReport} onCloseReport={sfc.handleClosePpsrReport} onUpdateKaizen={sfc.handleUpdateKaizen}
               initialAction={actionParam} onInspectReport={sfc.setInspectPpsr}
               meetings={sfc.ppsrMeetings} onAddMeeting={sfc.handleAddPpsrMeeting} drafts={sfc.ppsrDrafts}
               submittedReports={sfc.ppsrMySubmitted} onRefreshSubmitted={sfc.fetchPpsrMySubmitted}

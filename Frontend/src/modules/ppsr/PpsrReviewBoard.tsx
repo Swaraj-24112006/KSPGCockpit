@@ -48,7 +48,7 @@ export default function PpsrReviewBoard({
   const [isReviewedCollapsed, setIsReviewedCollapsed] = useState(false);
 
   const [reviewModalReport, setReviewModalReport] = useState<PpsrReport | null>(null);
-  const [committeeDecision, setCommitteeDecision] = useState<'Approved' | 'In-Progress' | 'Re-work Needed' | 'Closed'>('Approved');
+  const [committeeDecision, setCommitteeDecision] = useState<'Approved' | 'In Review' | 'Re-work Needed' | 'In-Progress'>('Approved');
   const [status, setStatus] = useState<'Open' | 'In-Progress' | 'Closed'>('In-Progress');
   const [jiraNumber, setJiraNumber] = useState('');
   const [week, setWeek] = useState('');
@@ -117,7 +117,7 @@ export default function PpsrReviewBoard({
 
   const openReviewModal = (r: PpsrReport) => {
     setReviewModalReport(r);
-    setCommitteeDecision((r.committeeDecision as any) || (r.status === 'Closed' ? 'Approved' : 'In-Progress'));
+    setCommitteeDecision((r.committeeDecision as any) || 'Approved');
     setStatus(r.status || 'In-Progress');
     setJiraNumber(r.jiraNumber || '');
     setWeek(r.week || 'WK-28');
@@ -151,20 +151,25 @@ export default function PpsrReviewBoard({
   const handleSaveReviewModal = () => {
     if (!reviewModalReport) return;
 
-    let targetStatus: 'Open' | 'In-Progress' | 'Closed' = status;
-    if (committeeDecision === 'Approved' || committeeDecision === 'Closed') {
-      targetStatus = 'Closed';
-    } else if (committeeDecision === 'Re-work Needed') {
+    const alreadyClosed = reviewModalReport.status === 'Closed' && Boolean(reviewModalReport.closingDate);
+    let targetStatus: 'Open' | 'In-Progress' | 'Closed' = 'In-Progress';
+    if (committeeDecision === 'Approved') {
+      targetStatus = alreadyClosed ? 'Closed' : 'In-Progress';
+    } else if (committeeDecision === 'Re-work Needed' || committeeDecision === 'In Review' || committeeDecision === 'In-Progress') {
       targetStatus = 'In-Progress';
+    } else {
+      targetStatus = status;
     }
 
     const localToday = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 
     onUpdateReport(reviewModalReport.id, {
       status: targetStatus,
-      committeeDecision,
+      committeeDecision: (committeeDecision === 'In-Progress' ? 'In Review' : committeeDecision) as any,
       committeeDecisionDate: localToday,
-      ...(targetStatus === 'Closed' ? { closingDate: reviewModalReport.closingDate || localToday } : { closingDate: '' }),
+      ...(targetStatus === 'Closed' && reviewModalReport.closingDate
+        ? { closingDate: reviewModalReport.closingDate }
+        : { closingDate: '' }),
       steeringCommitteeSign,
       jiraNumber,
       week,
@@ -197,7 +202,11 @@ export default function PpsrReviewBoard({
       }
     });
 
-    setSuccessMessage(`Steering Committee decision logged for PPSR ${reviewModalReport.ppsrNo}.`);
+    setSuccessMessage(
+      committeeDecision === 'Approved' && targetStatus !== 'Closed'
+        ? `Committee approval logged for PPSR ${reviewModalReport.ppsrNo}. Forwarded to Coordinator Final Closure tab to enter the closing date.`
+        : `Steering Committee decision logged for PPSR ${reviewModalReport.ppsrNo}.`
+    );
     setTimeout(() => {
       setSuccessMessage(null);
       setReviewModalReport(null);
@@ -258,7 +267,10 @@ export default function PpsrReviewBoard({
             Savings/mo: {formatIndianRupees(totalMonthlySavings)}
           </Badge>
           <Badge tone="warn" className="tabular-nums">
-            {pendingList.length} pending
+            {pendingList.length} pending review
+          </Badge>
+          <Badge tone="neutral" className="tabular-nums">
+            {reports.filter(r => r.committeeDecision === 'Approved' && r.status !== 'Closed').length} awaiting closure
           </Badge>
         </div>
 

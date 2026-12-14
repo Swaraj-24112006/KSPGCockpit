@@ -28,6 +28,7 @@ class PpsrCommitteeReviewE2ETestCase(TestCase):
 
         self.initiator_role, _ = Role.objects.get_or_create(name='initiator')
         self.committee_role, _ = Role.objects.get_or_create(name='committee')
+        self.coordinator_role, _ = Role.objects.get_or_create(name='coordinator')
 
         self.initiator = CustomUser.objects.create_user(
             username='e2e_initiator',
@@ -47,6 +48,16 @@ class PpsrCommitteeReviewE2ETestCase(TestCase):
             first_name='Committee',
             last_name='Reviewer',
             employee_id='EMP-E2E-02',
+        )
+
+        self.coordinator = CustomUser.objects.create_user(
+            username='e2e_coordinator',
+            email='e2e_coord@example.com',
+            password='Password@123',
+            role=self.coordinator_role,
+            first_name='Coordinator',
+            last_name='Lead',
+            employee_id='EMP-E2E-03',
         )
 
     def _auth_client(self, user):
@@ -139,9 +150,8 @@ class PpsrCommitteeReviewE2ETestCase(TestCase):
         self.assertEqual(report_data.get('facts_analysis', {}).get('whatIs'), 'Seal ring extrusion')
         self.assertEqual(report_data.get('psq_tree_data', {}).get('name'), 'Valve Seat Leakage')
 
-        # 3. Committee reviews and audits report
+        # 3. Committee reviews and audits report (Approved stays In-Progress until Coordinator sets closingDate)
         review_patch = {
-            'status': 'Closed',
             'committeeDecision': 'Approved',
             'committeeDecisionDate': '2026-09-15',
             'steeringCommitteeSign': 'Dr. Rajesh Patil (Steering Committee Head)',
@@ -173,6 +183,27 @@ class PpsrCommitteeReviewE2ETestCase(TestCase):
 
         patch_res = committee_client.patch(f'/api/v1/ppsr/reports/{report_id}/', review_patch, format='json')
         self.assertEqual(patch_res.status_code, status.HTTP_200_OK)
+        self.assertEqual(patch_res.data.get('status'), 'In-Progress')
+        self.assertIsNone(patch_res.data.get('closingDate'))
+
+        # Committee cannot execute Coordinator final closure
+        comm_close_res = committee_client.patch(
+            f'/api/v1/ppsr/reports/{report_id}/close/',
+            {'closing_date': '2026-09-25'},
+            format='json',
+        )
+        self.assertEqual(comm_close_res.status_code, status.HTTP_403_FORBIDDEN)
+
+        # 3b. PPSR Coordinator manually enters closing date -> finally Closed
+        coord_client = self._auth_client(self.coordinator)
+        close_res = coord_client.patch(
+            f'/api/v1/ppsr/reports/{report_id}/close/',
+            {'closing_date': '2026-09-25'},
+            format='json',
+        )
+        self.assertEqual(close_res.status_code, status.HTTP_200_OK)
+        self.assertEqual(close_res.data.get('status'), 'Closed')
+        self.assertEqual(close_res.data.get('closingDate'), '2026-09-25')
 
         # 4. Committee re-logs in and fetches list again
         relogin_client = self._auth_client(self.committee)
@@ -185,6 +216,7 @@ class PpsrCommitteeReviewE2ETestCase(TestCase):
 
         # Verify committee metrics AND initiator details persist
         self.assertEqual(final_report.get('status'), 'Closed')
+        self.assertEqual(final_report.get('closingDate'), '2026-09-25')
         self.assertEqual(final_report.get('committeeDecision'), 'Approved')
         self.assertEqual(final_report.get('committee_decision'), 'Approved')
         self.assertEqual(final_report.get('jiraNumber'), 'KSPG-2026-999')

@@ -178,7 +178,7 @@ export default function RedFlagSystem({
     <div className="space-y-6 px-4 sm:px-6 lg:px-8 pt-4 pb-8 min-h-screen bg-canvas text-ink">
       <PageHeader
         title="Red Flag incident tracker"
-        description="Shop floor quality red-flag containment, 5-Why CAPA, and 90-day sustenance verification."
+        description="  "
         actions={
           <Button variant="secondary" size="sm" icon={Download} onClick={exportToCSV}>
             Export CSV

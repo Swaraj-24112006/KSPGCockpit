@@ -23,6 +23,7 @@ export default function AppShell({
         myKaizensCount={sfc.myKaizens.length}
         ppsrDraftsCount={sfc.ppsrDrafts.length}
         ppsrSubmittedCount={sfc.ppsrMySubmitted.length}
+        ppsrPendingClosureCount={sfc.ppsrReports.filter((r) => r.committeeDecision === 'Approved' && r.status !== 'Closed').length}
         mobileOpen={mobileOpen}
         onMobileClose={() => setMobileOpen(false)}
         onAccessDenied={onAccessDenied}

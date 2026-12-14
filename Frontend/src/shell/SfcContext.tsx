@@ -50,6 +50,7 @@ interface SfcContextValue {
   handleUpdateSafetyIncident: (id: string, sfData: Partial<SafetyIncident>) => Promise<void>;
   handleAddPpsrReport: (ppsrData: Partial<PpsrReport>) => Promise<boolean>;
   handleUpdatePpsrReport: (id: string, ppsrData: Partial<PpsrReport>) => Promise<boolean>;
+  handleClosePpsrReport: (id: string, closingDate: string, remarks?: string) => Promise<boolean>;
   handleSavePpsrDraft: (draftData: Partial<PpsrReport>) => Promise<boolean>;
   handleUpdatePpsrDraft: (id: string, draftData: Partial<PpsrReport>) => Promise<boolean>;
   handleDeletePpsrDraft: (id: string) => Promise<void>;
@@ -452,6 +453,37 @@ export function SfcProvider({ children }: { children: React.ReactNode }) {
     } catch {}
   };
 
+  const handleClosePpsrReport = async (id: string, closingDate: string, remarks?: string): Promise<boolean> => {
+    try {
+      const payload: Record<string, string> = { closing_date: closingDate };
+      if (remarks !== undefined) payload.remarks = remarks;
+      const res = await authFetch(`/api/v1/ppsr/reports/${id}/close/`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        alert(`Failed to close PPSR: ${err?.detail || err?.closing_date?.[0] || JSON.stringify(err)}`);
+        return false;
+      }
+      const data = await res.json();
+      const report = data.data || (data.id ? data : null);
+      if (report) {
+        const normalized = normalizePpsrReport(report);
+        setPpsrReports((prev) => (prev.some((p) => p.id === id) ? prev.map((p) => (p.id === id ? normalized : p)) : [normalized, ...prev]));
+        setPpsrMySubmitted((prev) => (prev.some((p) => p.id === id) ? prev.map((p) => (p.id === id ? normalized : p)) : prev));
+        fetchPpsrMySubmitted();
+        triggerAnalyticsInvalidation();
+        return true;
+      }
+      return false;
+    } catch {
+      alert('Failed to close PPSR report.');
+      return false;
+    }
+  };
+
   const handleAddPpsrMeeting = async (mtgData: Partial<PpsrMeetingLog>) => {
     try {
       const res = await authFetch('/api/v1/ppsr/meetings/', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(mtgData) });
@@ -502,7 +534,7 @@ export function SfcProvider({ children }: { children: React.ReactNode }) {
         handleSaveDraft, handleSubmitKaizen, handleDeleteDraft, handleUpdateKaizen,
         handleAddRedFlag, handleUpdateRedFlag, handleAddFiveSAudit,
         handleAddSafetyIncident, handleUpdateSafetyIncident, handleAddPpsrReport,
-        handleUpdatePpsrReport, handleSavePpsrDraft, handleUpdatePpsrDraft,
+        handleUpdatePpsrReport, handleClosePpsrReport, handleSavePpsrDraft, handleUpdatePpsrDraft,
         handleDeletePpsrDraft, fetchPpsrMySubmitted, handleAddPpsrMeeting, handleAddImpactAction,
         handleUpdateImpactAction, handleDeleteImpactAction,
       }}

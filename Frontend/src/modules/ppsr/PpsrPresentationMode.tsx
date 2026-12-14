@@ -87,11 +87,13 @@ export default function PpsrPresentationMode({
   const handleSaveDecision = (newDecision: 'Approved' | 'Re-work Needed' | 'In Review') => {
     setDecision(newDecision);
     const localToday = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+    const keepAlreadyClosed =
+      newDecision === 'Approved' && report.status === 'Closed' && Boolean(report.closingDate);
     onUpdateReport(report.id, {
       committeeDecision: newDecision,
       committeeDecisionDate: localToday,
-      status: newDecision === 'Approved' ? 'Closed' : 'In-Progress',
-      ...(newDecision === 'Approved' ? { closingDate: localToday } : { closingDate: '' })
+      status: keepAlreadyClosed ? 'Closed' : 'In-Progress',
+      closingDate: keepAlreadyClosed ? report.closingDate : '',
     });
   };
 

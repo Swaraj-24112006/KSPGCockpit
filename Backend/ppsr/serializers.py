@@ -8,6 +8,7 @@ and JSON data transformation across all PPSR entities.
 from datetime import date
 from django.utils import timezone
 from rest_framework import serializers
+from rest_framework.exceptions import PermissionDenied
 from .models import (
     PpsrReport,
     ContainmentAction,
@@ -20,6 +21,7 @@ from .models import (
     CftMember,
     CftRating,
 )
+from .permissions import is_ppsr_coordinator_or_admin, _is_unauthenticated_test_or_debug
 from .services import generate_ppsr_number, calculate_spreadsheet_metrics
 
 
@@ -811,17 +813,35 @@ class PpsrReportDetailSerializer(serializers.ModelSerializer):
                 validated_data['ppsr_no'] = generate_ppsr_number()
 
         status_val = validated_data.get('status', 'Open')
+        request = self.context.get('request') if hasattr(self, 'context') else None
+        user = getattr(request, 'user', None) if request else None
+        has_auth_user = bool(user and user.is_authenticated)
+        can_coordinator_close = (
+            is_ppsr_coordinator_or_admin(user)
+            if has_auth_user
+            else (not request or _is_unauthenticated_test_or_debug(request))
+        )
+
         if status_val == 'Draft':
             validated_data['opening_date'] = None
             validated_data['closing_date'] = None
         else:
             if not validated_data.get('opening_date'):
                 validated_data['opening_date'] = timezone.localdate()
-            if status_val == 'Closed' or validated_data.get('committee_decision') == 'Approved':
-                if not validated_data.get('closing_date'):
-                    validated_data['closing_date'] = (
-                        validated_data.get('committee_decision_date') or timezone.localdate()
+            if status_val == 'Closed' or validated_data.get('closing_date') is not None:
+                if has_auth_user and not can_coordinator_close:
+                    raise PermissionDenied(
+                        'Only the PPSR Coordinator can enter the closing date and finalize PPSR closure.'
                     )
+                if not validated_data.get('closing_date'):
+                    raise serializers.ValidationError({
+                        'closing_date': 'A closing date must be manually entered by the PPSR Coordinator to close this report.'
+                    })
+                validated_data['status'] = 'Closed'
+            elif validated_data.get('committee_decision') == 'Approved':
+                # Committee approval moves report to Coordinator Final Closure queue (not auto-Closed)
+                validated_data['status'] = 'In-Progress'
+                validated_data['closing_date'] = None
             else:
                 validated_data['closing_date'] = None
 
@@ -860,6 +880,27 @@ class PpsrReportDetailSerializer(serializers.ModelSerializer):
         old_opening_date = instance.opening_date
         old_closing_date = instance.closing_date
 
+        request = self.context.get('request') if hasattr(self, 'context') else None
+        user = getattr(request, 'user', None) if request else None
+        has_auth_user = bool(user and user.is_authenticated)
+        can_coordinator_close = (
+            is_ppsr_coordinator_or_admin(user)
+            if has_auth_user
+            else (not request or _is_unauthenticated_test_or_debug(request))
+        )
+
+        incoming_closing_date = validated_data.get('closing_date')
+        incoming_status = validated_data.get('status')
+        if has_auth_user and not can_coordinator_close:
+            if incoming_closing_date is not None and incoming_closing_date != old_closing_date:
+                raise PermissionDenied(
+                    'Only the PPSR Coordinator can enter the closing date and finalize PPSR closure.'
+                )
+            if incoming_status == 'Closed' and old_status != 'Closed':
+                raise PermissionDenied(
+                    'Only the PPSR Coordinator can enter the closing date and mark a PPSR as Closed.'
+                )
+
         for attr, value in validated_data.items():
             setattr(instance, attr, value)
 
@@ -874,26 +915,43 @@ class PpsrReportDetailSerializer(serializers.ModelSerializer):
             elif not instance.opening_date:
                 instance.opening_date = old_opening_date or timezone.localdate()
 
-            # Automatically transition to Closed when committee approves without overriding status
+            # Committee Approval forwards report to Coordinator for manual closing date entry
+            # (never auto-Closed and never auto-stamped with today's date).
             if (
                 'committee_decision' in validated_data
                 and validated_data.get('committee_decision') == 'Approved'
+                and incoming_status != 'Closed'
+            ):
+                if old_status == 'Closed' and 'status' not in validated_data and old_closing_date:
+                    instance.status = 'Closed'
+                    instance.closing_date = old_closing_date
+                else:
+                    instance.status = 'In-Progress'
+                    instance.closing_date = None
+                new_status = instance.status
+            elif (
+                'committee_decision' in validated_data
+                and validated_data.get('committee_decision') in ('Re-work Needed', 'In Review')
                 and 'status' not in validated_data
             ):
-                instance.status = 'Closed'
-                new_status = 'Closed'
-
-            # Closing date is stamped after final committee closure and cleared if reopened
-            if new_status == 'Closed':
-                if validated_data.get('closing_date'):
-                    pass
+                instance.status = 'In-Progress'
+                instance.closing_date = None
+                new_status = 'In-Progress'
+            elif new_status == 'Closed':
+                if incoming_closing_date:
+                    instance.closing_date = incoming_closing_date
                 elif old_status == 'Closed' and old_closing_date:
                     instance.closing_date = old_closing_date
                 else:
-                    instance.closing_date = instance.committee_decision_date or timezone.localdate()
+                    raise serializers.ValidationError({
+                        'closing_date': 'A closing date must be manually entered by the PPSR Coordinator to close this report.'
+                    })
             elif new_status in ('Open', 'In-Progress'):
-                if not validated_data.get('closing_date'):
-                    instance.closing_date = None
+                if incoming_closing_date and old_status != 'Closed':
+                    raise serializers.ValidationError({
+                        'closing_date': 'Closing date can only be set when finalizing PPSR closure (status Closed).'
+                    })
+                instance.closing_date = None
 
         instance.save()
 

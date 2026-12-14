@@ -5,8 +5,8 @@ import { Banner, Button, Dialog, Field, Input, Select, Textarea } from '../../..
 interface PpsrReviewAuditModalProps {
   reviewModalReport: PpsrReport;
   onClose: () => void;
-  committeeDecision: 'Approved' | 'In-Progress' | 'Re-work Needed' | 'Closed';
-  setCommitteeDecision: (v: 'Approved' | 'In-Progress' | 'Re-work Needed' | 'Closed') => void;
+  committeeDecision: 'Approved' | 'In Review' | 'Re-work Needed' | 'In-Progress';
+  setCommitteeDecision: (v: 'Approved' | 'In Review' | 'Re-work Needed' | 'In-Progress') => void;
   stdStatusMF: 'Pending' | 'Completed' | 'N/A';
   setStdStatusMF: (v: 'Pending' | 'Completed' | 'N/A') => void;
   ppsrEndDate: string;
@@ -105,10 +105,10 @@ export function PpsrReviewAuditModal({
               value={committeeDecision}
               onChange={(e: any) => setCommitteeDecision(e.target.value)}
             >
-              <option value="Approved">Approved</option>
+              <option value="Approved">Approved (forward to coordinator closure)</option>
+              <option value="In Review">In review</option>
               <option value="In-Progress">In-progress</option>
               <option value="Re-work Needed">Re-work needed</option>
-              <option value="Closed">Closed</option>
             </Select>
           </Field>
 
@@ -123,6 +123,12 @@ export function PpsrReviewAuditModal({
             </Select>
           </Field>
         </div>
+
+        {committeeDecision === 'Approved' && reviewModalReport.status !== 'Closed' && (
+          <Banner tone="info">
+            Approving forwards this PPSR to the PPSR Coordinator Final Closure tab. Final closure and manual closing date entry are completed by the Coordinator.
+          </Banner>
+        )}
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-warn-tint p-4 rounded-lg border border-line">
           <Field label="PPSR end date" required>

@@ -205,6 +205,42 @@ class PpsrRBACTestCase(TestCase):
         res = client.get('/api/ppsr/cft-members/')
         self.assertEqual(res.status_code, status.HTTP_403_FORBIDDEN)
 
+    def test_committee_and_initiator_forbidden_from_final_closure(self):
+        """Only Coordinator/Admin can enter closing_date or call final close."""
+        comm_client = self._auth_client(self.committee_user)
+        init_client = self._auth_client(self.initiator_user)
+
+        # Committee approves -> stays In-Progress
+        approve_res = comm_client.patch(f'/api/ppsr/reports/{self.report.id}/decision/', {
+            'committee_decision': 'Approved',
+            'reviewer_name': 'Comm Reviewer',
+        }, format='json')
+        self.assertEqual(approve_res.status_code, status.HTTP_200_OK)
+        self.assertEqual(approve_res.data['status'], 'In-Progress')
+        self.assertIsNone(approve_res.data['closing_date'])
+
+        # Committee cannot close or force closing_date/Closed status
+        forged_decision = comm_client.patch(f'/api/ppsr/reports/{self.report.id}/decision/', {
+            'committee_decision': 'Approved',
+            'closing_date': '2026-09-25',
+        }, format='json')
+        self.assertEqual(forged_decision.status_code, status.HTTP_403_FORBIDDEN)
+
+        forged_status = comm_client.patch(f'/api/ppsr/reports/{self.report.id}/decision/', {
+            'status': 'Closed',
+        }, format='json')
+        self.assertEqual(forged_status.status_code, status.HTTP_403_FORBIDDEN)
+
+        comm_close = comm_client.patch(f'/api/ppsr/reports/{self.report.id}/close/', {
+            'closing_date': '2026-09-25',
+        }, format='json')
+        self.assertEqual(comm_close.status_code, status.HTTP_403_FORBIDDEN)
+
+        init_close = init_client.patch(f'/api/ppsr/reports/{self.report.id}/close/', {
+            'closing_date': '2026-09-25',
+        }, format='json')
+        self.assertEqual(init_close.status_code, status.HTTP_403_FORBIDDEN)
+
     # ─── 3. Coordinator & SuperAdmin Permissions ───────────────────────────
 
     def test_coordinator_has_full_access(self):
@@ -222,12 +258,20 @@ class PpsrRBACTestCase(TestCase):
         self.assertEqual(create_res.status_code, status.HTTP_201_CREATED)
         created_id = create_res.data['id']
 
-        # 2. Can record decision
+        # 2. Can record decision and finalize closure with manual closing date
         dec_res = client.patch(f'/api/ppsr/reports/{created_id}/decision/', {
-            'status': 'Closed',
+            'committee_decision': 'Approved',
             'reviewer_name': 'Coord Admin',
         }, format='json')
         self.assertEqual(dec_res.status_code, status.HTTP_200_OK)
+        self.assertEqual(dec_res.data['status'], 'In-Progress')
+
+        close_res = client.patch(f'/api/ppsr/reports/{created_id}/close/', {
+            'closing_date': '2026-09-25',
+        }, format='json')
+        self.assertEqual(close_res.status_code, status.HTTP_200_OK)
+        self.assertEqual(close_res.data['status'], 'Closed')
+        self.assertEqual(close_res.data['closing_date'], '2026-09-25')
 
         # 3. Can update metrics
         met_res = client.patch(f'/api/ppsr/reports/{created_id}/metrics/', {
@@ -252,7 +296,13 @@ class PpsrRBACTestCase(TestCase):
         client = self._auth_client(self.superadmin_user)
 
         res = client.patch(f'/api/ppsr/reports/{self.report.id}/decision/', {
-            'status': 'Approved',
+            'committee_decision': 'Approved',
             'reviewer_name': 'Super Admin',
         }, format='json')
         self.assertEqual(res.status_code, status.HTTP_200_OK)
+
+        close_res = client.patch(f'/api/ppsr/reports/{self.report.id}/close/', {
+            'closing_date': '2026-09-28',
+        }, format='json')
+        self.assertEqual(close_res.status_code, status.HTTP_200_OK)
+        self.assertEqual(close_res.data['status'], 'Closed')
