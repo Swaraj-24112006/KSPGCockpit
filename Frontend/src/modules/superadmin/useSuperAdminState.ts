@@ -144,7 +144,6 @@ export function useSuperAdminState() {
     setChecklistPage(1);
   }, [debouncedChecklistSearch, filterChecklistRole]);
 
-  // Reset Daily MD page to 1 when search or role filter changes
   useEffect(() => {
     setDailyMdPage(1);
   }, [debouncedDailyMdSearch, filterDailyMdRole]);

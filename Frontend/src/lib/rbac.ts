@@ -50,6 +50,7 @@ export type PpsrSubTab =
   | 'drafts'
   | 'submitted'
   | 'meeting'
+  | 'closure'
   | 'cft-awards'
   | 'register';
 
@@ -99,6 +100,7 @@ export const PPSR_TAB_PERMISSIONS: Record<PpsrSubTab, RoleCategory[]> = {
   'drafts': ['initiator', 'coordinator', 'admin', 'superadmin'],
   'submitted': ['initiator', 'coordinator', 'admin', 'superadmin'],
   'meeting': ['committee', 'coordinator', 'admin', 'superadmin'],
+  'closure': ['coordinator', 'admin', 'superadmin'],
   'cft-awards': ['coordinator', 'admin', 'superadmin'],
   'register': ['coordinator', 'admin', 'superadmin'],
 };
@@ -813,22 +815,15 @@ export function getUserRedFlagRole(user: AuthUser | null | undefined): RedFlagMo
   return 'none';
 }
 
-// ─── Daily MD Report & Executive MIS RBAC ───────────────────────────────────
-export type DailyMdRole = 'operator' | 'mf_manager' | 'demand_planner' | 'coordinator';
+
+
+export type DailyMdRole = 'operator' | 'mf_manager' | 'demand_planner' | 'coordinator' | 'none';
 
 export interface DailyMdRoleDefinition {
   id: DailyMdRole;
   label: string;
   shortLabel: string;
   description: string;
-  colorClass: string;
-  badgeBg: string;
-  icon: string;
-  color: string;
-  hexColor: string;
-  bg: string;
-  border: string;
-  text: string;
 }
 
 export const DAILY_MD_ROLE_DEFINITIONS: DailyMdRoleDefinition[] = [
@@ -836,149 +831,78 @@ export const DAILY_MD_ROLE_DEFINITIONS: DailyMdRoleDefinition[] = [
     id: 'operator',
     label: 'Dashboard Viewer (Operator)',
     shortLabel: 'Viewer',
-    description: 'Read-only access to Daily MD Report dashboards, metrics, summaries, and filters. Cannot upload plans or modify report data.',
-    colorClass: 'bg-brand-tint text-brand-ink border border-brand/30',
-    badgeBg: 'bg-brand-tint text-brand-ink border border-brand/30',
-    icon: 'visibility',
-    color: 'var(--color-brand)',
-    hexColor: 'var(--color-brand)',
-    bg: 'rgba(56, 189, 248, 0.15)',
-    border: 'rgba(56, 189, 248, 0.35)',
-    text: 'var(--color-brand-ink)',
+    description: 'Read-only access to view Daily MD dashboards, KPIs, and filter reports.',
   },
   {
     id: 'mf_manager',
-    label: 'Mini-Factory Manager (MF Manager)',
+    label: 'Mini-Factory Manager',
     shortLabel: 'MF Manager',
-    description: 'Strictly scoped to assigned Mini-Factory (e.g. MF1 only, MF2 only). Views and manages assigned MF reports; cannot access other MFs.',
-    colorClass: 'bg-warn-tint text-warn-ink border border-warn/30',
-    badgeBg: 'bg-warn-tint text-warn-ink border border-warn/30',
-    icon: 'factory',
-    color: 'var(--color-warn)',
-    hexColor: 'var(--color-warn)',
-    bg: 'rgba(245, 158, 11, 0.15)',
-    border: 'rgba(245, 158, 11, 0.35)',
-    text: 'var(--color-warn)',
+    description: 'View and manage Daily MD reports, 4M deviations, and manpower strictly for assigned Mini-Factory.',
   },
   {
     id: 'demand_planner',
     label: 'Demand Planner',
     shortLabel: 'Demand Planner',
-    description: 'Upload, update, and maintain production plans (Production Plan, Demand, CRM, Calendar) and view upload status.',
-    colorClass: 'bg-brand-tint text-brand-ink border border-brand/30',
-    badgeBg: 'bg-brand-tint text-brand-ink border border-brand/30',
-    icon: 'upload_file',
-    color: 'var(--color-brand)',
-    hexColor: 'var(--color-brand)',
-    bg: 'rgba(129, 140, 248, 0.15)',
-    border: 'rgba(129, 140, 248, 0.35)',
-    text: 'var(--color-brand-ink)',
+    description: 'Upload and maintain production plans, CRM/Demand/Calendar sheets, and run CRM rollover.',
   },
   {
     id: 'coordinator',
-    label: 'Coordinator',
+    label: 'Daily MD Coordinator',
     shortLabel: 'Coordinator',
-    description: 'Full administrative access across all Mini-Factories, production plans, users/roles, system settings, and data consistency.',
-    colorClass: 'bg-ok-tint text-ok-ink border border-ok/30',
-    badgeBg: 'bg-ok-tint text-ok-ink border border-ok/30',
-    icon: 'admin_panel_settings',
-    color: 'var(--color-ok)',
-    hexColor: 'var(--color-ok)',
-    bg: 'rgba(16, 185, 129, 0.15)',
-    border: 'rgba(16, 185, 129, 0.35)',
-    text: 'var(--color-ok)',
+    description: 'Full administrative access across all Mini-Factories, uploads, rollovers, and corrections.',
   },
 ];
 
-export function getDailyMdRoleBadge(role?: string | null): {
+export function getDailyMdRoleBadge(role: DailyMdRole | 'superadmin' | string = 'none'): {
   label: string;
-  icon: string;
-  colorClass: string;
+  shortLabel: string;
   description: string;
-  color: string;
-  hexColor: string;
-  bg: string;
-  border: string;
-  text: string;
 } {
-  const match = DAILY_MD_ROLE_DEFINITIONS.find((r) => r.id === role);
-  if (match) {
-    return {
-      label: match.label,
-      icon: match.icon,
-      colorClass: match.badgeBg,
-      description: match.description,
-      color: match.color,
-      hexColor: match.hexColor,
-      bg: match.bg,
-      border: match.border,
-      text: match.text,
-    };
-  }
   if (role === 'superadmin') {
     return {
-      label: 'Super Administrator',
-      icon: 'admin_panel_settings',
-      colorClass: 'bg-danger-tint text-danger-ink border border-danger/30',
-      description: 'Global master root access across all Mini-Factories, plans, and Daily MD Report settings',
-      color: 'var(--color-danger)',
-      hexColor: 'var(--color-danger)',
-      bg: 'rgba(239, 68, 68, 0.2)',
-      border: 'rgba(239, 68, 68, 0.4)',
-      text: 'var(--color-danger)',
+      label: 'SuperAdmin Root',
+      shortLabel: 'SuperAdmin',
+      description: 'Global unrestricted access across Daily MD Report & Executive MIS.',
     };
   }
+  const match = DAILY_MD_ROLE_DEFINITIONS.find((r) => r.id === role);
+  if (match) return match;
   return {
-    label: 'No Access Assigned',
-    icon: 'block',
-    colorClass: 'bg-sunken text-ink-muted border border-line',
-    description: 'No role assigned for Daily MD Report module',
-    color: 'var(--color-ink-muted)',
-    hexColor: 'var(--color-ink-muted)',
-    bg: 'rgba(255, 255, 255, 0.05)',
-    border: 'rgba(255, 255, 255, 0.1)',
-    text: 'var(--color-ink-muted)',
+    label: 'No Access',
+    shortLabel: 'No Access',
+    description: 'No access assigned to Daily MD Report.',
   };
 }
 
-export function getUserDailyMdRole(user: AuthUser | null | undefined): DailyMdRole | 'superadmin' | 'none' {
+export function getUserDailyMdRole(user: AuthUser | null | undefined): DailyMdRole | 'superadmin' {
   if (!user) return 'none';
   if (user.is_superadmin || user.role_category === 'superadmin' || (user as any).isSuperadmin) {
     return 'superadmin';
   }
   const rolesList: any[] = user.module_roles || (user as any).moduleRoles || [];
   if (Array.isArray(rolesList)) {
-    const found = rolesList.find((r: any) => {
-      const code = (r.module_code || r.moduleCode || '').toLowerCase();
-      return code === 'daily_md' || code === 'daily-md';
-    });
+    const found = rolesList.find((r: any) => (r.module_code || r.moduleCode || '').toLowerCase() === 'daily_md');
     if (found) {
-      const rName = (found.role_name || found.roleName || 'none') as DailyMdRole | 'none';
-      return rName;
+      return ((found.role_name || found.roleName || 'none') as DailyMdRole);
     }
   }
   return 'none';
 }
 
 export function getUserDailyMdMiniFactory(user: AuthUser | null | undefined): string {
-  if (!user) return '';
+  if (!user) return 'MF1';
   if (user.is_superadmin || user.role_category === 'superadmin' || (user as any).isSuperadmin) {
     return 'ALL';
   }
   const rolesList: any[] = user.module_roles || (user as any).moduleRoles || [];
   if (Array.isArray(rolesList)) {
-    const found = rolesList.find((r: any) => {
-      const code = (r.module_code || r.moduleCode || '').toLowerCase();
-      return code === 'daily_md' || code === 'daily-md';
-    });
-    if (found) {
-      return found.mini_factory || found.miniFactory || user.mini_factory || '';
+    const found = rolesList.find((r: any) => (r.module_code || r.moduleCode || '').toLowerCase() === 'daily_md');
+    if (found && (found.mini_factory || found.miniFactory)) {
+      return found.mini_factory || found.miniFactory;
     }
   }
-  return user.mini_factory || '';
+  return user.mini_factory || 'MF1';
 }
-
-
 
 /**
  * Check if the user has authorization to access a given module.
@@ -1039,11 +963,11 @@ export function getModuleFriendlyName(moduleCode: string): string {
       return 'MPS Supply Chain & Inventory';
     case 'ford':
       return 'Ford FG Traceability & Dispatch';
-    case 'daily-md':
-    case 'daily_md':
-      return 'Daily MD Report & Executive MIS';
     case 'checklist':
       return 'Checklist Daily Work Management';
+    case 'daily_md':
+    case 'daily-md':
+      return 'Daily MD Report & Executive MIS';
     case 'cft-awards':
       return 'CFT Monthly Best Awards';
     case 'sfc':

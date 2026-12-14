@@ -1,9 +1,9 @@
 import {
   MPS_ROLE_DEFINITIONS,
   CHECKLIST_ROLE_DEFINITIONS,
+  DAILY_MD_ROLE_DEFINITIONS,
   getSafetyDeskRoleBadge,
   getRedFlagRoleBadge,
-  DAILY_MD_ROLE_DEFINITIONS,
 } from '../../lib/rbac';
 import type { BadgeTone } from '../../ui';
 import type { RbacMetadata, UserRow } from './types';

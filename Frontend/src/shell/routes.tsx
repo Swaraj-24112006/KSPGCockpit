@@ -11,7 +11,7 @@ const DwmDashboard = lazy(() => import('../modules/dwm/DwmDashboard'));
 const ChecklistModule = lazy(() => import('../modules/checklist/ChecklistModule'));
 const MpsModule = lazy(() => import('../modules/mps/MpsModule'));
 const FordModule = lazy(() => import('../modules/ford/FordModule'));
-const DailyMdReportModule = lazy(() => import('../modules/daily-md-report/DailyMdReportModule'));
+const DailyMdModule = lazy(() => import('../modules/daily-md/DailyMdModule'));
 const App = lazy(() => import('../App'));
 
 const Fallback = () => (
@@ -154,7 +154,7 @@ function DailyMdRoute() {
   };
   return (
     <ModuleGuard module="daily_md" label="Daily MD Report & Executive MIS">
-      <DailyMdReportModule
+      <DailyMdModule
         currentUser={getUser()}
         onBackToLanding={() => navigate('/')}
         onLogout={handleLogout}

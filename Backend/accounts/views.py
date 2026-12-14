@@ -78,7 +78,7 @@ def issue_tokens_for_user(user):
         'redflag_role': rf_mr.role_name if rf_mr else '',
         'safety_desk_role': sd_mr.role_name if sd_mr else '',
         'daily_md_role': dm_mr.role_name if dm_mr else '',
-        'daily_md_mf': (dm_mr.mini_factory if dm_mr and dm_mr.mini_factory else user.mini_factory) or '',
+        'daily_md_mf': (dm_mr.mini_factory if dm_mr else '') or (user.mini_factory or ''),
         'is_superuser': user.is_superuser,
         'is_staff': user.is_staff,
     }
@@ -115,7 +115,7 @@ class CustomTokenRefreshSerializer(TokenRefreshSerializer):
                         'redflag_role': rf_mr.role_name if rf_mr else '',
                         'safety_desk_role': sd_mr.role_name if sd_mr else '',
                         'daily_md_role': dm_mr.role_name if dm_mr else '',
-                        'daily_md_mf': (dm_mr.mini_factory if dm_mr and dm_mr.mini_factory else user.mini_factory) or '',
+                        'daily_md_mf': (dm_mr.mini_factory if dm_mr else '') or (user.mini_factory or ''),
                         'is_superuser': user.is_superuser,
                         'is_staff': user.is_staff,
                     }

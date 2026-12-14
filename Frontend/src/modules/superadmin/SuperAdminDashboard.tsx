@@ -13,8 +13,8 @@ import { SuperAdminUsersToolbar } from './SuperAdminUsersToolbar';
 import { SuperAdminUsersTable } from './SuperAdminUsersTable';
 import { SuperAdminMpsTab } from './SuperAdminMpsTab';
 import { SuperAdminChecklistTab } from './SuperAdminChecklistTab';
-import { DailyMdRoleTab } from './DailyMdRoleTab';
-import { DailyMdRoleModal } from './DailyMdRoleModal';
+import { SuperAdminDailyMdTab } from './SuperAdminDailyMdTab';
+import { SuperAdminDailyMdRoleModal } from './SuperAdminDailyMdRoleModal';
 import { SuperAdminRolesTab } from './SuperAdminRolesTab';
 import { SuperAdminAuditTab } from './SuperAdminAuditTab';
 import { SuperAdminCreateUserModal } from './SuperAdminCreateUserModal';
@@ -164,7 +164,7 @@ export default function SuperAdminDashboard({
           )}
 
           {s.activeTab === 'daily_md' && (
-            <DailyMdRoleTab
+            <SuperAdminDailyMdTab
               summary={s.summary}
               users={s.dailyMdUsers}
               totalCount={s.totalDailyMdUsersCount}
@@ -293,7 +293,7 @@ export default function SuperAdminDashboard({
         handleAssignChecklistRole={modActions.handleAssignChecklistRole}
       />
 
-      <DailyMdRoleModal
+      <SuperAdminDailyMdRoleModal
         open={s.showDailyMdModal}
         user={s.selectedUserForDailyMd}
         selectedRole={s.newDailyMdRole}

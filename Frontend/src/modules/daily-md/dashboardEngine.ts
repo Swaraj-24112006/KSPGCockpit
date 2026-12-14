@@ -1,5 +1,4 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { getAccessToken } from "../../lib/auth";
 
 declare global {
   interface Window {
@@ -7,67 +6,62 @@ declare global {
   }
 }
 
-function getDailyMdApiBase(): string {
-  const envUrl = (import.meta as any)?.env?.VITE_DAILY_MD_API_URL;
-  if (envUrl && typeof envUrl === "string") {
-    return envUrl.replace(/\/+$/, "");
+export interface DailyMdEngineOptions {
+  apiBaseUrl?: string;
+  getAccessToken?: () => string | null;
+  role?: string;
+  miniFactory?: string;
+  rootElement?: HTMLElement | null;
+}
+
+export async function bootDashboardEngine(options: DailyMdEngineOptions = {}): Promise<() => void> {
+  const apiBase = (options.apiBaseUrl || "/api/daily-md").replace(/\/$/, "");
+  const role = String(options.role || "coordinator").trim().toLowerCase();
+  const assignedMf = String(options.miniFactory || "ALL").trim();
+  const rootEl: HTMLElement = options.rootElement || (document.querySelector(".daily-md-root") as HTMLElement) || document.body;
+  rootEl.classList.add("light-mode");
+
+  const isReadOnly = role === "operator";
+  const isMfManager = role === "mf_manager";
+  const isDemandPlanner = role === "demand_planner";
+  const isCoordinator = role === "coordinator" || role === "superadmin" || role === "admin";
+  const canUploadFiles = isCoordinator || isDemandPlanner || isMfManager;
+  const canManage4M = isCoordinator || isMfManager;
+  const canManageCallouts = isCoordinator;
+  const canManageManpower = isCoordinator || isMfManager;
+  const canRunCrmRollover = isCoordinator || isDemandPlanner;
+
+  function apiUrl(path: string): string {
+    if (path.startsWith("http://") || path.startsWith("https://")) return path;
+    const clean = path.startsWith("/api/") ? path.slice(4) : (path.startsWith("/") ? path : "/" + path);
+    return `${apiBase}${clean}`;
   }
-  return "/api/daily-md";
-}
 
-function apiUrl(path: string): string {
-  const clean = path.startsWith("/") ? path : `/${path}`;
-  const withoutApi = clean.replace(/^\/api(?=\/|$)/, "");
-  return `${getDailyMdApiBase()}${withoutApi}`;
-}
+  function apiFetch(path: string, init: RequestInit = {}): Promise<Response> {
+    const headers = new Headers(init.headers || {});
+    const token = options.getAccessToken ? options.getAccessToken() : sessionStorage.getItem("kspg_access_token");
+    if (token && !headers.has("Authorization")) {
+      headers.set("Authorization", `Bearer ${token}`);
+    }
+    return fetch(apiUrl(path), { ...init, headers });
+  }
 
-function authHeaders(extra?: Record<string, string>): Record<string, string> {
-  const token =
-    getAccessToken() ||
-    localStorage.getItem("kspg_access_token") ||
-    sessionStorage.getItem("kspg_access_token");
-  return {
-    ...(extra || {}),
-    ...(token ? { Authorization: `Bearer ${token}` } : {}),
-  };
-}
-
-async function downloadFromApi(url: string, fallbackName: string) {
-  const res = await fetch(url, { headers: authHeaders() });
-  if (!res.ok) return;
-  const blob = await res.blob();
-  const objUrl = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = objUrl;
-  a.download = fallbackName;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(objUrl), 1000);
-}
-
-export function bootDashboardEngine(): () => void {
-  const themeRoot = document.getElementById("daily-md-report-root") || document.body;
-  themeRoot.classList.add("light-mode");
+  function scopedMfMatches(targetMf: any): boolean {
+    if (!isMfManager || !assignedMf || assignedMf.toUpperCase() === "ALL" || assignedMf.toUpperCase() === "CENTRAL") {
+      return true;
+    }
+    return normalizeMFShortJS(targetMf) === normalizeMFShortJS(assignedMf);
+  }
 
   let DATA: any = null;
   let DEV_LIST: any[] = [];
   let CALLOUT_NOTES: any[] = [];
   let MANPOWER_ACTIONS: Record<string, { hr_status: string; supervisor_action: string }> = {};
-  let PERMS: any = {
-    role: "operator",
-    scoped_mf: "",
-    read_only: true,
-    can_upload: false,
-    can_edit_4m: false,
-    can_edit_callouts: false,
-    can_edit_manpower: false,
-    can_run_crm_rollover: false,
-    can_manage_users: false,
-    can_configure_settings: false,
-    allowed_upload_slots: [],
-  };
   const CAL_MAP: Record<string, any> = {};
 
   const STATE: any = {
+    periodYm: "2026-12",
+    periods: [] as any[],
     activeTab: "daily-exec",
     rmpmSubtab: "crit",
     selectedDate: "",
@@ -114,7 +108,7 @@ export function bootDashboardEngine(): () => void {
     sort: {
       qty: { col: "tot_month_plan_q", dir: "desc" },
       val: { col: "tot_month_plan_v", dir: "desc" },
-      parts: { col: "delta_cumm_q", dir: "asc" },
+      parts: { col: "delta_day_v", dir: "desc" },
       m4: { col: "delta_v", dir: "asc" },
     },
   };
@@ -457,11 +451,11 @@ export function bootDashboardEngine(): () => void {
     cloneSvg.style.fontFamily = "Arial, Helvetica, sans-serif";
 
     const svgMarkup = new XMLSerializer().serializeToString(cloneSvg)
-      .replace(/var\(--text-main\)/g, "rgb(15, 23, 42)")
-      .replace(/var\(--text-muted\)/g, "rgb(51, 65, 85)")
-      .replace(/var\(--border\)/g, "rgb(203, 213, 225)")
-      .replace(/var\(--bg-panel\)/g, "rgb(255, 255, 255)")
-      .replace(/var\(--bg-card\)/g, "rgb(248, 250, 252)");
+      .replace(/var\(--text-main\)/g, "#0f172a") // design-guard-allow
+      .replace(/var\(--text-muted\)/g, "#334155") // design-guard-allow
+      .replace(/var\(--border\)/g, "#cbd5e1") // design-guard-allow
+      .replace(/var\(--bg-panel\)/g, "#ffffff") // design-guard-allow
+      .replace(/var\(--bg-card\)/g, "#f8fafc"); // design-guard-allow
 
     const svgBlob = new Blob([svgMarkup], { type: "image/svg+xml;charset=utf-8" });
     const url = URL.createObjectURL(svgBlob);
@@ -511,24 +505,24 @@ export function bootDashboardEngine(): () => void {
       ctx.imageSmoothingEnabled = true;
       ctx.imageSmoothingQuality = "high";
 
-      ctx.fillStyle = "rgb(241, 245, 249)";
+      ctx.fillStyle = "#f1f5f9"; // design-guard-allow
       ctx.fillRect(0, 0, W, H);
 
-      ctx.fillStyle = "rgb(23, 54, 93)";
+      ctx.fillStyle = "#17365d"; // design-guard-allow
       ctx.fillRect(0, 0, W, 62);
-      ctx.fillStyle = "rgb(255, 255, 255)";
+      ctx.fillStyle = "#ffffff"; // design-guard-allow
       ctx.font = "bold 23px Arial, sans-serif";
       ctx.fillText("EXECUTIVE PRODUCTION SUMMARY", 24, 30);
       ctx.font = "13.5px Arial, sans-serif";
-      ctx.fillStyle = "rgb(203, 213, 225)";
+      ctx.fillStyle = "#cbd5e1"; // design-guard-allow
       ctx.fillText(
         `Date: ${snap.displayDate}   |   MF: ${STATE.mf}   |   Line: ${STATE.line}   |   Working: ${snap.elapsedWorkDays}/${snap.totWorkDays} (${snap.prorataPct}% Prorata)   |   Remaining: ${snap.remainingWorkDays}`,
         24, 51
       );
 
-      ctx.fillStyle = "rgb(255, 255, 255)";
+      ctx.fillStyle = "#ffffff"; // design-guard-allow
       ctx.fillRect(24, chartY, chartBoxW, chartBoxH);
-      ctx.strokeStyle = "rgb(203, 213, 225)";
+      ctx.strokeStyle = "#cbd5e1"; // design-guard-allow
       ctx.strokeRect(24, chartY, chartBoxW, chartBoxH);
       ctx.drawImage(img, 24, chartY, chartBoxW, chartBoxH);
 
@@ -539,15 +533,15 @@ export function bootDashboardEngine(): () => void {
       function drawMiniTable(startX: number, title: string, bannerColor: string, headers: string[], rowsData: any[][], totalsData: any[]) {
         ctx.fillStyle = bannerColor;
         ctx.fillRect(startX, tblY, halfW, 28);
-        ctx.fillStyle = "rgb(255, 255, 255)";
+        ctx.fillStyle = "#ffffff"; // design-guard-allow
         ctx.font = "bold 13px Arial, sans-serif";
         ctx.fillText(title, startX + 12, tblY + 19);
 
         const colW = halfW / headers.length;
         const hdrY = tblY + 28;
-        ctx.fillStyle = "rgb(226, 232, 240)";
+        ctx.fillStyle = "#e2e8f0"; // design-guard-allow
         ctx.fillRect(startX, hdrY, halfW, 27);
-        ctx.fillStyle = "rgb(15, 23, 42)";
+        ctx.fillStyle = "#0f172a"; // design-guard-allow
         ctx.font = "bold 12px Arial, sans-serif";
         headers.forEach((h, i) => {
           ctx.textAlign = i === 0 ? "left" : "right";
@@ -556,24 +550,24 @@ export function bootDashboardEngine(): () => void {
 
         let ry = hdrY + 27;
         rowsData.forEach((rArr, rIdx) => {
-          ctx.fillStyle = rIdx % 2 === 0 ? "rgb(255, 255, 255)" : "rgb(248, 250, 252)";
+          ctx.fillStyle = rIdx % 2 === 0 ? "#ffffff" : "#f8fafc"; // design-guard-allow
           ctx.fillRect(startX, ry, halfW, 28);
-          ctx.strokeStyle = "rgb(226, 232, 240)";
+          ctx.strokeStyle = "#e2e8f0"; // design-guard-allow
           ctx.strokeRect(startX, ry, halfW, 28);
           rArr.forEach((val, i) => {
             ctx.textAlign = i === 0 ? "left" : "right";
             ctx.font = (i === 0 || i >= headers.length - 3) ? "bold 12px Arial, sans-serif" : "12px Arial, sans-serif";
-            if (String(val).startsWith("+")) ctx.fillStyle = "rgb(5, 150, 105)";
-            else if (String(val).startsWith("-")) ctx.fillStyle = "rgb(220, 38, 38)";
-            else ctx.fillStyle = "rgb(15, 23, 42)";
+            if (String(val).startsWith("+")) ctx.fillStyle = "#059669"; // design-guard-allow
+            else if (String(val).startsWith("-")) ctx.fillStyle = "#dc2626"; // design-guard-allow
+            else ctx.fillStyle = "#0f172a"; // design-guard-allow
             ctx.fillText(String(val), i === 0 ? startX + 10 : startX + (i + 1) * colW - 10, ry + 19);
           });
           ry += 28;
         });
 
-        ctx.fillStyle = "rgb(226, 232, 240)";
+        ctx.fillStyle = "#e2e8f0"; // design-guard-allow
         ctx.fillRect(startX, ry, halfW, 29);
-        ctx.fillStyle = "rgb(15, 23, 42)";
+        ctx.fillStyle = "#0f172a"; // design-guard-allow
         ctx.font = "bold 12.5px Arial, sans-serif";
         totalsData.forEach((val, i) => {
           ctx.textAlign = i === 0 ? "left" : "right";
@@ -596,7 +590,7 @@ export function bootDashboardEngine(): () => void {
         "TOTAL", fmtQty(monthPlanQ), fmtQty(dayPlanQ), fmtQty(dayActQ),
         fmtQty(cummPlanQ), fmtQty(cummActQ), (tDQ >= 0 ? "+" : "") + fmtQty(tDQ), cummAch,
       ];
-      drawMiniTable(24, "PART A — QUANTITY SUMMARY (Nos)", "rgb(23, 54, 93)", qHeaders, qRows, qTotals);
+      drawMiniTable(24, "PART A — QUANTITY SUMMARY (Nos)", "#17365d", qHeaders, qRows, qTotals); // design-guard-allow
 
       const vHeaders = ["Mini Factory", "Month Val", "Date Plan", "Date Act", "Cumm Plan", "Cumm Act", "Delta Val", "Ach %"];
       const vRows = valRows.map((g: any) => {
@@ -618,13 +612,13 @@ export function bootDashboardEngine(): () => void {
         `TOTAL (${scaleUnitLabel()})`, fmtValShort(tMV), fmtValShort(tDPV), fmtValShort(tDAV),
         fmtValShort(tCPV), fmtValShort(tCAV), (tDV >= 0 ? "+" : "") + fmtValShort(tDV), vAch,
       ];
-      drawMiniTable(24 + halfW + 12, `PART B — VALUE SUMMARY (${scaleUnitLabel()} — Excl. Machining)`, "rgb(6, 95, 70)", vHeaders, vRows, vTotals);
+      drawMiniTable(24 + halfW + 12, `PART B — VALUE SUMMARY (${scaleUnitLabel()} — Excl. Machining)`, "#065f46", vHeaders, vRows, vTotals); // design-guard-allow
 
       let y4 = tblY + tableRowsH + 8;
       const fullW = W - 48;
-      ctx.fillStyle = "rgb(30, 41, 59)";
+      ctx.fillStyle = "#1e293b"; // design-guard-allow
       ctx.fillRect(24, y4, fullW, 28);
-      ctx.fillStyle = "rgb(255, 255, 255)";
+      ctx.fillStyle = "#ffffff"; // design-guard-allow
       ctx.font = "bold 13px Arial, sans-serif";
       ctx.fillText("MINI FACTORY 4M DEVIATION, ROOT CAUSE, ACTION PLAN & ESCALATION", 36, y4 + 19);
       y4 += 28;
@@ -640,9 +634,9 @@ export function bootDashboardEngine(): () => void {
         { lbl: "Escalation", x: 1765 },
       ];
 
-      ctx.fillStyle = "rgb(226, 232, 240)";
+      ctx.fillStyle = "#e2e8f0"; // design-guard-allow
       ctx.fillRect(24, y4, fullW, 27);
-      ctx.fillStyle = "rgb(15, 23, 42)";
+      ctx.fillStyle = "#0f172a"; // design-guard-allow
       ctx.font = "bold 12px Arial, sans-serif";
       m4Cols.forEach(c => {
         ctx.fillText(c.lbl, c.x + 10, y4 + 18);
@@ -650,28 +644,28 @@ export function bootDashboardEngine(): () => void {
       y4 += 27;
 
       if (m4LayoutRows.length === 0) {
-        ctx.fillStyle = "rgb(255, 255, 255)";
+        ctx.fillStyle = "#ffffff"; // design-guard-allow
         ctx.fillRect(24, y4, fullW, 30);
-        ctx.strokeStyle = "rgb(203, 213, 225)";
+        ctx.strokeStyle = "#cbd5e1"; // design-guard-allow
         ctx.strokeRect(24, y4, fullW, 30);
-        ctx.fillStyle = "rgb(71, 85, 105)";
+        ctx.fillStyle = "#475569"; // design-guard-allow
         ctx.font = "12.5px Arial, sans-serif";
         ctx.fillText("No 4M deviations logged for the selected date / Mini Factory scope.", 36, y4 + 20);
       } else {
         m4LayoutRows.forEach((row, idx) => {
-          ctx.fillStyle = idx % 2 === 0 ? "rgb(255, 255, 255)" : "rgb(248, 250, 252)";
+          ctx.fillStyle = idx % 2 === 0 ? "#ffffff" : "#f8fafc"; // design-guard-allow
           ctx.fillRect(24, y4, fullW, row.rowH);
-          ctx.strokeStyle = "rgb(203, 213, 225)";
+          ctx.strokeStyle = "#cbd5e1"; // design-guard-allow
           ctx.strokeRect(24, y4, fullW, row.rowH);
 
-          ctx.fillStyle = "rgb(15, 23, 42)";
+          ctx.fillStyle = "#0f172a"; // design-guard-allow
           ctx.font = "bold 12.5px Arial, sans-serif";
           ctx.fillText(row.mfTitle, m4Cols[0].x + 10, y4 + 20);
 
-          ctx.fillStyle = row.cat === "Machine" ? "rgb(220, 38, 38)" : (row.cat === "Material" ? "rgb(217, 119, 6)" : "rgb(37, 99, 235)");
+          ctx.fillStyle = row.cat === "Machine" ? "#dc2626" : (row.cat === "Material" ? "#d97706" : "#2563eb"); // design-guard-allow
           ctx.fillText(row.cat, m4Cols[1].x + 10, y4 + 20);
 
-          ctx.fillStyle = "rgb(15, 23, 42)";
+          ctx.fillStyle = "#0f172a"; // design-guard-allow
           ctx.font = "12.5px Arial, sans-serif";
           row.issLines.forEach((ln, li) => {
             ctx.fillText(ln, m4Cols[2].x + 10, y4 + 19 + li * 17);
@@ -684,10 +678,10 @@ export function bootDashboardEngine(): () => void {
           ctx.fillText(row.target, m4Cols[5].x + 10, y4 + 20);
 
           ctx.font = "bold 12.5px Arial, sans-serif";
-          ctx.fillStyle = row.rec === "No" ? "rgb(220, 38, 38)" : "rgb(5, 150, 105)";
+          ctx.fillStyle = row.rec === "No" ? "#dc2626" : "#059669"; // design-guard-allow
           ctx.fillText(row.rec, m4Cols[6].x + 10, y4 + 20);
 
-          ctx.fillStyle = (row.esc && row.esc !== "None") ? "rgb(220, 38, 38)" : "rgb(71, 85, 105)";
+          ctx.fillStyle = (row.esc && row.esc !== "None") ? "#dc2626" : "#475569"; // design-guard-allow
           ctx.fillText(row.esc, m4Cols[7].x + 10, y4 + 20);
 
           y4 += row.rowH;
@@ -1078,12 +1072,12 @@ export function bootDashboardEngine(): () => void {
       return;
     }
     if (STATE.mf !== "ALL") {
-      STATE.mf = PERMS.role === "mf_manager" && DATA?.meta?.minifactories?.[0]
-        ? DATA.meta.minifactories[0]
-        : "ALL";
+      STATE.mf = (isMfManager && assignedMf && assignedMf.toUpperCase() !== "ALL" && assignedMf.toUpperCase() !== "CENTRAL") ? assignedMf : "ALL";
+    const selMfLock = document.getElementById("sel-mf") as HTMLSelectElement | null;
+    if (selMfLock && STATE.mf !== "ALL") selMfLock.value = STATE.mf;
       STATE.line = "ALL";
       const selMf = document.getElementById("sel-mf") as HTMLSelectElement | null;
-      if (selMf) selMf.value = STATE.mf;
+      if (selMf) selMf.value = "ALL";
       const selLn = document.getElementById("sel-line") as HTMLSelectElement | null;
       if (selLn) selLn.value = "ALL";
     }
@@ -1185,30 +1179,14 @@ export function bootDashboardEngine(): () => void {
 
     const selMf = document.getElementById("sel-mf") as HTMLSelectElement | null;
     if (selMf) {
-      const mfs: string[] = m.minifactories || [];
-      if (PERMS.role === "mf_manager" && PERMS.scoped_mf && PERMS.scoped_mf !== "ALL") {
-        const scopedOpts = mfs.length > 0 ? mfs : [PERMS.scoped_mf];
-        selMf.innerHTML = "";
-        scopedOpts.forEach((mf: string) => {
-          const opt = document.createElement("option");
-          opt.value = mf;
-          opt.textContent = mf;
-          selMf.appendChild(opt);
-        });
-        STATE.mf = scopedOpts[0];
-        selMf.value = STATE.mf;
-        selMf.disabled = scopedOpts.length <= 1;
-      } else {
-        selMf.disabled = false;
-        selMf.innerHTML = `<option value="ALL">All MF</option>`;
-        mfs.forEach((mf: string) => {
-          const opt = document.createElement("option");
-          opt.value = mf;
-          opt.textContent = mf;
-          selMf.appendChild(opt);
-        });
-        selMf.value = STATE.mf;
-      }
+      selMf.innerHTML = `<option value="ALL">All MF</option>`;
+      (m.minifactories || []).forEach((mf: string) => {
+        const opt = document.createElement("option");
+        opt.value = mf;
+        opt.textContent = mf;
+        selMf.appendChild(opt);
+      });
+      selMf.value = STATE.mf;
     }
 
     const selLine = document.getElementById("sel-line") as HTMLSelectElement | null;
@@ -1367,9 +1345,8 @@ export function bootDashboardEngine(): () => void {
   }
 
   function toggleTheme() {
-    const themeRoot = document.getElementById("daily-md-report-root") || document.body;
-    themeRoot.classList.toggle("light-mode");
-    const isLight = themeRoot.classList.contains("light-mode");
+    rootEl.classList.toggle("light-mode");
+    const isLight = rootEl.classList.contains("light-mode");
     const btn = document.getElementById("btn-theme");
     if (btn) btn.textContent = isLight ? "🌙" : "☀️";
     drawProductionComboChart();
@@ -1389,10 +1366,7 @@ export function bootDashboardEngine(): () => void {
     if (inpQ) inpQ.value = "";
     const inpP = document.getElementById("inp-part-search") as HTMLInputElement | null;
     if (inpP) inpP.value = "";
-    STATE.mf = PERMS.role === "mf_manager" && DATA?.meta?.minifactories?.[0]
-      ? DATA.meta.minifactories[0]
-      : "ALL";
-    if (selMf) selMf.value = STATE.mf;
+    STATE.mf = "ALL";
     STATE.line = "ALL";
     STATE.planMode = "BOTH";
     STATE.scale = "M";
@@ -1433,60 +1407,6 @@ export function bootDashboardEngine(): () => void {
     renderDailyExecutiveUpdate();
     renderManpowerTab();
     renderMissingPriceTab();
-    applyPermissionsToUI();
-  }
-
-  function applyPermissionsToUI() {
-    const root = document.getElementById("daily-md-report-root");
-    if (!root) return;
-
-    // 1. Upload & Input Folder controls
-    const folderBtn = root.querySelector(".folder-btn") as HTMLElement | null;
-    if (folderBtn) {
-      folderBtn.style.display = PERMS.role === "operator" ? "none" : "";
-    }
-    const uploadInp = document.getElementById("inp-upload-files") as HTMLInputElement | null;
-    const uploadControlsRow = uploadInp?.parentElement as HTMLElement | null;
-    const uploadCard = uploadControlsRow?.parentElement as HTMLElement | null;
-    if (uploadCard) {
-      uploadCard.style.display = PERMS.can_upload || PERMS.can_run_crm_rollover ? "" : "none";
-    }
-    if (uploadControlsRow) {
-      const subSel = document.getElementById("sel-upload-subfolder") as HTMLElement | null;
-      const saveUploadBtn = uploadControlsRow.querySelector(".btn-save") as HTMLElement | null;
-      if (subSel) {
-        subSel.style.display =
-          PERMS.role === "demand_planner" || !PERMS.can_upload ? "none" : "";
-      }
-      if (uploadInp) uploadInp.style.display = PERMS.can_upload ? "" : "none";
-      if (saveUploadBtn) saveUploadBtn.style.display = PERMS.can_upload ? "" : "none";
-      const rolloverModalBtn = uploadControlsRow.querySelector(".snap-btn") as HTMLElement | null;
-      if (rolloverModalBtn) {
-        rolloverModalBtn.style.display = PERMS.can_run_crm_rollover ? "" : "none";
-      }
-    }
-
-    // 2. CRM Rollover button in CRM tab
-    const crmRollBtn = document.getElementById("btn-run-crm-rollover") as HTMLElement | null;
-    if (crmRollBtn) {
-      crmRollBtn.style.display = PERMS.can_run_crm_rollover ? "" : "none";
-    }
-
-    // 3. 4M Deviation Log / Edit / Delete buttons
-    root.querySelectorAll(".btn-log, .btn-edit").forEach((el) => {
-      (el as HTMLElement).style.display = PERMS.can_edit_4m ? "" : "none";
-    });
-
-    // 4. Callout Notes FAB & add/delete controls
-    const calloutFab = document.getElementById("btn-callout-fab") as HTMLElement | null;
-    if (calloutFab) {
-      calloutFab.style.display = PERMS.can_edit_callouts ? "" : "none";
-    }
-
-    // 5. Manpower HR Status & Supervisor Action inputs
-    root.querySelectorAll("#view-manpower input.search-inp").forEach((el) => {
-      (el as HTMLInputElement).disabled = !PERMS.can_edit_manpower;
-    });
   }
 
   function toggleCalloutDrawer() {
@@ -1497,6 +1417,7 @@ export function bootDashboardEngine(): () => void {
   }
 
   async function addDashboardCallout() {
+    if (!canManageCallouts) return;
     const sec = (document.getElementById("co-section") as HTMLSelectElement | null)?.value || "General";
     const txtEl = document.getElementById("co-text") as HTMLTextAreaElement | null;
     const txt = (txtEl?.value || "").trim();
@@ -1514,23 +1435,24 @@ export function bootDashboardEngine(): () => void {
     try { localStorage.setItem("EXEC2_CALLOUT_NOTES", JSON.stringify(CALLOUT_NOTES)); } catch { /* ignore */ }
     renderCalloutList();
     try {
-      await fetch(apiUrl("/api/save_callout"), {
+      await apiFetch("/api/save_callout", {
         method: "POST",
-        headers: authHeaders({ "Content-Type": "application/json" }),
-        body: JSON.stringify(newItem),
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...newItem, period: STATE.periodYm }),
       });
     } catch { /* ignore */ }
   }
 
   async function removeDashboardCallout(id: string) {
+    if (!canManageCallouts) return;
     CALLOUT_NOTES = CALLOUT_NOTES.filter(x => x.id !== id);
     try { localStorage.setItem("EXEC2_CALLOUT_NOTES", JSON.stringify(CALLOUT_NOTES)); } catch { /* ignore */ }
     renderCalloutList();
     try {
-      await fetch(apiUrl("/api/delete_callout"), {
+      await apiFetch("/api/delete_callout", {
         method: "POST",
-        headers: authHeaders({ "Content-Type": "application/json" }),
-        body: JSON.stringify({ id }),
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id, period: STATE.periodYm }),
       });
     } catch { /* ignore */ }
   }
@@ -1599,7 +1521,7 @@ export function bootDashboardEngine(): () => void {
 
   function setCRMSyncMode(mode: string) {
     STATE.crmSyncMode = mode;
-    document.getElementById("btn-crm-sync-orig")?.classList.toggle("active", mode === "ORIG");
+    document.getElementById("btn-crm-sync-orig")?.classList.toggle("active", mode === "ORIGINAL");
     document.getElementById("btn-crm-sync-prod")?.classList.toggle("active", mode === "PROD_SYNC");
     renderDailyExecutiveUpdate();
   }
@@ -1665,11 +1587,11 @@ export function bootDashboardEngine(): () => void {
 
     let svg = `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" shape-rendering="geometricPrecision" text-rendering="geometricPrecision">`;
     svg += `
-      <line x1="${padL}" y1="9" x2="${padL + 16}" y2="9" stroke="rgb(23, 54, 93)" stroke-width="2.5"/>
+      <line x1="${padL}" y1="9" x2="${padL + 16}" y2="9" stroke="#17365d" stroke-width="2.5"/> <!-- design-guard-allow -->
       <text x="${padL + 20}" y="13" fill="var(--text-main)" font-size="${fLegend}" font-weight="700">Cumm. Plan</text>
-      <line x1="${padL + 96}" y1="9" x2="${padL + 112}" y2="9" stroke="rgb(2, 132, 199)" stroke-width="2.5"/>
+      <line x1="${padL + 96}" y1="9" x2="${padL + 112}" y2="9" stroke="#0284c7" stroke-width="2.5"/> <!-- design-guard-allow -->
       <text x="${padL + 116}" y="13" fill="var(--text-main)" font-size="${fLegend}" font-weight="700">Cumm. Actual</text>
-      <line x1="${padL + 204}" y1="9" x2="${padL + 220}" y2="9" stroke="rgb(234, 88, 12)" stroke-width="2.2" stroke-dasharray="4,2"/>
+      <line x1="${padL + 204}" y1="9" x2="${padL + 220}" y2="9" stroke="#ea580c" stroke-width="2.2" stroke-dasharray="4,2"/> <!-- design-guard-allow -->
       <text x="${padL + 224}" y="13" fill="var(--text-main)" font-size="${fLegend}" font-weight="800">Delta (Act - Plan)</text>
     `;
 
@@ -1684,9 +1606,9 @@ export function bootDashboardEngine(): () => void {
     const ptsA = series.map((s, i) => `${padL + i * stepX + stepX / 2},${toY(s.cAct)}`).join(" ");
     const ptsD = series.map((s, i) => `${padL + i * stepX + stepX / 2},${toY(s.delta)}`).join(" ");
 
-    svg += `<polyline fill="none" stroke="rgb(23, 54, 93)" stroke-width="2.5" points="${ptsP}"/>`;
-    svg += `<polyline fill="none" stroke="rgb(2, 132, 199)" stroke-width="2.5" points="${ptsA}"/>`;
-    svg += `<polyline fill="none" stroke="rgb(234, 88, 12)" stroke-width="2" stroke-dasharray="4,2" points="${ptsD}"/>`;
+    svg += `<polyline fill="none" stroke="#17365d" stroke-width="2.5" points="${ptsP}"/>`; // design-guard-allow
+    svg += `<polyline fill="none" stroke="#0284c7" stroke-width="2.5" points="${ptsA}"/>`; // design-guard-allow
+    svg += `<polyline fill="none" stroke="#ea580c" stroke-width="2" stroke-dasharray="4,2" points="${ptsD}"/>`; // design-guard-allow
 
     const lblStep = Math.max(1, Math.ceil(series.length / 8));
     series.forEach((s, i) => {
@@ -1695,9 +1617,9 @@ export function bootDashboardEngine(): () => void {
       const ya = toY(s.cAct);
       const yd = toY(s.delta);
       const clickAttr = `style="cursor:pointer" onclick="openDateMaterialPopout('${s.date}')"`;
-      svg += `<circle cx="${cx}" cy="${yp}" r="3.2" fill="rgb(23, 54, 93)" ${clickAttr}><title>${s.short} Cumm Plan: ${fmtFn(s.cPlan)}</title></circle>`;
-      svg += `<circle cx="${cx}" cy="${ya}" r="3.2" fill="rgb(2, 132, 199)" ${clickAttr}><title>${s.short} Cumm Actual: ${fmtFn(s.cAct)}</title></circle>`;
-      svg += `<circle cx="${cx}" cy="${yd}" r="3" fill="rgb(234, 88, 12)" ${clickAttr}><title>${s.short} Delta: ${s.delta >= 0 ? "+" : ""}${fmtFn(s.delta)}</title></circle>`;
+      svg += `<circle cx="${cx}" cy="${yp}" r="3.2" fill="#17365d" ${clickAttr}><title>${s.short} Cumm Plan: ${fmtFn(s.cPlan)}</title></circle>`; // design-guard-allow
+      svg += `<circle cx="${cx}" cy="${ya}" r="3.2" fill="#0284c7" ${clickAttr}><title>${s.short} Cumm Actual: ${fmtFn(s.cAct)}</title></circle>`; // design-guard-allow
+      svg += `<circle cx="${cx}" cy="${yd}" r="3" fill="#ea580c" ${clickAttr}><title>${s.short} Delta: ${s.delta >= 0 ? "+" : ""}${fmtFn(s.delta)}</title></circle>`; // design-guard-allow
 
       if (i % lblStep === 0 || i === series.length - 1) {
         const actAbove = ya <= yp;
@@ -1707,17 +1629,17 @@ export function bootDashboardEngine(): () => void {
           yLblAct = yLblPlan - 11;
         }
         if (s.cPlan > 0.005) {
-          svg += `<text x="${cx}" y="${Math.max(padT + 9, Math.min(padT + plotH - 3, yLblPlan))}" text-anchor="middle" fill="rgb(23, 54, 93)" font-size="9" font-weight="800">${fmtFn(s.cPlan)}</text>`;
+          svg += `<text x="${cx}" y="${Math.max(padT + 9, Math.min(padT + plotH - 3, yLblPlan))}" text-anchor="middle" fill="#17365d" font-size="9" font-weight="800">${fmtFn(s.cPlan)}</text>`; // design-guard-allow
         }
         if (s.cAct > 0.005) {
-          svg += `<text x="${cx}" y="${Math.max(padT + 9, Math.min(padT + plotH - 3, yLblAct))}" text-anchor="middle" fill="rgb(3, 105, 161)" font-size="9" font-weight="800">${fmtFn(s.cAct)}</text>`;
+          svg += `<text x="${cx}" y="${Math.max(padT + 9, Math.min(padT + plotH - 3, yLblAct))}" text-anchor="middle" fill="#0369a1" font-size="9" font-weight="800">${fmtFn(s.cAct)}</text>`; // design-guard-allow
         }
         const deltaStr = (s.delta >= 0 ? "+" : "") + fmtFn(s.delta);
         let yLblDel = yd - 6;
         if (Math.abs(yLblDel - yLblPlan) < 11 || Math.abs(yLblDel - yLblAct) < 11) {
           yLblDel = yd + 12;
         }
-        svg += `<text x="${cx}" y="${Math.max(padT + 9, Math.min(padT + plotH - 3, yLblDel))}" text-anchor="middle" fill="rgb(194, 65, 12)" font-size="9" font-weight="900">${deltaStr}</text>`;
+        svg += `<text x="${cx}" y="${Math.max(padT + 9, Math.min(padT + plotH - 3, yLblDel))}" text-anchor="middle" fill="#c2410c" font-size="9" font-weight="900">${deltaStr}</text>`; // design-guard-allow
       }
       if (i % lblStep === 0 || i === series.length - 1) {
         svg += `<text x="${cx}" y="${padT + plotH + fCat + 3}" text-anchor="middle" ${clickAttr} fill="var(--text-main)" font-size="${fCat}" font-weight="700">${s.short}</text>`;
@@ -1759,9 +1681,9 @@ export function bootDashboardEngine(): () => void {
 
     let svg = `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" shape-rendering="geometricPrecision" text-rendering="geometricPrecision">`;
     svg += `
-      <rect x="${padL}" y="4" width="${fLegend}" height="${fLegend}" fill="rgb(23, 54, 93)" rx="2"/>
+      <rect x="${padL}" y="4" width="${fLegend}" height="${fLegend}" fill="#17365d" rx="2"/> <!-- design-guard-allow -->
       <text x="${padL + fLegend + 5}" y="${4 + fLegend - 1}" fill="var(--text-main)" font-size="${fLegend}" font-weight="700">Plan (P)</text>
-      <rect x="${padL + fLegend + 76}" y="4" width="${fLegend}" height="${fLegend}" fill="rgb(56, 189, 248)" rx="2"/>
+      <rect x="${padL + fLegend + 76}" y="4" width="${fLegend}" height="${fLegend}" fill="#38bdf8" rx="2"/> <!-- design-guard-allow -->
       <text x="${padL + fLegend + 82 + fLegend}" y="${4 + fLegend - 1}" fill="var(--text-main)" font-size="${fLegend}" font-weight="700">Actual (A)</text>
     `;
 
@@ -1781,15 +1703,15 @@ export function bootDashboardEngine(): () => void {
       const dIso = rawDates[i] || "";
       const clickAttr = dIso ? `style="cursor:pointer" onclick="openDateMaterialPopout('${dIso}')"` : "";
 
-      svg += `<rect x="${cx - barW - 0.8}" y="${padT + plotH - hP}" width="${barW}" height="${hP}" fill="rgb(23, 54, 93)" rx="1.5" ${clickAttr}><title>${cat} Plan: ${fmtFn(pV)} (Click to drill down to Materials)</title></rect>`;
-      svg += `<rect x="${cx + 0.8}" y="${padT + plotH - hA}" width="${barW}" height="${hA}" fill="rgb(56, 189, 248)" rx="1.5" ${clickAttr}><title>${cat} Actual: ${fmtFn(aV)} (Click to drill down to Materials)</title></rect>`;
+      svg += `<rect x="${cx - barW - 0.8}" y="${padT + plotH - hP}" width="${barW}" height="${hP}" fill="#17365d" rx="1.5" ${clickAttr}><title>${cat} Plan: ${fmtFn(pV)} (Click to drill down to Materials)</title></rect>`; // design-guard-allow
+      svg += `<rect x="${cx + 0.8}" y="${padT + plotH - hA}" width="${barW}" height="${hA}" fill="#38bdf8" rx="1.5" ${clickAttr}><title>${cat} Actual: ${fmtFn(aV)} (Click to drill down to Materials)</title></rect>`; // design-guard-allow
 
       if (categories.length <= 12 && grpW >= 24) {
         if (pV > 0.005) {
           svg += `<text x="${cx - barW / 2 - 1}" y="${Math.max(padT + fValLbl, padT + plotH - hP - 3)}" text-anchor="middle" fill="var(--text-main)" font-size="${fValLbl}" font-weight="700">${fmtFn(pV)}</text>`;
         }
         if (aV > 0.005) {
-          svg += `<text x="${cx + barW / 2 + 1}" y="${Math.max(padT + fValLbl, padT + plotH - hA - 3)}" text-anchor="middle" fill="rgb(3, 105, 161)" font-size="${fValLbl}" font-weight="800">${fmtFn(aV)}</text>`;
+          svg += `<text x="${cx + barW / 2 + 1}" y="${Math.max(padT + fValLbl, padT + plotH - hA - 3)}" text-anchor="middle" fill="#0369a1" font-size="${fValLbl}" font-weight="800">${fmtFn(aV)}</text>`; // design-guard-allow
         }
       }
       const rot = categories.length > 7 ? `transform="rotate(-32 ${cx} ${padT + plotH + fCat + 2})" text-anchor="end"` : `text-anchor="middle"`;
@@ -1843,12 +1765,12 @@ export function bootDashboardEngine(): () => void {
 
     let svg = `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" shape-rendering="geometricPrecision" text-rendering="geometricPrecision">`;
     svg += `
-      <rect x="${padL}" y="4" width="${fLeg}" height="${fLeg}" fill="rgb(23, 54, 93)" rx="2"/>
+      <rect x="${padL}" y="4" width="${fLeg}" height="${fLeg}" fill="#17365d" rx="2"/> <!-- design-guard-allow -->
       <text x="${padL + fLeg + 5}" y="${4 + fLeg - 1}" fill="var(--text-main)" font-size="${fLeg}" font-weight="700">Base Plan</text>
-      <rect x="${padL + fLeg + 82}" y="4" width="${fLeg}" height="${fLeg}" fill="rgb(245, 158, 11)" stroke="rgb(180, 83, 9)" stroke-width="0.9" rx="2"/>
-      <text x="${padL + fLeg + 88 + fLeg}" y="${4 + fLeg - 1}" fill="rgb(180, 83, 9)" font-size="${fLeg}" font-weight="800">Rollover Qty</text>
-      <rect x="${padL + fLeg + 188}" y="4" width="${fLeg}" height="${fLeg}" fill="rgb(14, 165, 233)" rx="2"/>
-      <text x="${padL + fLeg + 194 + fLeg}" y="${4 + fLeg - 1}" fill="rgb(3, 105, 161)" font-size="${fLeg}" font-weight="800">Actual</text>
+      <rect x="${padL + fLeg + 82}" y="4" width="${fLeg}" height="${fLeg}" fill="#f59e0b" stroke="#b45309" stroke-width="0.9" rx="2"/> <!-- design-guard-allow -->
+      <text x="${padL + fLeg + 88 + fLeg}" y="${4 + fLeg - 1}" fill="#b45309" font-size="${fLeg}" font-weight="800">Rollover</text> <!-- design-guard-allow -->
+      <rect x="${padL + fLeg + 188}" y="4" width="${fLeg}" height="${fLeg}" fill="#0ea5e9" rx="2"/> <!-- design-guard-allow -->
+      <text x="${padL + fLeg + 194 + fLeg}" y="${4 + fLeg - 1}" fill="#0369a1" font-size="${fLeg}" font-weight="800">Actual</text> <!-- design-guard-allow -->
     `;
 
     for (let i = 0; i <= 4; i++) {
@@ -1875,38 +1797,38 @@ export function bootDashboardEngine(): () => void {
       const wRoll = Math.min(plotW * 0.72 - wBase, (v.roll / maxX) * plotW);
 
       if (wBase > 0) {
-        svg += `<rect x="${padL}" y="${cyPlan - barH / 2}" width="${wBase}" height="${barH}" fill="rgb(23, 54, 93)" rx="2">
+        svg += `<rect x="${padL}" y="${cyPlan - barH / 2}" width="${wBase}" height="${barH}" fill="#17365d" rx="2"> <!-- design-guard-allow -->
           <title>${v.label} Base Plan: ${fmtFn(v.base)}</title>
         </rect>`;
         if (wBase >= 42) {
-          svg += `<text x="${padL + wBase / 2}" y="${cyPlan + fBar * 0.35}" text-anchor="middle" fill="rgb(255, 255, 255)" font-size="${fBar}" font-weight="800">${fmtFn(v.base)}</text>`;
+          svg += `<text x="${padL + wBase / 2}" y="${cyPlan + fBar * 0.35}" text-anchor="middle" fill="#ffffff" font-size="${fBar}" font-weight="800">${fmtFn(v.base)}</text>`; // design-guard-allow
         }
       }
       if (wRoll > 0) {
         const rBarW = Math.max(8, wRoll);
-        svg += `<rect x="${padL + wBase}" y="${cyPlan - barH / 2}" width="${rBarW}" height="${barH}" fill="rgb(245, 158, 11)" stroke="rgb(180, 83, 9)" stroke-width="1" rx="2">
+        svg += `<rect x="${padL + wBase}" y="${cyPlan - barH / 2}" width="${rBarW}" height="${barH}" fill="#f59e0b" stroke="#b45309" stroke-width="1" rx="2"> <!-- design-guard-allow -->
           <title>${v.label} Rollover Qty: +${fmtFn(v.roll)}</title>
         </rect>`;
         if (rBarW >= 42) {
-          svg += `<text x="${padL + wBase + rBarW / 2}" y="${cyPlan + fBar * 0.35}" text-anchor="middle" fill="rgb(15, 23, 42)" font-size="${fBar}" font-weight="900">+${fmtFn(v.roll)}</text>`;
+          svg += `<text x="${padL + wBase + rBarW / 2}" y="${cyPlan + fBar * 0.35}" text-anchor="middle" fill="#0f172a" font-size="${fBar}" font-weight="900">+${fmtFn(v.roll)}</text>`; // design-guard-allow
         }
       }
       svg += `<text x="${padL + wBase + (wRoll > 0 ? Math.max(8, wRoll) : 0) + 6}" y="${cyPlan + fBar * 0.35}" fill="var(--text-main)" font-size="${fBar}" font-weight="800">P: ${fmtFn(v.plan)}${v.roll > 0 ? ' (+' + fmtFn(v.roll) + ')' : ''}</text>`;
 
       const wAct = Math.min(plotW * 0.72, (v.act / maxX) * plotW);
-      const actColor = v.pva >= 95 ? "rgb(16, 185, 129)" : (v.pva >= 80 ? "rgb(14, 165, 233)" : "rgb(56, 189, 248)");
+      const actColor = v.pva >= 95 ? "#10b981" : (v.pva >= 80 ? "#0ea5e9" : "#38bdf8"); // design-guard-allow
       if (wAct > 0) {
         svg += `<rect x="${padL}" y="${cyAct - barH / 2}" width="${wAct}" height="${barH}" fill="${actColor}" rx="2">
           <title>${v.label} Actual: ${fmtFn(v.act)} (${v.pva.toFixed(1)}% PVA)</title>
         </rect>`;
       }
-      svg += `<text x="${padL + wAct + 6}" y="${cyAct + fBar * 0.35}" fill="rgb(3, 105, 161)" font-size="${fBar}" font-weight="800">A: ${fmtFn(v.act)}</text>`;
+      svg += `<text x="${padL + wAct + 6}" y="${cyAct + fBar * 0.35}" fill="#0369a1" font-size="${fBar}" font-weight="800">A: ${fmtFn(v.act)}</text>`; // design-guard-allow
 
       if (v.pva > 0) {
         const pillW = Math.max(62, Math.round(66 * gScale));
         const pillH = Math.max(20, Math.round(22 * gScale));
         const pillBg = v.pva >= 95 ? "rgba(16,185,129,0.2)" : (v.pva >= 80 ? "rgba(245,158,11,0.2)" : "rgba(239,68,68,0.18)");
-        const pillFg = v.pva >= 95 ? "rgb(5, 150, 105)" : (v.pva >= 80 ? "rgb(217, 119, 6)" : "rgb(220, 38, 38)");
+        const pillFg = v.pva >= 95 ? "#059669" : (v.pva >= 80 ? "#d97706" : "#dc2626"); // design-guard-allow
         svg += `<rect x="${w - padR + 8}" y="${yTop + laneH * 0.5 - pillH / 2}" width="${pillW}" height="${pillH}" fill="${pillBg}" rx="10"/>`;
         svg += `<text x="${w - padR + 8 + pillW / 2}" y="${yTop + laneH * 0.5 + fBar * 0.35}" text-anchor="middle" fill="${pillFg}" font-size="${fBar}" font-weight="900">${v.pva.toFixed(1)}%</text>`;
       }
@@ -2396,15 +2318,15 @@ export function bootDashboardEngine(): () => void {
         bgRect.setAttribute("y", "0");
         bgRect.setAttribute("width", String(origW));
         bgRect.setAttribute("height", String(origH));
-        bgRect.setAttribute("fill", "rgb(255, 255, 255)");
+        bgRect.setAttribute("fill", "#ffffff"); // design-guard-allow
         clone.insertBefore(bgRect, clone.firstChild);
 
         clone.querySelectorAll("text").forEach(t => {
-          const curFill = t.getAttribute("fill") || "rgb(15, 23, 42)";
+          const curFill = t.getAttribute("fill") || "#0f172a"; // design-guard-allow
           if (curFill.includes("var(--text-muted)")) {
-            t.setAttribute("fill", "rgb(51, 65, 85)");
+            t.setAttribute("fill", "#334155"); // design-guard-allow
           } else if (curFill.includes("var(--text-main)")) {
-            t.setAttribute("fill", "rgb(15, 23, 42)");
+            t.setAttribute("fill", "#0f172a"); // design-guard-allow
           }
           t.setAttribute("font-family", "Segoe UI, Arial, sans-serif");
           const curSz = parseFloat(t.getAttribute("font-size") || "10");
@@ -2412,11 +2334,11 @@ export function bootDashboardEngine(): () => void {
         });
 
         const markup = new XMLSerializer().serializeToString(clone)
-          .replace(/var\(--text-main\)/g, "rgb(15, 23, 42)")
-          .replace(/var\(--text-muted\)/g, "rgb(51, 65, 85)")
-          .replace(/var\(--border\)/g, "rgb(203, 213, 225)")
-          .replace(/var\(--bg-panel\)/g, "rgb(255, 255, 255)")
-          .replace(/var\(--bg-card\)/g, "rgb(248, 250, 252)");
+          .replace(/var\(--text-main\)/g, "#0f172a") // design-guard-allow
+          .replace(/var\(--text-muted\)/g, "#334155") // design-guard-allow
+          .replace(/var\(--border\)/g, "#cbd5e1") // design-guard-allow
+          .replace(/var\(--bg-panel\)/g, "#ffffff") // design-guard-allow
+          .replace(/var\(--bg-card\)/g, "#f8fafc"); // design-guard-allow
 
         const dataUri = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(markup);
         const im = new Image();
@@ -2427,13 +2349,13 @@ export function bootDashboardEngine(): () => void {
     }
 
     const cardSpecs = [
-      { id: "chart-deu-plant", title: "1A. PLANT LEVEL — CUMULATIVE PLAN, ACTUAL & DELTA", color: "rgb(23, 54, 93)" },
-      { id: "chart-deu-plant-daily", title: "1B. PLANT LEVEL — DAILY PLAN vs ACTUAL", color: "rgb(2, 132, 199)" },
-      { id: "chart-deu-week", title: "2. WEEK-WISE CRM ROLLOVER GANTT (BASE + ROLLOVER vs ACTUAL)", color: "rgb(15, 118, 110)" },
-      { id: "chart-deu-mf-M1", title: "3A. MF1 (M1) — DATE-WISE PLAN vs ACTUAL", color: "rgb(29, 78, 216)" },
-      { id: "chart-deu-mf-M2", title: "3B. MF2 (M2) — DATE-WISE PLAN vs ACTUAL", color: "rgb(5, 150, 105)" },
-      { id: "chart-deu-mf-M3", title: "3C. MF3 (M3) — DATE-WISE PLAN vs ACTUAL", color: "rgb(124, 58, 237)" },
-      { id: "chart-deu-mf-MC", title: "3D. MACHINING (M/C) — DATE-WISE PLAN vs ACTUAL (NOS)", color: "rgb(217, 119, 6)" },
+      { id: "chart-deu-plant", title: "1A. PLANT LEVEL — CUMULATIVE PLAN, ACTUAL & DELTA", color: "#17365d" }, // design-guard-allow
+      { id: "chart-deu-plant-daily", title: "1B. PLANT LEVEL — DAILY PLAN vs ACTUAL", color: "#0284c7" }, // design-guard-allow
+      { id: "chart-deu-week", title: "2. WEEK-WISE CRM ROLLOVER GANTT (BASE + ROLLOVER vs ACTUAL)", color: "#0f766e" }, // design-guard-allow
+      { id: "chart-deu-mf-M1", title: "3A. MF1 (M1) — DATE-WISE PLAN vs ACTUAL", color: "#1d4ed8" }, // design-guard-allow
+      { id: "chart-deu-mf-M2", title: "3B. MF2 (M2) — DATE-WISE PLAN vs ACTUAL", color: "#059669" }, // design-guard-allow
+      { id: "chart-deu-mf-M3", title: "3C. MF3 (M3) — DATE-WISE PLAN vs ACTUAL", color: "#7c3aed" }, // design-guard-allow
+      { id: "chart-deu-mf-MC", title: "3D. MACHINING (M/C) — DATE-WISE PLAN vs ACTUAL (NOS)", color: "#d97706" }, // design-guard-allow
     ];
 
     Promise.all(cardSpecs.map(c => svgToHighResImage(c.id, halfW - 24, 340))).then(imgEntries => {
@@ -2521,16 +2443,16 @@ export function bootDashboardEngine(): () => void {
       ctx.imageSmoothingEnabled = true;
       ctx.imageSmoothingQuality = "high";
 
-      ctx.fillStyle = "rgb(241, 245, 249)";
+      ctx.fillStyle = "#f1f5f9"; // design-guard-allow
       ctx.fillRect(0, 0, W, H);
 
-      ctx.fillStyle = "rgb(23, 54, 93)";
+      ctx.fillStyle = "#17365d"; // design-guard-allow
       ctx.fillRect(0, 0, W, hdrH);
-      ctx.fillStyle = "rgb(255, 255, 255)";
+      ctx.fillStyle = "#ffffff"; // design-guard-allow
       ctx.font = "bold 26px Segoe UI, Arial, sans-serif";
       ctx.fillText("DAILY EXECUTIVE UPDATE — PLANT, WEEK ROLLOVER & MINI FACTORY VIEW", 28, 36);
       ctx.font = "15px Segoe UI, Arial, sans-serif";
-      ctx.fillStyle = "rgb(226, 232, 240)";
+      ctx.fillStyle = "#e2e8f0"; // design-guard-allow
       const mfBannerLabel = STATE.mf === "ALL" ? "ALL MINI FACTORIES (MF1, MF2, MF3, Machining)" : `MINI FACTORY: ${STATE.mf}`;
       const lineBannerLabel = STATE.line === "ALL" ? "ALL LINES" : `LINE: ${STATE.line}`;
       ctx.fillText(
@@ -2539,16 +2461,16 @@ export function bootDashboardEngine(): () => void {
       );
 
       function drawChartCard(x: number, y: number, cw: number, ch: number, spec: { id: string; title: string; color: string }, entry: { im: HTMLImageElement; aspect: number } | null) {
-        ctx.fillStyle = "rgb(255, 255, 255)";
+        ctx.fillStyle = "#ffffff"; // design-guard-allow
         ctx.fillRect(x, y, cw, ch);
-        ctx.strokeStyle = "rgb(203, 213, 225)";
+        ctx.strokeStyle = "#cbd5e1"; // design-guard-allow
         ctx.lineWidth = 1.5;
         ctx.strokeRect(x, y, cw, ch);
 
         const hdrBarH = 34;
         ctx.fillStyle = spec.color;
         ctx.fillRect(x, y, cw, hdrBarH);
-        ctx.fillStyle = "rgb(255, 255, 255)";
+        ctx.fillStyle = "#ffffff"; // design-guard-allow
         ctx.font = "bold 15px Segoe UI, Arial, sans-serif";
         ctx.fillText(spec.title, x + 14, y + 22);
 
@@ -2574,12 +2496,12 @@ export function bootDashboardEngine(): () => void {
 
         if (hooked.length > 0) {
           const coTxt = hooked.map(h => h.text).join(" | ");
-          ctx.fillStyle = "rgb(255, 247, 237)";
+          ctx.fillStyle = "#fff7ed"; // design-guard-allow
           ctx.fillRect(x + 10, y + ch - coStripH - 4, cw - 20, coStripH - 2);
-          ctx.strokeStyle = "rgb(234, 88, 12)";
+          ctx.strokeStyle = "#ea580c"; // design-guard-allow
           ctx.lineWidth = 1.2;
           ctx.strokeRect(x + 10, y + ch - coStripH - 4, cw - 20, coStripH - 2);
-          ctx.fillStyle = "rgb(154, 52, 18)";
+          ctx.fillStyle = "#9a3412"; // design-guard-allow
           ctx.font = "bold 13px Segoe UI, Arial, sans-serif";
           ctx.fillText("📌 Callout: " + coTxt.slice(0, 150), x + 18, y + ch - 13);
         }
@@ -2590,9 +2512,9 @@ export function bootDashboardEngine(): () => void {
       drawChartCard(28, r1Y + subCardH + 12, halfW, subCardH, cardSpecs[1], imgEntries[1]);
       drawChartCard(28 + halfW + 16, r1Y, halfW, ganttH, cardSpecs[2], imgEntries[2]);
 
-      ctx.fillStyle = "rgb(23, 54, 93)";
+      ctx.fillStyle = "#17365d"; // design-guard-allow
       ctx.fillRect(28, bannerY, W - 56, 34);
-      ctx.fillStyle = "rgb(255, 255, 255)";
+      ctx.fillStyle = "#ffffff"; // design-guard-allow
       ctx.font = "bold 16px Segoe UI, Arial, sans-serif";
       ctx.fillText(`3. MINI FACTORY DATE-WISE PLAN vs ACTUAL  [${mfBannerLabel} • ${lineBannerLabel}]`, 42, bannerY + 23);
 
@@ -2603,9 +2525,9 @@ export function bootDashboardEngine(): () => void {
 
       let y4 = m4StartY;
       const fullW = W - 56;
-      ctx.fillStyle = "rgb(30, 41, 59)";
+      ctx.fillStyle = "#1e293b"; // design-guard-allow
       ctx.fillRect(28, y4, fullW, 34);
-      ctx.fillStyle = "rgb(255, 255, 255)";
+      ctx.fillStyle = "#ffffff"; // design-guard-allow
       ctx.font = "bold 15.5px Segoe UI, Arial, sans-serif";
       ctx.fillText("MINI FACTORY 4M DEVIATION, ROOT CAUSE, ESCALATION & RECOVERABILITY REMARKS", 42, y4 + 22);
       y4 += 34;
@@ -2623,43 +2545,43 @@ export function bootDashboardEngine(): () => void {
         { lbl: "Rec.", x: 2115 },
         { lbl: "Escalation", x: 2205 },
       ];
-      ctx.fillStyle = "rgb(226, 232, 240)";
+      ctx.fillStyle = "#e2e8f0"; // design-guard-allow
       ctx.fillRect(28, y4, fullW, 32);
-      ctx.fillStyle = "rgb(15, 23, 42)";
+      ctx.fillStyle = "#0f172a"; // design-guard-allow
       ctx.font = "bold 14px Segoe UI, Arial, sans-serif";
       cols.forEach(c => ctx.fillText(c.lbl, c.x + 10, y4 + 21));
       y4 += 32;
 
       m4Rows.forEach((row, idx) => {
-        ctx.fillStyle = idx % 2 === 0 ? "rgb(255, 255, 255)" : "rgb(248, 250, 252)";
+        ctx.fillStyle = idx % 2 === 0 ? "#ffffff" : "#f8fafc"; // design-guard-allow
         ctx.fillRect(28, y4, fullW, row.rowH);
-        ctx.strokeStyle = "rgb(203, 213, 225)";
+        ctx.strokeStyle = "#cbd5e1"; // design-guard-allow
         ctx.lineWidth = 1;
         ctx.strokeRect(28, y4, fullW, row.rowH);
 
-        ctx.fillStyle = "rgb(15, 23, 42)";
+        ctx.fillStyle = "#0f172a"; // design-guard-allow
         ctx.font = "bold 14.5px Segoe UI, Arial, sans-serif";
         ctx.fillText(row.mf, cols[0].x + 10, y4 + 24);
-        ctx.fillStyle = row.dq.startsWith("-") ? "rgb(220, 38, 38)" : "rgb(5, 150, 105)";
+        ctx.fillStyle = row.dq.startsWith("-") ? "#dc2626" : "#059669"; // design-guard-allow
         ctx.fillText(row.dq, cols[1].x + 10, y4 + 24);
-        ctx.fillStyle = row.cq.startsWith("-") ? "rgb(220, 38, 38)" : "rgb(5, 150, 105)";
+        ctx.fillStyle = row.cq.startsWith("-") ? "#dc2626" : "#059669"; // design-guard-allow
         ctx.fillText(row.cq, cols[2].x + 10, y4 + 24);
-        ctx.fillStyle = row.cv.startsWith("-") ? "rgb(220, 38, 38)" : "rgb(5, 150, 105)";
+        ctx.fillStyle = row.cv.startsWith("-") ? "#dc2626" : "#059669"; // design-guard-allow
         ctx.fillText(row.cv, cols[3].x + 10, y4 + 24);
 
-        ctx.fillStyle = row.cat === "Machine" ? "rgb(220, 38, 38)" : (row.cat === "Material" ? "rgb(217, 119, 6)" : "rgb(37, 99, 235)");
+        ctx.fillStyle = row.cat === "Machine" ? "#dc2626" : (row.cat === "Material" ? "#d97706" : "#2563eb"); // design-guard-allow
         ctx.fillText(row.cat, cols[4].x + 10, y4 + 24);
 
-        ctx.fillStyle = "rgb(15, 23, 42)";
+        ctx.fillStyle = "#0f172a"; // design-guard-allow
         ctx.font = "14.5px Segoe UI, Arial, sans-serif";
         row.iss.forEach((ln: string, li: number) => ctx.fillText(ln, cols[5].x + 10, y4 + 23 + li * 20));
         row.act.forEach((ln: string, li: number) => ctx.fillText(ln, cols[6].x + 10, y4 + 23 + li * 20));
         ctx.fillText(row.resp, cols[7].x + 10, y4 + 24);
         ctx.fillText(row.tgt, cols[8].x + 10, y4 + 24);
         ctx.font = "bold 14.5px Segoe UI, Arial, sans-serif";
-        ctx.fillStyle = row.rec === "No" ? "rgb(220, 38, 38)" : "rgb(5, 150, 105)";
+        ctx.fillStyle = row.rec === "No" ? "#dc2626" : "#059669"; // design-guard-allow
         ctx.fillText(row.rec, cols[9].x + 10, y4 + 24);
-        ctx.fillStyle = (row.esc && row.esc !== "None" && row.esc !== "--") ? "rgb(220, 38, 38)" : "rgb(71, 85, 105)";
+        ctx.fillStyle = (row.esc && row.esc !== "None" && row.esc !== "--") ? "#dc2626" : "#475569"; // design-guard-allow
         ctx.fillText(row.esc, cols[10].x + 10, y4 + 24);
 
         y4 += row.rowH;
@@ -2667,18 +2589,18 @@ export function bootDashboardEngine(): () => void {
 
       if (coRows.length > 0) {
         let yc = coStartY;
-        ctx.fillStyle = "rgb(23, 54, 93)";
+        ctx.fillStyle = "#17365d"; // design-guard-allow
         ctx.fillRect(28, yc, fullW, 32);
-        ctx.fillStyle = "rgb(255, 255, 255)";
+        ctx.fillStyle = "#ffffff"; // design-guard-allow
         ctx.font = "bold 14.5px Segoe UI, Arial, sans-serif";
         ctx.fillText("EXECUTIVE CALLOUT NOTES", 42, yc + 21);
         yc += 32;
         coRows.forEach((cr, idx) => {
-          ctx.fillStyle = idx % 2 === 0 ? "rgb(255, 255, 255)" : "rgb(248, 250, 252)";
+          ctx.fillStyle = idx % 2 === 0 ? "#ffffff" : "#f8fafc"; // design-guard-allow
           ctx.fillRect(28, yc, fullW, cr.h);
-          ctx.strokeStyle = "rgb(203, 213, 225)";
+          ctx.strokeStyle = "#cbd5e1"; // design-guard-allow
           ctx.strokeRect(28, yc, fullW, cr.h);
-          ctx.fillStyle = "rgb(15, 23, 42)";
+          ctx.fillStyle = "#0f172a"; // design-guard-allow
           ctx.font = "14px Segoe UI, Arial, sans-serif";
           cr.lines.forEach((ln, li) => ctx.fillText(ln, 42, yc + 21 + li * 20));
           yc += cr.h;
@@ -2769,14 +2691,18 @@ export function bootDashboardEngine(): () => void {
   }
 
   async function saveManpowerEmpAction(empKey: string, field: "hr_status" | "supervisor_action", val: string) {
+    if (!canManageManpower) return;
+    const empUnit = empKey.includes("::") ? empKey.split("::", 1)[0] : "";
+    if (empUnit && !scopedMfMatches(empUnit)) return;
     const cur = MANPOWER_ACTIONS[empKey] || { hr_status: "", supervisor_action: "" };
     cur[field] = val;
     MANPOWER_ACTIONS[empKey] = cur;
     try {
-      await fetch(apiUrl("/api/save_manpower_action"), {
+      await apiFetch("/api/save_manpower_action", {
         method: "POST",
-        headers: authHeaders({ "Content-Type": "application/json" }),
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          period: STATE.periodYm,
           emp_key: empKey,
           hr_status: cur.hr_status,
           supervisor_action: cur.supervisor_action,
@@ -3093,11 +3019,11 @@ export function bootDashboardEngine(): () => void {
     if (badgeEl) badgeEl.textContent = `Est. Absenteeism Loss: ₹${estLossLakhs} L`;
 
     fourGrid.innerHTML = "";
-    const mfColors: Record<string, string> = { MF1: "rgb(29, 78, 216)", MF2: "rgb(5, 150, 105)", MF3: "rgb(124, 58, 237)", Machining: "rgb(217, 119, 6)" };
+    const mfColors: Record<string, string> = { MF1: "#1d4ed8", MF2: "#059669", MF3: "#7c3aed", Machining: "#d97706" }; // design-guard-allow
     activeUnits.forEach(u => {
       const shDict = unitShiftAgg[u] || {};
       const shRows = Object.values(shDict).sort((a: any, b: any) => a.shift.localeCompare(b.shift));
-      const bCol = mfColors[u] || "rgb(23, 54, 93)";
+      const bCol = mfColors[u] || "#17365d"; // design-guard-allow
 
       let rowsHtml = "";
       shRows.forEach((sr: any) => {
@@ -3187,9 +3113,9 @@ export function bootDashboardEngine(): () => void {
 
         let svg = `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" shape-rendering="geometricPrecision">`;
         svg += `
-          <line x1="${padL}" y1="9" x2="${padL + 18}" y2="9" stroke="rgb(23, 54, 93)" stroke-width="2.5"/><text x="${padL + 22}" y="13" fill="var(--text-main)" font-size="10" font-weight="700">Cumm. Plan</text>
-          <line x1="${padL + 98}" y1="9" x2="${padL + 116}" y2="9" stroke="rgb(5, 150, 105)" stroke-width="2.5"/><text x="${padL + 120}" y="13" fill="var(--text-main)" font-size="10" font-weight="700">Cumm. Actual</text>
-          <line x1="${padL + 205}" y1="9" x2="${padL + 223}" y2="9" stroke="rgb(234, 88, 12)" stroke-width="2.2" stroke-dasharray="4,2"/><text x="${padL + 227}" y="13" fill="var(--text-main)" font-size="10" font-weight="700">Delta (Act - Plan)</text>
+          <line x1="${padL}" y1="9" x2="${padL + 18}" y2="9" stroke="#17365d" stroke-width="2.5"/><text x="${padL + 22}" y="13" fill="var(--text-main)" font-size="10" font-weight="700">Cumm. Plan</text> <!-- design-guard-allow -->
+          <line x1="${padL + 98}" y1="9" x2="${padL + 116}" y2="9" stroke="#059669" stroke-width="2.5"/><text x="${padL + 120}" y="13" fill="var(--text-main)" font-size="10" font-weight="700">Cumm. Actual</text> <!-- design-guard-allow -->
+          <line x1="${padL + 205}" y1="9" x2="${padL + 223}" y2="9" stroke="#ea580c" stroke-width="2.2" stroke-dasharray="4,2"/><text x="${padL + 227}" y="13" fill="var(--text-main)" font-size="10" font-weight="700">Delta (Act - Plan)</text> <!-- design-guard-allow -->
         `;
 
         for (let i = 0; i <= 4; i++) {
@@ -3203,18 +3129,18 @@ export function bootDashboardEngine(): () => void {
         const ptsAct = cumSeries.map((x, i) => `${padL + i * stepX + stepX / 2},${toY(x.cumAct)}`).join(" ");
         const ptsDel = cumSeries.map((x, i) => `${padL + i * stepX + stepX / 2},${toY(x.delta)}`).join(" ");
 
-        svg += `<polyline fill="none" stroke="rgb(23, 54, 93)" stroke-width="2.5" points="${ptsPlan}"/>`;
-        svg += `<polyline fill="none" stroke="rgb(5, 150, 105)" stroke-width="2.5" points="${ptsAct}"/>`;
-        svg += `<polyline fill="none" stroke="rgb(234, 88, 12)" stroke-width="2" stroke-dasharray="4,2" points="${ptsDel}"/>`;
+        svg += `<polyline fill="none" stroke="#17365d" stroke-width="2.5" points="${ptsPlan}"/>`; // design-guard-allow
+        svg += `<polyline fill="none" stroke="#059669" stroke-width="2.5" points="${ptsAct}"/>`; // design-guard-allow
+        svg += `<polyline fill="none" stroke="#ea580c" stroke-width="2" stroke-dasharray="4,2" points="${ptsDel}"/>`; // design-guard-allow
 
         cumSeries.forEach((x, i) => {
           const cx = padL + i * stepX + stepX / 2;
           const yp = toY(x.cumPlan);
           const ya = toY(x.cumAct);
           const yd = toY(x.delta);
-          svg += `<circle cx="${cx}" cy="${yp}" r="3" fill="rgb(23, 54, 93)"><title>${x.short} Cumm Plan: ${fmtQty(Math.round(x.cumPlan))}</title></circle>`;
-          svg += `<circle cx="${cx}" cy="${ya}" r="3" fill="rgb(5, 150, 105)"><title>${x.short} Cumm Actual: ${x.cumAct}</title></circle>`;
-          svg += `<circle cx="${cx}" cy="${yd}" r="2.8" fill="rgb(234, 88, 12)"><title>${x.short} Delta: ${x.delta >= 0 ? "+" : ""}${fmtQty(Math.round(x.delta))}</title></circle>`;
+          svg += `<circle cx="${cx}" cy="${yp}" r="3" fill="#17365d"><title>${x.short} Cumm Plan: ${fmtQty(Math.round(x.cumPlan))}</title></circle>`; // design-guard-allow
+          svg += `<circle cx="${cx}" cy="${ya}" r="3" fill="#059669"><title>${x.short} Cumm Actual: ${x.cumAct}</title></circle>`; // design-guard-allow
+          svg += `<circle cx="${cx}" cy="${yd}" r="2.8" fill="#ea580c"><title>${x.short} Delta: ${x.delta >= 0 ? "+" : ""}${fmtQty(Math.round(x.delta))}</title></circle>`; // design-guard-allow
           svg += `<text x="${cx}" y="${padT + plotH + 14}" text-anchor="middle" fill="var(--text-main)" font-size="9.5" font-weight="700">${x.short}</text>`;
         });
 
@@ -3251,7 +3177,7 @@ export function bootDashboardEngine(): () => void {
               <span style="color:${lp > 10 ? 'var(--red)' : 'var(--text-main)'}">Loss: ${lp.toFixed(1)}% (Abs: ${s.abs}, Lv: ${s.leave})</span>
             </div>
             <div style="height:8px;background:var(--bg-input);border:1px solid var(--border);border-radius:4px;overflow:hidden;margin-top:2px;">
-              <div style="width:${Math.min(100, lp * 3)}%;height:100%;background:${lp > 10 ? 'rgb(220, 38, 38)' : 'rgb(245, 158, 11)'};"></div>
+              <div style="width:${Math.min(100, lp * 3)}%;height:100%;background:${lp > 10 ? '#dc2626' : '#f59e0b'};"></div> <!-- design-guard-allow -->
             </div>
           </div>
         `;
@@ -3580,10 +3506,10 @@ export function bootDashboardEngine(): () => void {
 
     svg += `
       <rect x="${miniX}" y="${miniY}" width="198" height="54" fill="var(--bg-panel)" stroke="var(--border)" rx="3"/>
-      <rect x="${miniX + 8}" y="${miniY + 10}" width="${Math.max(4, wPlanMini)}" height="12" fill="rgb(23, 54, 93)" rx="1"/>
-      <text x="${miniX + 12 + Math.max(4, wPlanMini) / 2}" y="${miniY + 19}" text-anchor="middle" fill="rgb(255, 255, 255)" font-size="9" font-weight="800">${fmtLabel(targetAsOfSel)}</text>
-      <rect x="${miniX + 8}" y="${miniY + 25}" width="${Math.max(4, wActMini)}" height="12" fill="rgb(37, 99, 235)" rx="1"/>
-      <text x="${miniX + 12 + Math.max(4, wActMini) / 2}" y="${miniY + 34}" text-anchor="middle" fill="rgb(255, 255, 255)" font-size="9" font-weight="800">${fmtLabel(actualAsOfSel)}</text>
+      <rect x="${miniX + 8}" y="${miniY + 10}" width="${Math.max(4, wPlanMini)}" height="12" fill="#17365d" rx="1"/> <!-- design-guard-allow -->
+      <text x="${miniX + 12 + Math.max(4, wPlanMini) / 2}" y="${miniY + 19}" text-anchor="middle" fill="#fff" font-size="9" font-weight="800">${fmtLabel(targetAsOfSel)}</text> <!-- design-guard-allow -->
+      <rect x="${miniX + 8}" y="${miniY + 25}" width="${Math.max(4, wActMini)}" height="12" fill="#2563eb" rx="1"/> <!-- design-guard-allow -->
+      <text x="${miniX + 12 + Math.max(4, wActMini) / 2}" y="${miniY + 34}" text-anchor="middle" fill="#fff" font-size="9" font-weight="800">${fmtLabel(actualAsOfSel)}</text> <!-- design-guard-allow -->
       <text x="${miniX + 8}" y="${miniY + 48}" fill="var(--text-muted)" font-size="8.5" font-weight="700">Navy: Cumm Plan | Blue: Cumm Actual</text>
     `;
 
@@ -3591,9 +3517,9 @@ export function bootDashboardEngine(): () => void {
     const callX = padL + (plotW / 2) - (callW / 2);
     const callValStr = isVal ? `${fmtValShort(straightDailyPlan)} ${scaleUnitLabel()}/day` : `${fmtQty(straightDailyPlan)} Nos/day`;
     svg += `
-      <rect x="${callX}" y="4" width="${callW}" height="28" fill="var(--bg-card)" stroke="rgb(234, 88, 12)" stroke-width="1.2" rx="3"/>
-      <text x="${callX + callW / 2}" y="16" text-anchor="middle" fill="rgb(220, 38, 38)" font-size="10" font-weight="800">Daily Plan (Straight Line)</text>
-      <text x="${callX + callW / 2}" y="28" text-anchor="middle" fill="rgb(220, 38, 38)" font-size="10.5" font-weight="900">${callValStr}</text>
+      <rect x="${callX}" y="4" width="${callW}" height="28" fill="var(--bg-card)" stroke="#ea580c" stroke-width="1.2" rx="3"/> <!-- design-guard-allow -->
+      <text x="${callX + callW / 2}" y="16" text-anchor="middle" fill="#dc2626" font-size="10" font-weight="800">Daily Plan (Straight Line)</text> <!-- design-guard-allow -->
+      <text x="${callX + callW / 2}" y="28" text-anchor="middle" fill="#dc2626" font-size="10.5" font-weight="900">${callValStr}</text> <!-- design-guard-allow -->
     `;
 
     if (showDaily) {
@@ -3603,18 +3529,18 @@ export function bootDashboardEngine(): () => void {
         if (d.is_elapsed && d.day_act > 0) {
           const hA = Math.min(plotH, (d.day_act / dailyAxisRawMax) * plotH);
           const yA = padT + plotH - hA;
-          svg += `<rect x="${cx - barW / 2}" y="${yA}" width="${barW}" height="${hA}" fill="rgb(186, 230, 253)" stroke="rgb(56, 189, 248)" stroke-width="1.1" rx="2" style="cursor:pointer" onclick="selectDateFromChart('${d.date}')">
+          svg += `<rect x="${cx - barW / 2}" y="${yA}" width="${barW}" height="${hA}" fill="#bae6fd" stroke="#38bdf8" stroke-width="1.1" rx="2" style="cursor:pointer" onclick="selectDateFromChart('${d.date}')"> <!-- design-guard-allow -->
             <title>${d.display_date} | Daily Actual: ${isVal ? fmtVal(d.day_act) : fmtQty(d.day_act)}</title>
           </rect>`;
-          svg += `<text x="${cx}" y="${Math.max(padT + 10, yA - 3)}" text-anchor="middle" fill="rgb(3, 105, 161)" font-size="8.5" font-weight="800">${fmtLabel(d.day_act)}</text>`;
+          svg += `<text x="${cx}" y="${Math.max(padT + 10, yA - 3)}" text-anchor="middle" fill="#0369a1" font-size="8.5" font-weight="800">${fmtLabel(d.day_act)}</text>`; // design-guard-allow
         }
       });
 
       const yStraight = padT + plotH - Math.min(plotH, (straightDailyPlan / dailyAxisRawMax) * plotH);
-      svg += `<line x1="${padL}" y1="${yStraight}" x2="${w - padR}" y2="${yStraight}" stroke="rgb(234, 88, 12)" stroke-width="2.4"/>`;
+      svg += `<line x1="${padL}" y1="${yStraight}" x2="${w - padR}" y2="${yStraight}" stroke="#ea580c" stroke-width="2.4"/>`; // design-guard-allow
       days.forEach((d: any, idx: number) => {
         const cx = padL + idx * stepX + stepX / 2;
-        svg += `<circle cx="${cx}" cy="${yStraight}" r="2.6" fill="rgb(234, 88, 12)">
+        svg += `<circle cx="${cx}" cy="${yStraight}" r="2.6" fill="#ea580c"> <!-- design-guard-allow -->
           <title>${d.display_date} | Daily Plan: ${isVal ? fmtVal(straightDailyPlan) : fmtQty(straightDailyPlan)}</title>
         </circle>`;
       });
@@ -3623,7 +3549,7 @@ export function bootDashboardEngine(): () => void {
     days.forEach((d: any, idx: number) => {
       const cx = padL + idx * stepX + stepX / 2;
       const isSel = d.date === snap.selDate;
-      svg += `<text x="${cx}" y="${padT + plotH + 12}" text-anchor="end" transform="rotate(-38 ${cx} ${padT + plotH + 12})" fill="${isSel ? 'rgb(37, 99, 235)' : 'var(--text-muted)'}" font-size="9" font-weight="${isSel ? '900' : '600'}" style="cursor:pointer" onclick="selectDateFromChart('${d.date}')">${d.short_date}</text>`;
+      svg += `<text x="${cx}" y="${padT + plotH + 12}" text-anchor="end" transform="rotate(-38 ${cx} ${padT + plotH + 12})" fill="${isSel ? '#2563eb' : 'var(--text-muted)'}" font-size="9" font-weight="${isSel ? '900' : '600'}" style="cursor:pointer" onclick="selectDateFromChart('${d.date}')">${d.short_date}</text>`; // design-guard-allow
     });
 
     if (showCumm) {
@@ -3633,9 +3559,9 @@ export function bootDashboardEngine(): () => void {
         return { x: cx, y: py, val: d.cum_plan, disp: d.display_date, date: d.date };
       });
 
-      svg += `<polyline fill="none" stroke="rgb(23, 54, 93)" stroke-width="2.5" points="${planPts.map((p: any) => `${p.x},${p.y}`).join(" ")}"/>`;
+      svg += `<polyline fill="none" stroke="#17365d" stroke-width="2.5" points="${planPts.map((p: any) => `${p.x},${p.y}`).join(" ")}"/>`; // design-guard-allow
       planPts.forEach((p: any) => {
-        svg += `<circle cx="${p.x}" cy="${p.y}" r="3.4" fill="rgb(250, 204, 21)" stroke="rgb(23, 54, 93)" stroke-width="1.4" style="cursor:pointer" onclick="selectDateFromChart('${p.date}')">
+        svg += `<circle cx="${p.x}" cy="${p.y}" r="3.4" fill="#facc15" stroke="#17365d" stroke-width="1.4" style="cursor:pointer" onclick="selectDateFromChart('${p.date}')"> <!-- design-guard-allow -->
           <title>${p.disp} | Cumm. Plan: ${isVal ? fmtVal(p.val) : fmtQty(p.val)}</title>
         </circle>`;
         if (days.length <= 32 && p.val > 0) {
@@ -3653,13 +3579,13 @@ export function bootDashboardEngine(): () => void {
         .filter(Boolean);
 
       if (actPts.length > 0) {
-        svg += `<polyline fill="none" stroke="rgb(37, 99, 235)" stroke-width="2.8" points="${actPts.map((p: any) => `${p.x},${p.y}`).join(" ")}"/>`;
+        svg += `<polyline fill="none" stroke="#2563eb" stroke-width="2.8" points="${actPts.map((p: any) => `${p.x},${p.y}`).join(" ")}"/>`; // design-guard-allow
         actPts.forEach((p: any) => {
-          svg += `<circle cx="${p.x}" cy="${p.y}" r="3.6" fill="rgb(255, 255, 255)" stroke="rgb(37, 99, 235)" stroke-width="1.8" style="cursor:pointer" onclick="selectDateFromChart('${p.date}')">
+          svg += `<circle cx="${p.x}" cy="${p.y}" r="3.6" fill="#ffffff" stroke="#2563eb" stroke-width="1.8" style="cursor:pointer" onclick="selectDateFromChart('${p.date}')"> <!-- design-guard-allow -->
             <title>${p.disp} | Cumm. Actual: ${isVal ? fmtVal(p.val) : fmtQty(p.val)}</title>
           </circle>`;
           if (p.val > 0) {
-            svg += `<text x="${p.x}" y="${Math.min(padT + plotH - 4, p.y + 13)}" text-anchor="middle" fill="rgb(37, 99, 235)" font-size="8.5" font-weight="900">${fmtLabel(p.val)}</text>`;
+            svg += `<text x="${p.x}" y="${Math.min(padT + plotH - 4, p.y + 13)}" text-anchor="middle" fill="#2563eb" font-size="8.5" font-weight="900">${fmtLabel(p.val)}</text>`; // design-guard-allow
           }
         });
       }
@@ -3669,27 +3595,27 @@ export function bootDashboardEngine(): () => void {
     let lx = padL + plotW * 0.1;
     if (showCumm) {
       svg += `
-        <line x1="${lx}" y1="${legY - 4}" x2="${lx + 22}" y2="${legY - 4}" stroke="rgb(23, 54, 93)" stroke-width="2.5"/>
-        <circle cx="${lx + 11}" cy="${legY - 4}" r="3.2" fill="rgb(250, 204, 21)" stroke="rgb(23, 54, 93)" stroke-width="1.3"/>
+        <line x1="${lx}" y1="${legY - 4}" x2="${lx + 22}" y2="${legY - 4}" stroke="#17365d" stroke-width="2.5"/> <!-- design-guard-allow -->
+        <circle cx="${lx + 11}" cy="${legY - 4}" r="3.2" fill="#facc15" stroke="#17365d" stroke-width="1.3"/> <!-- design-guard-allow -->
         <text x="${lx + 27}" y="${legY - 1}" fill="var(--text-main)" font-size="10.5" font-weight="800">Cumm. Plan (Line)</text>
       `;
       lx += 145;
       svg += `
-        <line x1="${lx}" y1="${legY - 4}" x2="${lx + 22}" y2="${legY - 4}" stroke="rgb(37, 99, 235)" stroke-width="2.8"/>
-        <circle cx="${lx + 11}" cy="${legY - 4}" r="3.2" fill="rgb(255, 255, 255)" stroke="rgb(37, 99, 235)" stroke-width="1.6"/>
+        <line x1="${lx}" y1="${legY - 4}" x2="${lx + 22}" y2="${legY - 4}" stroke="#2563eb" stroke-width="2.8"/> <!-- design-guard-allow -->
+        <circle cx="${lx + 11}" cy="${legY - 4}" r="3.2" fill="#ffffff" stroke="#2563eb" stroke-width="1.6"/> <!-- design-guard-allow -->
         <text x="${lx + 27}" y="${legY - 1}" fill="var(--text-main)" font-size="10.5" font-weight="800">Cumm. Actual (Line)</text>
       `;
       lx += 155;
     }
     if (showDaily) {
       svg += `
-        <line x1="${lx}" y1="${legY - 4}" x2="${lx + 22}" y2="${legY - 4}" stroke="rgb(234, 88, 12)" stroke-width="2.4"/>
-        <circle cx="${lx + 11}" cy="${legY - 4}" r="2.8" fill="rgb(234, 88, 12)"/>
+        <line x1="${lx}" y1="${legY - 4}" x2="${lx + 22}" y2="${legY - 4}" stroke="#ea580c" stroke-width="2.4"/> <!-- design-guard-allow -->
+        <circle cx="${lx + 11}" cy="${legY - 4}" r="2.8" fill="#ea580c"/> <!-- design-guard-allow -->
         <text x="${lx + 27}" y="${legY - 1}" fill="var(--text-main)" font-size="10.5" font-weight="800">Daily Plan (Straight Line)</text>
       `;
       lx += 175;
       svg += `
-        <rect x="${lx}" y="${legY - 9}" width="14" height="9" fill="rgb(186, 230, 253)" stroke="rgb(56, 189, 248)" stroke-width="1" rx="1.5"/>
+        <rect x="${lx}" y="${legY - 9}" width="14" height="9" fill="#bae6fd" stroke="#38bdf8" stroke-width="1" rx="1.5"/> <!-- design-guard-allow -->
         <text x="${lx + 19}" y="${legY - 1}" fill="var(--text-main)" font-size="10.5" font-weight="800">Daily Actual (Bar)</text>
       `;
     }
@@ -4258,10 +4184,10 @@ export function bootDashboardEngine(): () => void {
     });
 
     const cats = [
-      { k: "Man", c: "rgb(37, 99, 235)" },
-      { k: "Machine", c: "rgb(220, 38, 38)" },
-      { k: "Material", c: "rgb(217, 119, 6)" },
-      { k: "Method", c: "rgb(124, 58, 237)" },
+      { k: "Man", c: "#2563eb" }, // design-guard-allow
+      { k: "Machine", c: "#dc2626" }, // design-guard-allow
+      { k: "Material", c: "#d97706" }, // design-guard-allow
+      { k: "Method", c: "#7c3aed" }, // design-guard-allow
     ];
     const maxC = Math.max(1, ...Object.values(counts));
 
@@ -4298,7 +4224,7 @@ export function bootDashboardEngine(): () => void {
       let cHtml = `<div style="display:flex;flex-direction:column;gap:8px;justify-content:center;height:100%;">`;
       listC.forEach(item => {
         const pctW = Math.min(100, (Math.abs(item.dq) / maxAbsQ) * 100);
-        const col = item.dq >= 0 ? "rgb(5, 150, 105)" : "rgb(220, 38, 38)";
+        const col = item.dq >= 0 ? "#059669" : "#dc2626"; // design-guard-allow
         const valTxt = item.isMach ? "" : `  |  ${item.dv >= 0 ? "+" : ""}${fmtVal(item.dv)}`;
         cHtml += `
           <div>
@@ -4512,7 +4438,7 @@ export function bootDashboardEngine(): () => void {
       } else {
         tbHy.innerHTML = rmpm.hyundai.map((h: any) => {
           const pillCls = h.alert === "Red" ? "red" : (h.alert === "Yellow" ? "amber" : "green");
-          const barColor = h.alert === "Red" ? "rgb(220, 38, 38)" : (h.alert === "Yellow" ? "rgb(217, 119, 6)" : "rgb(5, 150, 105)");
+          const barColor = h.alert === "Red" ? "#dc2626" : (h.alert === "Yellow" ? "#d97706" : "#059669"); // design-guard-allow
           const pctFill = Math.min(100, (h.total_days / 10.0) * 100);
           return `
             <tr>
@@ -4707,10 +4633,10 @@ export function bootDashboardEngine(): () => void {
     renderAll();
 
     try {
-      const res = await fetch(apiUrl("/api/save_4m"), {
+      const res = await apiFetch("/api/save_4m", {
         method: "POST",
-        headers: authHeaders({ "Content-Type": "application/json" }),
-        body: JSON.stringify(payload),
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...payload, period: STATE.periodYm }),
       });
       if (res.ok) {
         const j = await res.json();
@@ -4730,10 +4656,10 @@ export function bootDashboardEngine(): () => void {
     renderAll();
 
     try {
-      const res = await fetch(apiUrl("/api/delete_4m"), {
+      const res = await apiFetch("/api/delete_4m", {
         method: "POST",
-        headers: authHeaders({ "Content-Type": "application/json" }),
-        body: JSON.stringify({ Entry_ID: entryId }),
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ Entry_ID: entryId, period: STATE.periodYm }),
       });
       if (res.ok) {
         const j = await res.json();
@@ -4954,22 +4880,22 @@ export function bootDashboardEngine(): () => void {
         bgRect.setAttribute("y", "0");
         bgRect.setAttribute("width", String(origW));
         bgRect.setAttribute("height", String(origH));
-        bgRect.setAttribute("fill", "rgb(255, 255, 255)");
+        bgRect.setAttribute("fill", "#ffffff"); // design-guard-allow
         clone.insertBefore(bgRect, clone.firstChild);
 
         clone.querySelectorAll("text").forEach(t => {
-          const curFill = t.getAttribute("fill") || "rgb(15, 23, 42)";
-          if (curFill.includes("var(--text-muted)")) t.setAttribute("fill", "rgb(51, 65, 85)");
-          else if (curFill.includes("var(--text-main)")) t.setAttribute("fill", "rgb(15, 23, 42)");
+          const curFill = t.getAttribute("fill") || "#0f172a"; // design-guard-allow
+          if (curFill.includes("var(--text-muted)")) t.setAttribute("fill", "#334155"); // design-guard-allow
+          else if (curFill.includes("var(--text-main)")) t.setAttribute("fill", "#0f172a"); // design-guard-allow
           t.setAttribute("font-family", "Segoe UI, Arial, sans-serif");
         });
 
         const markup = new XMLSerializer().serializeToString(clone)
-          .replace(/var\(--text-main\)/g, "rgb(15, 23, 42)")
-          .replace(/var\(--text-muted\)/g, "rgb(51, 65, 85)")
-          .replace(/var\(--border\)/g, "rgb(203, 213, 225)")
-          .replace(/var\(--bg-panel\)/g, "rgb(255, 255, 255)")
-          .replace(/var\(--bg-card\)/g, "rgb(248, 250, 252)");
+          .replace(/var\(--text-main\)/g, "#0f172a") // design-guard-allow
+          .replace(/var\(--text-muted\)/g, "#334155") // design-guard-allow
+          .replace(/var\(--border\)/g, "#cbd5e1") // design-guard-allow
+          .replace(/var\(--bg-panel\)/g, "#ffffff") // design-guard-allow
+          .replace(/var\(--bg-card\)/g, "#f8fafc"); // design-guard-allow
 
         const im = new Image();
         im.onload = () => {
@@ -4981,15 +4907,15 @@ export function bootDashboardEngine(): () => void {
           ctx.imageSmoothingEnabled = true;
           ctx.imageSmoothingQuality = "high";
 
-          ctx.fillStyle = "rgb(255, 255, 255)";
+          ctx.fillStyle = "#ffffff"; // design-guard-allow
           ctx.fillRect(0, 0, targetW, targetH);
-          ctx.strokeStyle = "rgb(203, 213, 225)";
+          ctx.strokeStyle = "#cbd5e1"; // design-guard-allow
           ctx.lineWidth = 1.5;
           ctx.strokeRect(0, 0, targetW, targetH);
 
           ctx.fillStyle = hdrHex;
           ctx.fillRect(0, 0, targetW, 30);
-          ctx.fillStyle = "rgb(255, 255, 255)";
+          ctx.fillStyle = "#ffffff"; // design-guard-allow
           ctx.font = "bold 13.5px Segoe UI, Arial, sans-serif";
           ctx.fillText(title, 12, 20);
 
@@ -5003,11 +4929,11 @@ export function bootDashboardEngine(): () => void {
 
           if (hooked.length > 0) {
             const coTxt = hooked.map(h => h.text).join(" | ");
-            ctx.fillStyle = "rgb(255, 247, 237)";
+            ctx.fillStyle = "#fff7ed"; // design-guard-allow
             ctx.fillRect(8, targetH - 26, targetW - 16, 20);
-            ctx.strokeStyle = "rgb(234, 88, 12)";
+            ctx.strokeStyle = "#ea580c"; // design-guard-allow
             ctx.strokeRect(8, targetH - 26, targetW - 16, 20);
-            ctx.fillStyle = "rgb(154, 52, 18)";
+            ctx.fillStyle = "#9a3412"; // design-guard-allow
             ctx.font = "bold 11px Segoe UI, Arial, sans-serif";
             ctx.fillText("Callout: " + coTxt.slice(0, 120), 14, targetH - 12);
           }
@@ -5025,13 +4951,13 @@ export function bootDashboardEngine(): () => void {
       const unitTag = unitMode === "VAL" ? `VALUE (${scaleUnitLabel()})` : "QUANTITY (Nos)";
       const mfUnitTag = unitMode === "VAL" ? scaleUnitLabel() : "Nos";
       return Promise.all([
-        renderCardPng("chart-deu-plant", `1A. PLANT CUMULATIVE PLAN, ACTUAL & DELTA — ${unitTag}`, "rgb(23, 54, 93)", 940, 360),
-        renderCardPng("chart-deu-plant-daily", `1B. PLANT DAILY PLAN vs ACTUAL — ${unitTag}`, "rgb(2, 132, 199)", 940, 360),
-        renderCardPng("chart-deu-week", `2. WEEK-WISE CRM ROLLOVER GANTT — ${unitTag}`, "rgb(15, 118, 110)", 940, 736),
-        renderCardPng("chart-deu-mf-M1", `3A. MF1 (M1) — DATE-WISE PLAN vs ACTUAL (${mfUnitTag})`, "rgb(29, 78, 216)", 940, 300),
-        renderCardPng("chart-deu-mf-M2", `3B. MF2 (M2) — DATE-WISE PLAN vs ACTUAL (${mfUnitTag})`, "rgb(5, 150, 105)", 940, 300),
-        renderCardPng("chart-deu-mf-M3", `3C. MF3 (M3) — DATE-WISE PLAN vs ACTUAL (${mfUnitTag})`, "rgb(124, 58, 237)", 940, 300),
-        renderCardPng("chart-deu-mf-MC", `3D. MACHINING (M/C) — DATE-WISE PLAN vs ACTUAL (Nos)`, "rgb(217, 119, 6)", 940, 300),
+        renderCardPng("chart-deu-plant", `1A. PLANT CUMULATIVE PLAN, ACTUAL & DELTA — ${unitTag}`, "#17365d", 940, 360), // design-guard-allow
+        renderCardPng("chart-deu-plant-daily", `1B. PLANT DAILY PLAN vs ACTUAL — ${unitTag}`, "#0284c7", 940, 360), // design-guard-allow
+        renderCardPng("chart-deu-week", `2. WEEK-WISE CRM ROLLOVER GANTT — ${unitTag}`, "#0f766e", 940, 736), // design-guard-allow
+        renderCardPng("chart-deu-mf-M1", `3A. MF1 (M1) — DATE-WISE PLAN vs ACTUAL (${mfUnitTag})`, "#1d4ed8", 940, 300), // design-guard-allow
+        renderCardPng("chart-deu-mf-M2", `3B. MF2 (M2) — DATE-WISE PLAN vs ACTUAL (${mfUnitTag})`, "#059669", 940, 300), // design-guard-allow
+        renderCardPng("chart-deu-mf-M3", `3C. MF3 (M3) — DATE-WISE PLAN vs ACTUAL (${mfUnitTag})`, "#7c3aed", 940, 300), // design-guard-allow
+        renderCardPng("chart-deu-mf-MC", `3D. MACHINING (M/C) — DATE-WISE PLAN vs ACTUAL (Nos)`, "#d97706", 940, 300), // design-guard-allow
       ]);
     }
 
@@ -5047,11 +4973,11 @@ export function bootDashboardEngine(): () => void {
         .map((c: any) => c.date);
       const mfKeys = ["MF1", "MF2", "MF3", "Machining"];
       const mfColors: Record<string, string> = {
-        MF1: "rgb(37, 99, 235)",
-        MF2: "rgb(5, 150, 105)",
-        MF3: "rgb(124, 58, 237)",
-        Machining: "rgb(217, 119, 6)",
-        Overall: "rgb(220, 38, 38)",
+        MF1: "#2563eb", // design-guard-allow
+        MF2: "#059669", // design-guard-allow
+        MF3: "#7c3aed", // design-guard-allow
+        Machining: "#d97706", // design-guard-allow
+        Overall: "#dc2626", // design-guard-allow
       };
 
       const divU = !isValMode ? 1 : (STATE.scale === "M" ? 1e6 : (STATE.scale === "CR" ? 1e7 : (STATE.scale === "L" ? 1e5 : 1)));
@@ -5091,15 +5017,15 @@ export function bootDashboardEngine(): () => void {
       ctx.scale(2, 2);
       ctx.imageSmoothingEnabled = true;
 
-      ctx.fillStyle = "rgb(255, 255, 255)";
+      ctx.fillStyle = "#ffffff"; // design-guard-allow
       ctx.fillRect(0, 0, targetW, targetH);
-      ctx.strokeStyle = "rgb(203, 213, 225)";
+      ctx.strokeStyle = "#cbd5e1"; // design-guard-allow
       ctx.lineWidth = 1.5;
       ctx.strokeRect(0, 0, targetW, targetH);
 
-      ctx.fillStyle = isValMode ? "rgb(23, 54, 93)" : "rgb(15, 118, 110)";
+      ctx.fillStyle = isValMode ? "#17365d" : "#0f766e"; // design-guard-allow
       ctx.fillRect(0, 0, targetW, 28);
-      ctx.fillStyle = "rgb(255, 255, 255)";
+      ctx.fillStyle = "#ffffff"; // design-guard-allow
       ctx.font = "bold 13px Segoe UI, Arial, sans-serif";
       ctx.fillText(`3. MINIFACTORY & OVERALL CUMULATIVE DELTA TREND (${unitStr})`, 12, 19);
 
@@ -5114,7 +5040,7 @@ export function bootDashboardEngine(): () => void {
         ctx.lineTo(lx + 18, 42);
         ctx.stroke();
         ctx.setLineDash([]);
-        ctx.fillStyle = "rgb(15, 23, 42)";
+        ctx.fillStyle = "#0f172a"; // design-guard-allow
         ctx.font = sName === "Overall" ? "bold 11px Segoe UI, Arial, sans-serif" : "11px Segoe UI, Arial, sans-serif";
         ctx.fillText(sName, lx + 22, 46);
         lx += (sName === "Machining" ? 95 : 74);
@@ -5136,7 +5062,7 @@ export function bootDashboardEngine(): () => void {
       const toY = (v: number) => pT + plotH - ((v - yBot) / span) * plotH;
       const stepX = plotW / Math.max(1, calDates.length);
 
-      ctx.strokeStyle = "rgb(226, 232, 240)";
+      ctx.strokeStyle = "#e2e8f0"; // design-guard-allow
       ctx.lineWidth = 1;
       for (let i = 0; i <= 4; i++) {
         const tv = yBot + (span * i / 4);
@@ -5145,14 +5071,14 @@ export function bootDashboardEngine(): () => void {
         ctx.moveTo(pL, yy);
         ctx.lineTo(targetW - pR, yy);
         ctx.stroke();
-        ctx.fillStyle = "rgb(51, 65, 85)";
+        ctx.fillStyle = "#334155"; // design-guard-allow
         ctx.font = "bold 10px Segoe UI, Arial, sans-serif";
         ctx.textAlign = "right";
         ctx.fillText(fmtAxisTick(tv), pL - 6, yy + 3);
       }
 
       const yZero = toY(0);
-      ctx.strokeStyle = "rgb(148, 163, 184)";
+      ctx.strokeStyle = "#94a3b8"; // design-guard-allow
       ctx.lineWidth = 1.2;
       ctx.beginPath();
       ctx.moveTo(pL, yZero);
@@ -5191,7 +5117,7 @@ export function bootDashboardEngine(): () => void {
 
       const lblStep = Math.max(1, Math.ceil(calDates.length / 8));
       ctx.textAlign = "center";
-      ctx.fillStyle = "rgb(15, 23, 42)";
+      ctx.fillStyle = "#0f172a"; // design-guard-allow
       ctx.font = "bold 10px Segoe UI, Arial, sans-serif";
       calDates.forEach((dIso, idx) => {
         if (idx % lblStep === 0 || idx === calDates.length - 1) {
@@ -5269,15 +5195,15 @@ export function bootDashboardEngine(): () => void {
       ctx.scale(2, 2);
       ctx.imageSmoothingEnabled = true;
 
-      ctx.fillStyle = "rgb(255, 255, 255)";
+      ctx.fillStyle = "#ffffff"; // design-guard-allow
       ctx.fillRect(0, 0, targetW, targetH);
-      ctx.strokeStyle = "rgb(203, 213, 225)";
+      ctx.strokeStyle = "#cbd5e1"; // design-guard-allow
       ctx.lineWidth = 1.5;
       ctx.strokeRect(0, 0, targetW, targetH);
 
-      ctx.fillStyle = "rgb(23, 54, 93)";
+      ctx.fillStyle = "#17365d"; // design-guard-allow
       ctx.fillRect(0, 0, targetW, 28);
-      ctx.fillStyle = "rgb(255, 255, 255)";
+      ctx.fillStyle = "#ffffff"; // design-guard-allow
       ctx.font = "bold 12.5px Segoe UI, Arial, sans-serif";
       ctx.fillText("PART 1: MINIFACTORY OVERALL LEVEL — 4M DEVIATION & ROOT CAUSE (ALL PRODUCTS / COMMON)  |  Unit: Qty (Nos) & Value", 12, 19);
 
@@ -5291,9 +5217,9 @@ export function bootDashboardEngine(): () => void {
         { lbl: "Action Taken", x: 1180, w: 515 },
         { lbl: "Responsible", x: 1705, w: 165 },
       ];
-      ctx.fillStyle = "rgb(226, 232, 240)";
+      ctx.fillStyle = "#e2e8f0"; // design-guard-allow
       ctx.fillRect(0, 28, targetW, 24);
-      ctx.fillStyle = "rgb(15, 23, 42)";
+      ctx.fillStyle = "#0f172a"; // design-guard-allow
       ctx.font = "bold 11px Segoe UI, Arial, sans-serif";
       cols.forEach(col => ctx.fillText(col.lbl, col.x, 44));
 
@@ -5305,25 +5231,25 @@ export function bootDashboardEngine(): () => void {
         const rH = Math.max(24, Math.max(issL.length, actL.length) * 14 + 8);
         if (ry + rH > targetH - 4) return;
 
-        ctx.fillStyle = i % 2 === 0 ? "rgb(255, 255, 255)" : "rgb(248, 250, 252)";
+        ctx.fillStyle = i % 2 === 0 ? "#ffffff" : "#f8fafc"; // design-guard-allow
         ctx.fillRect(0, ry, targetW, rH);
-        ctx.strokeStyle = "rgb(226, 232, 240)";
+        ctx.strokeStyle = "#e2e8f0"; // design-guard-allow
         ctx.strokeRect(0, ry, targetW, rH);
 
         ctx.font = "bold 11px Segoe UI, Arial, sans-serif";
-        ctx.fillStyle = "rgb(15, 23, 42)";
+        ctx.fillStyle = "#0f172a"; // design-guard-allow
         ctx.fillText(String(r.mf), cols[0].x, ry + 15);
-        ctx.fillStyle = String(r.cDeltaQ).startsWith("-") ? "rgb(220, 38, 38)" : "rgb(5, 150, 105)";
+        ctx.fillStyle = String(r.cDeltaQ).startsWith("-") ? "#dc2626" : "#059669"; // design-guard-allow
         ctx.fillText(r.cDeltaQ, cols[1].x, ry + 15);
-        ctx.fillStyle = String(r.cDeltaV).startsWith("-") ? "rgb(220, 38, 38)" : "rgb(5, 150, 105)";
+        ctx.fillStyle = String(r.cDeltaV).startsWith("-") ? "#dc2626" : "#059669"; // design-guard-allow
         ctx.fillText(r.cDeltaV, cols[2].x, ry + 15);
-        ctx.fillStyle = "rgb(71, 85, 105)";
+        ctx.fillStyle = "#475569"; // design-guard-allow
         ctx.fillText(String(r.scope).slice(0, 20), cols[3].x, ry + 15);
-        ctx.fillStyle = r.cat === "Machine" ? "rgb(220, 38, 38)" : (r.cat === "Material" ? "rgb(217, 119, 6)" : "rgb(37, 99, 235)");
+        ctx.fillStyle = r.cat === "Machine" ? "#dc2626" : (r.cat === "Material" ? "#d97706" : "#2563eb"); // design-guard-allow
         ctx.fillText(r.cat, cols[4].x, ry + 15);
 
         ctx.font = "11px Segoe UI, Arial, sans-serif";
-        ctx.fillStyle = "rgb(15, 23, 42)";
+        ctx.fillStyle = "#0f172a"; // design-guard-allow
         issL.forEach((ln, li) => ctx.fillText(ln, cols[5].x, ry + 15 + li * 14));
         actL.forEach((ln, li) => ctx.fillText(ln, cols[6].x, ry + 15 + li * 14));
         ctx.fillText(String(r.resp), cols[7].x, ry + 15);
@@ -5347,15 +5273,15 @@ export function bootDashboardEngine(): () => void {
       ctx.scale(2, 2);
       ctx.imageSmoothingEnabled = true;
 
-      ctx.fillStyle = "rgb(255, 255, 255)";
+      ctx.fillStyle = "#ffffff"; // design-guard-allow
       ctx.fillRect(0, 0, targetW, targetH);
-      ctx.strokeStyle = "rgb(203, 213, 225)";
+      ctx.strokeStyle = "#cbd5e1"; // design-guard-allow
       ctx.lineWidth = 1.5;
       ctx.strokeRect(0, 0, targetW, targetH);
 
-      ctx.fillStyle = "rgb(15, 118, 110)";
+      ctx.fillStyle = "#0f766e"; // design-guard-allow
       ctx.fillRect(0, 0, targetW, 28);
-      ctx.fillStyle = "rgb(255, 255, 255)";
+      ctx.fillStyle = "#ffffff"; // design-guard-allow
       ctx.font = "bold 12.5px Segoe UI, Arial, sans-serif";
       ctx.fillText(`PART 2: MINIFACTORY-WISE PRODUCT LEVEL — TOP 8 BY DATE DELTA VALUE (SELECTED DATE: ${snap.displayDate})  |  Unit : Qty`, 12, 19);
 
@@ -5369,40 +5295,40 @@ export function bootDashboardEngine(): () => void {
         { lbl: "Cumm Delta (Qty)", x: 1190 },
         { lbl: "4M / Action", x: 1385 },
       ];
-      ctx.fillStyle = "rgb(226, 232, 240)";
+      ctx.fillStyle = "#e2e8f0"; // design-guard-allow
       ctx.fillRect(0, 28, targetW, 24);
-      ctx.fillStyle = "rgb(15, 23, 42)";
+      ctx.fillStyle = "#0f172a"; // design-guard-allow
       ctx.font = "bold 11px Segoe UI, Arial, sans-serif";
       cols.forEach(col => ctx.fillText(col.lbl, col.x, 44));
 
       const rowH = Math.max(22, Math.floor((targetH - 54) / Math.max(1, sortedParts.length)));
       sortedParts.forEach((p: any, i: number) => {
         const ry = 52 + i * rowH;
-        ctx.fillStyle = i % 2 === 0 ? "rgb(255, 255, 255)" : "rgb(248, 250, 252)";
+        ctx.fillStyle = i % 2 === 0 ? "#ffffff" : "#f8fafc"; // design-guard-allow
         ctx.fillRect(0, ry, targetW, rowH);
-        ctx.strokeStyle = "rgb(226, 232, 240)";
+        ctx.strokeStyle = "#e2e8f0"; // design-guard-allow
         ctx.strokeRect(0, ry, targetW, rowH);
 
         const firstDev = (p.devs && p.devs[0]) ? `${p.devs[0]["4M Category"] || ""}: ${p.devs[0]["Issues"] || p.devs[0]["Action Taken"] || "--"}` : "--";
 
         ctx.font = "bold 11px Segoe UI, Arial, sans-serif";
-        ctx.fillStyle = "rgb(15, 23, 42)";
+        ctx.fillStyle = "#0f172a"; // design-guard-allow
         ctx.fillText(String(p.mf), cols[0].x, ry + 15);
-        ctx.fillStyle = "rgb(37, 99, 235)";
+        ctx.fillStyle = "#2563eb"; // design-guard-allow
         ctx.fillText(String(p.part), cols[1].x, ry + 15);
-        ctx.fillStyle = "rgb(15, 23, 42)";
+        ctx.fillStyle = "#0f172a"; // design-guard-allow
         ctx.font = "11px Segoe UI, Arial, sans-serif";
         ctx.fillText(String(p.name).slice(0, 48), cols[2].x, ry + 15);
         ctx.fillText(fmtQty(p.day_plan_q), cols[3].x, ry + 15);
-        ctx.fillStyle = "rgb(5, 150, 105)";
+        ctx.fillStyle = "#059669"; // design-guard-allow
         ctx.fillText(fmtQty(p.day_act_q), cols[4].x, ry + 15);
-        ctx.fillStyle = p.delta_day_q < 0 ? "rgb(220, 38, 38)" : "rgb(5, 150, 105)";
+        ctx.fillStyle = p.delta_day_q < 0 ? "#dc2626" : "#059669"; // design-guard-allow
         ctx.fillText((p.delta_day_q >= 0 ? "+" : "") + fmtQty(p.delta_day_q), cols[5].x, ry + 15);
         ctx.font = "bold 11px Segoe UI, Arial, sans-serif";
-        ctx.fillStyle = p.delta_cumm_q < 0 ? "rgb(220, 38, 38)" : "rgb(5, 150, 105)";
+        ctx.fillStyle = p.delta_cumm_q < 0 ? "#dc2626" : "#059669"; // design-guard-allow
         ctx.fillText((p.delta_cumm_q >= 0 ? "+" : "") + fmtQty(p.delta_cumm_q), cols[6].x, ry + 15);
         ctx.font = "10.5px Segoe UI, Arial, sans-serif";
-        ctx.fillStyle = "rgb(51, 65, 85)";
+        ctx.fillStyle = "#334155"; // design-guard-allow
         ctx.fillText(String(firstDev).slice(0, 56), cols[7].x, ry + 15);
       });
 
@@ -5769,28 +5695,220 @@ export function bootDashboardEngine(): () => void {
     a.click();
   }
 
-  async function runCrmRolloverAndDownload() {
+  async function runCrmRolloverToDb() {
+    if (!canRunCrmRollover) return;
     const btn = document.getElementById("btn-run-crm-rollover");
-    if (btn) btn.textContent = "⏳ Generating Workbook...";
+    if (btn) btn.textContent = "⏳ Saving to DB...";
     try {
-      const res = await fetch(apiUrl("/api/crm/run_rollover"), {
+      const res = await apiFetch("/api/crm/run_rollover", {
         method: "POST",
-        headers: authHeaders(),
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          period: STATE.periodYm,
+          ref_date: STATE.selectedDate || undefined,
+        }),
       });
       if (res.ok) {
-        await loadAllDataFromServer();
-        await downloadFromApi(apiUrl("/api/crm/download_xlsx"), "CRM_Weekly_Rollover_Plan.xlsx");
+        await loadAllDataFromServer(STATE.periodYm);
+        if (btn) btn.textContent = "✔ Saved";
+        setTimeout(() => {
+          if (btn) btn.textContent = "⚡ Save CRM Rollover to DB";
+        }, 2200);
+        return;
       }
     } catch { /* ignore */ }
-    if (btn) btn.textContent = "⚡ Run CRM Rollover & Download XLSX";
+    if (btn) btn.textContent = "⚡ Save CRM Rollover to DB";
   }
 
-  async function downloadInputFile(fileName: string) {
-    const baseName = fileName.split("/").pop() || fileName;
-    await downloadFromApi(
-      apiUrl(`/api/download_input_file?name=${encodeURIComponent(fileName)}`),
-      baseName
-    );
+  // Client-side strict filename filter (mirrors server allowlist so unmatched files in a folder are skipped before upload)
+  const CLIENT_ALLOWED_STEMS = new Set([
+    "calendar",
+    "crm",
+    "demand",
+    "exchange rate",
+    "exchange_rate",
+    "exchangerate",
+    "master",
+    "mb51",
+    "mb52",
+    "price",
+    "production plan",
+    "production_plan",
+    "productionplan",
+    "critical_rmpm_input",
+    "critical rmpm input",
+    "critical_rmpm",
+    "manpower requirement",
+    "manpower_requirement",
+    "manpowerrequirement",
+    "executive_4m_deviation_log",
+    "executive 4m deviation log",
+  ]);
+  const CLIENT_ALLOWED_EXTS = new Set([".xlsx", ".xls", ".xlsm", ".csv"]);
+
+  function clientMatchesRequiredInput(file: File): { matched: boolean; relPath: string } {
+    const relPath = ((file as any).webkitRelativePath || file.name || "").replace(/\\/g, "/");
+    const base = (file.name || "").trim();
+    if (!base || base.startsWith("~$") || base.startsWith(".")) return { matched: false, relPath };
+    const dotIdx = base.lastIndexOf(".");
+    if (dotIdx <= 0) return { matched: false, relPath };
+    const ext = base.slice(dotIdx).toLowerCase();
+    if (!CLIENT_ALLOWED_EXTS.has(ext)) return { matched: false, relPath };
+    const stem = base.slice(0, dotIdx).replace(/\s+/g, " ").trim().toLowerCase();
+    if (stem.includes("crm_weekly_rollover") || stem.includes("crm weekly rollover")) {
+      return { matched: false, relPath };
+    }
+    if (CLIENT_ALLOWED_STEMS.has(stem)) {
+      return { matched: true, relPath };
+    }
+    // Check if inside MF1 / MF2 / MF3 / Machining folder or explicitly named as unit attendance
+    const segs = relPath.split("/").map((s: string) => s.trim().toLowerCase()).filter(Boolean);
+    const dirSegs = segs.slice(0, Math.max(0, segs.length - 1));
+    for (const seg of dirSegs) {
+      if (["mf1", "mf-1", "mf 1", "m1", "mini factory 1", "mf2", "mf-2", "mf 2", "m2", "mini factory 2", "mf3", "mf-3", "mf 3", "m3", "mini factory 3", "machining", "m/c", "mc"].includes(seg) || seg.includes("machining")) {
+        return { matched: true, relPath };
+      }
+    }
+    if (/^(mf[\s_-]?[123]|machining)\b/.test(stem) || (/\b(mf[\s_-]?[123]|machining)\b/.test(stem) && stem.includes("att"))) {
+      return { matched: true, relPath };
+    }
+    return { matched: false, relPath };
+  }
+
+  function populatePeriodSelectors(periodsList: any[]) {
+    if (Array.isArray(periodsList) && periodsList.length > 0) {
+      STATE.periods = periodsList;
+    }
+    const list = STATE.periods || [];
+    const yearsSet = new Set<string>(list.map((p: any) => String(p.year)));
+    const activeYr = String(STATE.periodYm || "2026-12").slice(0, 4);
+    yearsSet.add(activeYr);
+    const yearsSorted = Array.from(yearsSet).sort((a, b) => Number(b) - Number(a));
+
+    // 1. Top Command Bar Year & Month Dropdowns
+    const selDbYr = document.getElementById("sel-db-year") as HTMLSelectElement | null;
+    const selDbMo = document.getElementById("sel-db-month") as HTMLSelectElement | null;
+    if (selDbYr) {
+      selDbYr.innerHTML = yearsSorted.map(y => `<option value="${y}">${y}</option>`).join("");
+      selDbYr.value = activeYr;
+    }
+    if (selDbMo) {
+      const monthsForYr = list.filter((p: any) => String(p.year) === activeYr);
+      if (monthsForYr.length > 0) {
+        selDbMo.innerHTML = monthsForYr
+          .map((p: any) => `<option value="${escHtml(p.period_ym)}">${escHtml(p.label)} (${p.file_count || 0} files)</option>`)
+          .join("");
+        selDbMo.value = STATE.periodYm;
+      } else {
+        selDbMo.innerHTML = `<option value="${escHtml(STATE.periodYm)}">${escHtml(formatYMDisplay(STATE.periodYm))}</option>`;
+      }
+    }
+
+    // 2. Modal Year Filter Dropdown + Period Chips
+    const modalYr = document.getElementById("ifm-year-filter") as HTMLSelectElement | null;
+    if (modalYr) {
+      const prevYr = modalYr.value;
+      modalYr.innerHTML = `<option value="ALL">All Years (${list.length} Months)</option>` +
+        yearsSorted.map(y => `<option value="${y}">Year ${y}</option>`).join("");
+      modalYr.value = (prevYr && (prevYr === "ALL" || yearsSorted.includes(prevYr))) ? prevYr : "ALL";
+    }
+    renderModalPeriodChips();
+  }
+
+  function renderModalPeriodChips() {
+    const chipsBox = document.getElementById("ifm-period-chips");
+    if (!chipsBox) return;
+    const yrFilter = (document.getElementById("ifm-year-filter") as HTMLSelectElement | null)?.value || "ALL";
+    const list = (STATE.periods || []).filter((p: any) => yrFilter === "ALL" || String(p.year) === yrFilter);
+    if (!list.length) {
+      chipsBox.innerHTML = `<span style="font-size:10.5px;color:var(--text-muted);">No monthly databases found for this year. Use "Open / Create Month" above.</span>`;
+      return;
+    }
+    chipsBox.innerHTML = list.map((p: any) => {
+      const isAct = p.period_ym === STATE.periodYm;
+      const badgeTxt = p.has_data ? `${p.file_count} files` : "Empty";
+      return `
+        <button class="ifm-period-chip ${isAct ? "active" : ""}" onclick="switchActivePeriod('${escHtml(p.period_ym)}')">
+          <span>${escHtml(p.label)}</span>
+          <span class="chip-meta">• ${escHtml(badgeTxt)}</span>
+        </button>
+      `;
+    }).join("");
+  }
+
+  async function onDbYearChange(yearStr: string) {
+    const matching = (STATE.periods || []).filter((p: any) => String(p.year) === String(yearStr));
+    if (matching.length > 0) {
+      await switchActivePeriod(matching[0].period_ym);
+    }
+  }
+
+  async function onDbPeriodChange(periodYm: string) {
+    if (!periodYm) return;
+    await switchActivePeriod(periodYm);
+  }
+
+  async function switchActivePeriod(periodYm: string) {
+    STATE.periodYm = periodYm;
+    STATE.selectedDate = "";
+    STATE.mf = "ALL";
+    STATE.line = "ALL";
+    STATE.mpYear = "";
+    STATE.mpMonth = "";
+    setUploadStatusBanner("", "");
+    await loadAllDataFromServer(periodYm);
+    const modal = document.getElementById("modal-input-folder");
+    if (modal && modal.classList.contains("open")) {
+      await refreshInputFolderList();
+    }
+  }
+
+  async function createOrOpenMonthDatabase() {
+    if (!canUploadFiles) { setUploadStatusBanner('err', 'Read-only role cannot create monthly databases.'); return; }
+    const yr = (document.getElementById("ifm-new-year") as HTMLSelectElement | null)?.value || "2026";
+    const mo = (document.getElementById("ifm-new-month") as HTMLSelectElement | null)?.value || "12";
+    const targetPeriod = `${yr}-${mo}`;
+    setUploadStatusBanner("info", `Creating / opening monthly database for ${formatYMDisplay(targetPeriod)}...`);
+    try {
+      const res = await apiFetch("/api/periods/create", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ period: targetPeriod }),
+      });
+      const j = await res.json();
+      if (res.ok && j.ok) {
+        if (Array.isArray(j.periods)) populatePeriodSelectors(j.periods);
+        await switchActivePeriod(targetPeriod);
+        setUploadStatusBanner("ok", `✔ Switched to ${formatYMDisplay(targetPeriod)} database. Upload this month's Input Folder below.`);
+      } else {
+        setUploadStatusBanner("err", escHtml(j.error || "Could not create monthly database."));
+      }
+    } catch {
+      setUploadStatusBanner("err", "Network error while creating monthly database.");
+    }
+  }
+
+  function setUploadStatusBanner(type: "" | "ok" | "err" | "info", htmlMsg: string) {
+    const el = document.getElementById("upload-status-msg");
+    if (!el) return;
+    el.className = "ifm-status-banner" + (type ? " " + type : "");
+    el.innerHTML = htmlMsg;
+  }
+
+  function triggerFolderUploadPicker() {
+    const inp = document.getElementById("inp-upload-folder") as HTMLInputElement | null;
+    if (inp) {
+      inp.value = "";
+      inp.click();
+    }
+  }
+
+  function triggerFilesUploadPicker() {
+    const inp = document.getElementById("inp-upload-files") as HTMLInputElement | null;
+    if (inp) {
+      inp.value = "";
+      inp.click();
+    }
   }
 
   async function openInputFolderModal() {
@@ -5802,99 +5920,274 @@ export function bootDashboardEngine(): () => void {
     document.getElementById("modal-input-folder")?.classList.remove("open");
   }
 
-  async function refreshInputFolderList() {
-    const box = document.getElementById("input-folder-files-tbody");
-    const pathLbl = document.getElementById("input-folder-path-lbl");
-    if (!box) return;
-    try {
-      const res = await fetch(apiUrl("/api/input_files"), { headers: authHeaders() });
-      const j = await res.json();
-      if (pathLbl && j.folder) pathLbl.textContent = j.folder;
-      const files = j.files || [];
-      box.innerHTML = files.map((f: any) => {
-        const kb = (Number(f.size || 0) / 1024).toFixed(1) + " KB";
-        const dt = f.modified ? new Date(f.modified).toLocaleString("en-IN") : "--";
+  function renderInputFolderStatus(j: any) {
+    const periodLabel = j.period_label || formatYMDisplay(STATE.periodYm);
+    const setTxt = (id: string, txt: string) => {
+      const el = document.getElementById(id);
+      if (el) el.textContent = txt;
+    };
+
+    setTxt("ifm-hdr-sub-lbl", `Active Period: ${periodLabel}`);
+    setTxt("ifm-active-period-badge", periodLabel.toUpperCase());
+    setTxt("ifm-db-period-lbl", periodLabel.toUpperCase());
+
+    if (Array.isArray(j.periods)) {
+      populatePeriodSelectors(j.periods);
+    }
+
+    // 1. Standard Input Files 4-Column Status Grid (matching Screenshot 1)
+    const stdList = j.standard_inputs || [];
+    const presentCount = stdList.filter((s: any) => s.present).length;
+    setTxt("ifm-loaded-count-lbl", `${presentCount} / ${stdList.length}`);
+
+    const mpUnits = j.manpower_units || [];
+    const mpSummaryTxt = mpUnits.map((u: any) => `${u.unit}: ${u.count}`).join(" | ");
+    setTxt("ifm-files-summary-counts", `Manpower Attendance — ${mpSummaryTxt || "No files"}`);
+
+    const gridEl = document.getElementById("ifm-standard-files-grid");
+    if (gridEl) {
+      gridEl.innerHTML = stdList.map((s: any) => {
+        const cls = s.present ? "present" : "missing";
+        const icon = s.present ? "✔" : "!";
+        const statusTxt = s.present ? `${(Number(s.size || 0) / 1024).toFixed(0)} KB` : "Missing";
         return `
-          <tr>
-            <td style="font-weight:800;color:var(--blue)">${escHtml(f.name)}</td>
-            <td class="num">${kb}</td>
-            <td>${escHtml(dt)}</td>
-            <td class="center">
-              <button type="button" class="btn-xs" onclick="downloadInputFile('${escHtml(f.name).replace(/'/g, "\\'")}')">⬇ Download</button>
-            </td>
-          </tr>
+          <div class="ifm-file-card ${cls}" title="${escHtml(s.description || s.name)}">
+            <div class="ifm-file-card-top">
+              <span class="ifm-file-name">${escHtml(s.name)}</span>
+              <span style="font-size:11px;font-weight:900;color:${s.present ? "#059669" : "#dc2626"};">${icon}</span> <!-- design-guard-allow -->
+            </div>
+            <div class="ifm-file-meta">
+              <span>${escHtml(statusTxt)}</span>
+              <span>${s.required ? "Required" : "Optional"}</span>
+            </div>
+          </div>
         `;
       }).join("");
-    } catch {
-      box.innerHTML = `<tr><td colspan="4" class="center">Unable to list Input folder files.</td></tr>`;
     }
-  }
 
-  async function uploadFilesToInputFolder() {
-    const inp = document.getElementById("inp-upload-files") as HTMLInputElement | null;
-    const subf = (document.getElementById("sel-upload-subfolder") as HTMLSelectElement | null)?.value || "";
-    const statusEl = document.getElementById("upload-status-msg");
-    if (!inp || !inp.files || inp.files.length === 0) return;
+    // 2. Live Stored Record Summary Cards
+    const dbGrid = document.getElementById("ifm-db-stores-grid");
+    const dbSum = j.db_summary || {};
+    const crmDb = dbSum.crm_rollover || {};
+    if (dbGrid) {
+      const crmUpdated = crmDb.updated_at ? new Date(crmDb.updated_at).toLocaleString("en-IN") : "Not computed yet";
+      dbGrid.innerHTML = `
+        <div class="ifm-db-card">
+          <div>
+            <div class="ifm-db-card-title">CRM Weekly Rollover Output</div>
+            <div class="ifm-db-card-sub">${crmDb.stored ? `${crmDb.row_count} part rows saved (Ref: ${escHtml(crmDb.ref_date || "--")}) • Updated ${escHtml(crmUpdated)}` : "Computes & saves automatically upon uploading CRM + Calendar + Mb51"}</div>
+          </div>
+          <span class="ifm-db-badge">${crmDb.stored ? "Saved" : "Pending"}</span>
+        </div>
+        <div class="ifm-db-card">
+          <div>
+            <div class="ifm-db-card-title">4M Deviations, Callouts &amp; Manpower Log</div>
+            <div class="ifm-db-card-sub">${dbSum.deviations_count || 0} 4M entries • ${dbSum.callouts_count || 0} callout notes • ${dbSum.manpower_actions_count || 0} HR/supervisor logs in ${escHtml(periodLabel)}</div>
+          </div>
+          <span class="ifm-db-badge">Auto-Saved</span>
+        </div>
+      `;
+    }
 
-    const fd = new FormData();
-    fd.append("subfolder", subf);
-    Array.from(inp.files).forEach(file => fd.append("files", file));
-    if (statusEl) statusEl.textContent = "Uploading & Rebuilding Engine...";
-
-    try {
-      const res = await fetch(apiUrl("/api/upload_input_files"), {
-        method: "POST",
-        headers: authHeaders(),
-        body: fd,
-      });
-      if (res.ok) {
-        inp.value = "";
-        await refreshInputFolderList();
-        await loadAllDataFromServer();
-        if (statusEl) statusEl.textContent = "✔ Uploaded to /Input and refreshed all views!";
+    // 3. Stored files table inside collapsible section
+    const files = j.files || [];
+    setTxt("ifm-all-files-cnt", String(files.length));
+    const box = document.getElementById("input-folder-files-tbody");
+    if (box) {
+      if (!files.length) {
+        box.innerHTML = `<tr><td colspan="4" class="center" style="padding:14px;color:var(--text-muted);">No files uploaded yet for ${escHtml(periodLabel)}. Click "Upload Entire Input Folder" above.</td></tr>`;
       } else {
-        const errJson = await res.json().catch(() => null);
-        if (statusEl) statusEl.textContent = errJson?.error || "Upload failed.";
+        box.innerHTML = files.map((f: any) => {
+          const kb = (Number(f.size || 0) / 1024).toFixed(1) + " KB";
+          const dt = f.modified ? new Date(f.modified).toLocaleString("en-IN") : "--";
+          const rel = f.relPath || f.name;
+          return `
+            <tr>
+              <td style="font-weight:800;color:var(--blue)">${escHtml(rel)}</td>
+              <td class="num">${kb}</td>
+              <td>${escHtml(dt)}</td>
+              <td class="center">
+                <button class="btn-xs" type="button" onclick="downloadInputFile('${escHtml(rel).replace(/'/g, "\'")}')">⬇ Download</button>
+              </td>
+            </tr>
+          `;
+        }).join("");
       }
-    } catch {
-      if (statusEl) statusEl.textContent = "Upload error.";
     }
+
+    setTxt(
+      "ifm-footer-status",
+      `${periodLabel} — ${presentCount} / ${stdList.length} standard inputs loaded.`
+    );
   }
 
-  async function loadAllDataFromServer() {
+
+  async function downloadInputFile(relPath: string) {
     try {
-      const permRes = await fetch(apiUrl("/api/me_permissions"), { headers: authHeaders() }).catch(() => null);
-      if (permRes && permRes.ok) {
-        const permJson = await permRes.json().catch(() => null);
-        if (permJson && typeof permJson === "object") {
-          PERMS = permJson;
-        }
-      }
-      const res = await fetch(apiUrl("/api/data"), { headers: authHeaders() });
-      DATA = await res.json();
-      if (!res.ok || !DATA?.meta) {
-        const hdrSub = document.getElementById("hdr-sub-meta");
-        if (hdrSub) {
-          hdrSub.textContent =
-            DATA?.error ||
-            "No Input Excel data loaded yet. Click '📂 Input Folder & DB' to upload workbooks.";
-        }
-        applyPermissionsToUI();
+      const res = await apiFetch(`/api/download_input_file?period=${encodeURIComponent(STATE.periodYm)}&path=${encodeURIComponent(relPath)}`);
+      if (!res.ok) {
+        setUploadStatusBanner("err", `Download failed (HTTP ${res.status}).`);
         return;
       }
-      DEV_LIST = Array.isArray(DATA.deviations) ? [...DATA.deviations] : [];
-      CALLOUT_NOTES = Array.isArray(DATA.callouts) ? [...DATA.callouts] : [];
-      MANPOWER_ACTIONS = DATA.manpower_actions || {};
-      const kpiBtn = document.getElementById("btn-kpi-toggle");
-      if (kpiBtn) kpiBtn.textContent = STATE.kpiHidden ? "👁️ Show KPIs" : "👁️ Hide KPIs";
-      const selTgt = document.getElementById("sel-target-src") as HTMLSelectElement | null;
-      if (selTgt) selTgt.value = STATE.targetSrc;
-      populateDropdowns();
-      renderAll();
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = relPath.split("/").pop() || "workbook.xlsx";
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch {
-      const hdrSub = document.getElementById("hdr-sub-meta");
-      if (hdrSub) {
-        hdrSub.textContent = "Unable to connect to Daily MD Report backend (Port 8006).";
+      setUploadStatusBanner("err", "Network error while downloading file.");
+    }
+  }
+
+  async function refreshInputFolderList() {
+    const box = document.getElementById("input-folder-files-tbody");
+    try {
+      const res = await apiFetch(`/api/input_files?period=${encodeURIComponent(STATE.periodYm)}`);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const j = await res.json();
+      renderInputFolderStatus(j);
+    } catch (e: any) {
+      setUploadStatusBanner("err", `Unable to load Input folder status (${escHtml(e?.message || "server unreachable")}). Click Reload to retry.`);
+      if (box) {
+        box.innerHTML = `<tr><td colspan="4" class="center">Unable to list Input folder files.</td></tr>`;
+      }
+    }
+  }
+
+  async function reloadActivePeriodData() {
+    setUploadStatusBanner("info", `Reloading ${formatYMDisplay(STATE.periodYm)} data...`);
+    await loadAllDataFromServer(STATE.periodYm);
+    await refreshInputFolderList();
+    setUploadStatusBanner("ok", `✔ Reloaded ${formatYMDisplay(STATE.periodYm)} data & database successfully.`);
+  }
+
+  async function handleFolderOrFileUpload(fileList: FileList | null, _isFolder: boolean) {
+    if (!canUploadFiles) { setUploadStatusBanner('err', 'Your role does not allow uploading files.'); return; }
+    if (!fileList || fileList.length === 0) return;
+
+    const allFiles = Array.from(fileList);
+    const matchedFiles: Array<{ file: File; relPath: string }> = [];
+    const clientSkippedNames: string[] = [];
+
+    allFiles.forEach((file) => {
+      const check = clientMatchesRequiredInput(file);
+      if (check.matched) {
+        matchedFiles.push({ file, relPath: check.relPath });
+      } else {
+        clientSkippedNames.push(file.name);
+      }
+    });
+
+    if (matchedFiles.length === 0) {
+      setUploadStatusBanner(
+        "err",
+        `No matching required Excel files found among the ${allFiles.length} selected file(s). Required filenames: Calendar.xlsx, CRM.xlsx, Demand.xlsx, Exchange Rate.xlsx, Master.xlsx, Mb51.xlsx, MB52.xlsx, Price.xlsx, Production Plan.xlsx, Critical_RMPM_Input.xlsx, Manpower Requirement.xlsx, or Manpower Data/MF1..Machining attendance sheets.`
+      );
+      return;
+    }
+
+    setUploadStatusBanner(
+      "info",
+      `⏳ Uploading ${matchedFiles.length} matched file(s) into ${formatYMDisplay(STATE.periodYm)} (${clientSkippedNames.length} unrelated file(s) ignored)...`
+    );
+
+    const fd = new FormData();
+    fd.append("period", STATE.periodYm);
+    fd.append("relPaths", JSON.stringify(matchedFiles.map(m => m.relPath)));
+    matchedFiles.forEach((m) => fd.append("files", m.file));
+
+    try {
+      const res = await apiFetch("/api/upload_input_files", {
+        method: "POST",
+        body: fd,
+      });
+      const j = await res.json().catch(() => ({ ok: false, error: `HTTP ${res.status}` }));
+      if (res.ok && j.ok) {
+        const totalSkipped = clientSkippedNames.length + Number(j.skipped_count || 0);
+        const uploadedList = (j.uploaded || []).map((u: any) => escHtml(u.savedAs)).join(", ");
+        setUploadStatusBanner(
+          "ok",
+          `✔ Uploaded ${j.uploaded_count} matched file(s) to <strong>${escHtml(formatYMDisplay(STATE.periodYm))}</strong> &amp; updated CRM Rollover` +
+          (totalSkipped > 0 ? ` (${totalSkipped} non-matching file(s) automatically skipped)` : "") +
+          `.<div style="font-weight:600;font-size:10px;margin-top:3px;opacity:0.9;">Saved: ${uploadedList}</div>`
+        );
+        if (j.folder_status) {
+          renderInputFolderStatus(j.folder_status);
+        } else {
+          await refreshInputFolderList();
+        }
+        await loadAllDataFromServer(STATE.periodYm);
+      } else {
+        setUploadStatusBanner("err", `Upload failed: ${escHtml(j.error || "Unexpected server error")}`);
+      }
+    } catch (e: any) {
+      setUploadStatusBanner("err", `Upload error: ${escHtml(e?.message || "Connection failed")}`);
+    }
+  }
+
+  async function loadAllDataFromServer(targetPeriod?: string) {
+    const reqPeriod = targetPeriod || STATE.periodYm || "2026-12";
+    const res = await apiFetch(`/api/data?period=${encodeURIComponent(reqPeriod)}`);
+    DATA = await res.json();
+    if (DATA?.meta?.period_ym) {
+      STATE.periodYm = DATA.meta.period_ym;
+    }
+    if (Array.isArray(DATA?.meta?.periods)) {
+      populatePeriodSelectors(DATA.meta.periods);
+    }
+    DEV_LIST = Array.isArray(DATA.deviations) ? [...DATA.deviations] : [];
+    CALLOUT_NOTES = Array.isArray(DATA.callouts) ? [...DATA.callouts] : [];
+    MANPOWER_ACTIONS = DATA.manpower_actions || {};
+    const kpiBtn = document.getElementById("btn-kpi-toggle");
+    if (kpiBtn) kpiBtn.textContent = STATE.kpiHidden ? "👁️ Show KPIs" : "👁️ Hide KPIs";
+    const selTgt = document.getElementById("sel-target-src") as HTMLSelectElement | null;
+    if (selTgt) selTgt.value = STATE.targetSrc;
+    populateDropdowns();
+    if (isMfManager && assignedMf && assignedMf.toUpperCase() !== "ALL" && assignedMf.toUpperCase() !== "CENTRAL") {
+      STATE.mf = assignedMf;
+      const selMfEl = document.getElementById("sel-mf") as HTMLSelectElement | null;
+      if (selMfEl) {
+        const matchedOpt = Array.from(selMfEl.options).find(
+          (o) => normalizeMFShortJS(o.value) === normalizeMFShortJS(assignedMf)
+        );
+        if (matchedOpt) {
+          STATE.mf = matchedOpt.value;
+          selMfEl.value = matchedOpt.value;
+        }
+        selMfEl.disabled = true;
+        selMfEl.title = `Scoped to assigned Mini-Factory (${assignedMf})`;
+      }
+    }
+    const folderBtn = rootEl.querySelector(".folder-btn") as HTMLElement | null;
+    if (folderBtn && isReadOnly) {
+      folderBtn.style.display = "none";
+    }
+    const crmBtn = document.getElementById("btn-run-crm-rollover") as HTMLElement | null;
+    if (crmBtn && !canRunCrmRollover) {
+      crmBtn.style.display = "none";
+    }
+    const save4mBtn = rootEl.querySelector("#modal-4m .btn-save") as HTMLElement | null;
+    const del4mBtn = document.getElementById("btn-m-delete") as HTMLElement | null;
+    if (!canManage4M) {
+      if (save4mBtn) save4mBtn.style.display = "none";
+      if (del4mBtn) del4mBtn.style.display = "none";
+    }
+    if (!canManageCallouts) {
+      const coForm = rootEl.querySelector(".callout-add-form") as HTMLElement | null;
+      if (coForm) coForm.style.display = "none";
+    }
+    renderAll();
+
+    const subMeta = document.getElementById("hdr-sub-meta");
+    if (subMeta && DATA?.meta) {
+      const pLbl = DATA.meta.period_label || formatYMDisplay(STATE.periodYm);
+      const missing = DATA.meta.missing_files || [];
+      if (missing.length > 0) {
+        subMeta.textContent = `Period: ${pLbl} (Empty DB — Missing: ${missing.join(", ")} • Click "Input Folder & Monthly DB" to upload)`;
+      } else {
+        subMeta.textContent = `Period: ${pLbl} • ${DATA.products?.length || 0} Products • Cutoff: ${CAL_MAP[STATE.selectedDate]?.display || STATE.selectedDate || "--"}`;
       }
     }
   }
@@ -5902,6 +6195,15 @@ export function bootDashboardEngine(): () => void {
   Object.assign(window, {
     onTopDateChange,
     onFilterChange,
+    onDbYearChange,
+    onDbPeriodChange,
+    switchActivePeriod,
+    createOrOpenMonthDatabase,
+    renderModalPeriodChips,
+    reloadActivePeriodData,
+    triggerFolderUploadPicker,
+    triggerFilesUploadPicker,
+    handleFolderOrFileUpload,
     downloadActiveSnapshot,
     downloadMDSnapshotImage,
     downloadDailyExecSnapshotImage,
@@ -5959,45 +6261,43 @@ export function bootDashboardEngine(): () => void {
     selectDateFromChart,
     renderMissingPriceTab,
     generateExecutivePresentation,
-    runCrmRolloverAndDownload,
+    runCrmRolloverToDb,
     openInputFolderModal,
     closeInputFolderModal,
-    uploadFilesToInputFolder,
     refreshInputFolderList,
     downloadInputFile,
   });
 
-  const handleDocClick = (e: any) => {
+  const onHlClick = (e: any) => {
     if (!STATE.redHighlighter) return;
     const tr = e.target.closest("tbody tr");
     if (tr && !e.target.closest("button") && !e.target.closest("input")) {
       tr.classList.toggle("hl-red-row");
     }
   };
+  document.addEventListener("click", onHlClick);
 
-  const handleDocKeydown = (e: KeyboardEvent) => {
+  const onEscKey = (e: KeyboardEvent) => {
     if (e.key === "Escape") {
       closeTablePopout();
       close4MModal();
       closeInputFolderModal();
     }
   };
+  document.addEventListener("keydown", onEscKey);
 
-  const handleWinResize = () => {
+  const onWinResize = () => {
     drawProductionComboChart();
     renderDailyExecutiveUpdate();
     renderManpowerTab();
   };
+  window.addEventListener("resize", onWinResize);
 
-  document.addEventListener("click", handleDocClick);
-  document.addEventListener("keydown", handleDocKeydown);
-  window.addEventListener("resize", handleWinResize);
-
-  void loadAllDataFromServer();
+  await loadAllDataFromServer();
 
   return () => {
-    document.removeEventListener("click", handleDocClick);
-    document.removeEventListener("keydown", handleDocKeydown);
-    window.removeEventListener("resize", handleWinResize);
+    document.removeEventListener("click", onHlClick);
+    document.removeEventListener("keydown", onEscKey);
+    window.removeEventListener("resize", onWinResize);
   };
 }

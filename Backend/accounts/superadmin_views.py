@@ -1073,7 +1073,7 @@ class SuperAdminUserViewSet(viewsets.ModelViewSet):
         """
         user = self.get_object()
         new_mf = request.data.get('mini_factory', '').strip()
-        valid_mfs = ['MF1', 'MF2', 'MF3', 'Central', 'ALL']
+        valid_mfs = ['MF1', 'MF2', 'MF3', 'M/C', 'Central', 'ALL']
 
         if not new_mf or new_mf not in valid_mfs:
             return Response(

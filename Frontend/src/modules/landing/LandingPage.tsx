@@ -158,10 +158,10 @@ export default function LandingPage({
       key: 'daily-md',
       buttonId: 'launch-daily-md-btn',
       name: 'Daily MD Report',
-      description: 'Executive Production Summary II, CRM weekly rollover, RMPM monitoring, 4M escalations, and manpower attendance.',
+      description: 'Executive production summary, plant plan vs actual, 4M escalations, RMPM monitoring, CRM rollover, and manpower attendance.',
       countLabel: '8 views',
-      toolsSummary: 'Executive summary · 4M register · RMPM · CRM · Manpower',
-      actionLabel: 'Open Daily MD Report',
+      toolsSummary: 'Executive update · 4M · RMPM · CRM · Manpower',
+      actionLabel: 'Open Daily MD report',
       icon: FileSpreadsheet,
       permitted: dailyMdPermitted,
       onOpen: handleLaunchDailyMd,
@@ -217,7 +217,7 @@ export default function LandingPage({
             tone={permittedCount === workspaces.length ? 'ok' : 'neutral'}
             hint={roleBadge.label}
           />
-          <Stat label="Integrated plant tools" value={26} hint="Applications, workflows, stations, and MIS views" />
+          <Stat label="Integrated plant tools" value={19} hint="Applications, workflows, and stations" />
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">

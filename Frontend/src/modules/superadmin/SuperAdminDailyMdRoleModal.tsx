@@ -1,10 +1,10 @@
 import { DAILY_MD_ROLE_DEFINITIONS, getDailyMdRoleBadge, type DailyMdRole } from '../../lib/rbac';
 import { cx } from '../../lib/cx';
-import { Badge, Button, Card, Dialog, Field, Select } from '../../ui';
+import { Badge, Banner, Button, Card, Dialog, Field, Select } from '../../ui';
 import { getRoleBadgeTone } from './superAdminRoleLabels';
 import type { UserRow } from './types';
 
-interface DailyMdRoleModalProps {
+interface SuperAdminDailyMdRoleModalProps {
   open: boolean;
   user: UserRow | null;
   selectedRole: string;
@@ -16,7 +16,7 @@ interface DailyMdRoleModalProps {
   onConfirm: () => void;
 }
 
-export function DailyMdRoleModal({
+export function SuperAdminDailyMdRoleModal({
   open,
   user,
   selectedRole,
@@ -26,15 +26,15 @@ export function DailyMdRoleModal({
   onSelectMf,
   onClose,
   onConfirm,
-}: DailyMdRoleModalProps) {
-  const dmRole = user?.module_roles?.find((r) => r.module_code === 'daily_md');
-  const currentBadge = dmRole && dmRole.role_name !== 'none' ? getDailyMdRoleBadge(dmRole.role_name as DailyMdRole) : null;
+}: SuperAdminDailyMdRoleModalProps) {
+  const dmR = user?.module_roles?.find((r) => r.module_code === 'daily_md');
+  const currentBadge = dmR && dmR.role_name !== 'none' ? getDailyMdRoleBadge(dmR.role_name as DailyMdRole) : null;
 
   return (
     <Dialog
       open={Boolean(open && user)}
       onClose={onClose}
-      title="Assign Daily MD report role"
+      title="Assign Daily MD Report role & scope"
       size="md"
       footer={
         user && (
@@ -42,12 +42,7 @@ export function DailyMdRoleModal({
             <Button variant="secondary" type="button" onClick={onClose}>
               Cancel
             </Button>
-            <Button
-              variant={selectedRole === 'none' ? 'danger' : 'primary'}
-              type="button"
-              loading={saving}
-              onClick={onConfirm}
-            >
+            <Button variant="primary" type="button" loading={saving} onClick={onConfirm}>
               {saving ? 'Saving...' : 'Confirm role assignment'}
             </Button>
           </>
@@ -55,17 +50,18 @@ export function DailyMdRoleModal({
       }
     >
       {user && (
-        <div className="space-y-3 max-h-[70vh] overflow-y-auto pr-1">
+        <div className="space-y-3">
           <Card className="bg-sunken/50 flex flex-wrap items-center justify-between gap-2">
             <div>
               <div className="text-sm font-semibold text-ink">{user.full_name || user.username}</div>
               <div className="text-xs text-ink-muted mt-0.5">
-                Emp ID: <span className="font-code text-ink">{user.employee_id}</span> · User MF:{' '}
-                <span className="font-medium text-brand-ink">{user.mini_factory || 'MF1'}</span>
+                Emp ID: <span className="font-code text-ink">{user.employee_id}</span> · Primary MF:{' '}
+                <span className="font-medium text-brand-ink">{user.mini_factory || 'MF1'}</span> · Dept:{' '}
+                {user.department || 'Production'}
               </div>
             </div>
             {currentBadge ? (
-              <Badge tone={getRoleBadgeTone('daily_md', dmRole?.role_name || 'none')}>
+              <Badge tone={getRoleBadgeTone('daily_md', dmR?.role_name || 'none')}>
                 Current: {currentBadge.label}
               </Badge>
             ) : (
@@ -73,9 +69,14 @@ export function DailyMdRoleModal({
             )}
           </Card>
 
+          <Banner tone="info">
+            Mini-Factory Managers can only view and edit Daily MD data for their selected Mini-Factory scope.
+          </Banner>
+
           <div className="space-y-2">
             {DAILY_MD_ROLE_DEFINITIONS.map((def) => {
               const active = selectedRole === def.id;
+              const tone = getRoleBadgeTone('daily_md', def.id);
               return (
                 <button
                   key={def.id}
@@ -90,7 +91,7 @@ export function DailyMdRoleModal({
                     <div className="text-sm font-semibold text-ink">{def.label}</div>
                     <div className="text-xs text-ink-muted mt-0.5">{def.description}</div>
                   </div>
-                  <Badge tone={active ? 'info' : 'neutral'}>{active ? 'Selected' : 'Select'}</Badge>
+                  <Badge tone={active ? tone : 'neutral'}>{active ? 'Selected' : 'Select'}</Badge>
                 </button>
               );
             })}
@@ -104,28 +105,29 @@ export function DailyMdRoleModal({
               )}
             >
               <div>
-                <div className="text-sm font-semibold text-ink">Revoke Daily MD Report role</div>
-                <div className="text-xs text-ink-muted mt-0.5">Remove Daily MD Report module access for this user.</div>
+                <div className="text-sm font-semibold text-ink">Revoke access (No access)</div>
+                <div className="text-xs text-ink-muted mt-0.5">
+                  Remove user access to the Daily MD Report workspace.
+                </div>
               </div>
               <Badge tone={selectedRole === 'none' ? 'danger' : 'neutral'}>
-                {selectedRole === 'none' ? 'Selected' : 'Revoke'}
+                {selectedRole === 'none' ? 'Selected' : 'Select'}
               </Badge>
             </button>
           </div>
 
-          {selectedRole !== 'none' && (
-            <Field
-              label={`Mini-factory access scope ${selectedRole === 'mf_manager' ? '(required for MF Manager)' : ''}`}
-            >
-              <Select value={selectedMf} onChange={(e) => onSelectMf(e.target.value)}>
-                <option value="MF1">MF1 (Mini-Factory 1 only)</option>
-                <option value="MF2">MF2 (Mini-Factory 2 only)</option>
-                <option value="MF3">MF3 (Mini-Factory 3 only)</option>
-                <option value="M/C">M/C (Machining only)</option>
-                <option value="ALL">ALL (All Mini-Factories)</option>
-              </Select>
-            </Field>
-          )}
+          <Field
+            label="Mini-Factory working scope"
+            hint="Applies strictly when assigned the Mini-Factory Manager role."
+          >
+            <Select value={selectedMf} onChange={(e) => onSelectMf(e.target.value)}>
+              <option value="MF1">MF1 — Mini-Factory 1</option>
+              <option value="MF2">MF2 — Mini-Factory 2</option>
+              <option value="MF3">MF3 — Mini-Factory 3</option>
+              <option value="M/C">M/C — Machining</option>
+              <option value="ALL">ALL — All Mini-Factories</option>
+            </Select>
+          </Field>
         </div>
       )}
     </Dialog>
