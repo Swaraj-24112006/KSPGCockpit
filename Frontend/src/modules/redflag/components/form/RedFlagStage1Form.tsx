@@ -209,12 +209,10 @@ export function RedFlagStage1Form(p: RedFlagStage1FormProps) {
           <Field label="Red Flag type">
             <Select value={p.redFlagType} onChange={(e) => p.setRedFlagType(e.target.value as RedFlagStage1FormProps['redFlagType'])}>
               <option value="">Select Red Flag type...</option>
-              <option value="Quality">Quality (Defect/Spec)</option>
-              <option value="Machine">Machine Breakdown</option>
+              <option value="Quality Management System Related Issue">Quality Management System Related Issue</option>
+              <option value="Manufacturing Process Related Issues">Manufacturing Process Related Issues</option>
               <option value="Process">Process Parameter</option>
-              <option value="Safety">Safety &amp; EHS Hazard</option>
-              <option value="Material">Material Inward Defect</option>
-              <option value="5S">5S Contamination</option>
+              <option value="Product Deviation Issues">Product Deviation Issues</option>
             </Select>
           </Field>
           <Field label="5M category">
