@@ -7,6 +7,7 @@ Review Meetings, Committee Feedback, and CFT Star Ratings.
 """
 
 from uuid import uuid4
+from django.conf import settings
 from django.db import models
 
 
@@ -35,6 +36,15 @@ class PpsrReport(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
     opening_date = models.DateField(null=True, blank=True)
     closing_date = models.DateField(null=True, blank=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='ppsr_reports_created',
+        db_index=True,
+        help_text='Authenticated operator/user who created or drafted this PPSR report',
+    )
 
     # Step 1 — General Parameters
     plant = models.CharField(max_length=150, blank=True, default='')

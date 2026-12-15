@@ -188,6 +188,8 @@ def workflow_history(request, kaizen_id):
     Get the complete workflow history for a Kaizen.
     """
     kaizen = get_object_or_404(Kaizen, pk=kaizen_id)
+    from kaizens.views import ensure_kaizen_view_permission
+    ensure_kaizen_view_permission(request.user, kaizen)
     history = WorkflowHistory.objects.filter(kaizen=kaizen).select_related('performed_by')
     serializer = WorkflowHistorySerializer(history, many=True)
     return Response({'success': True, 'data': serializer.data})

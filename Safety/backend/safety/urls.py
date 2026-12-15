@@ -23,5 +23,14 @@ urlpatterns = [
     # Submodule 3: Accident Reports (Doctor & 5-Why)
     path('safety/accidents', views.accidents_list_create, name='accidents_list_create'),
     path('safety/accidents/<str:acc_id>', views.accident_detail, name='accident_detail'),
-]
 
+    # Committee Governance, Reviews, Clarification, Reopen, Close, Audit & Notifications
+    path('safety/committee-policy', views.committee_policy_detail, name='committee_policy_detail'),
+    path('safety/reviews', views.committee_reviews_list_create, name='committee_reviews_list_create'),
+    path('safety/audit-logs', views.audit_logs_list, name='audit_logs_list'),
+    path('safety/notifications', views.notifications_list_ack, name='notifications_list_ack'),
+    path('safety/<str:record_type>/<str:record_id>/assign-reviewers', views.record_assign_reviewers, name='record_assign_reviewers'),
+    path('safety/<str:record_type>/<str:record_id>/clarification', views.record_clarification, name='record_clarification'),
+    path('safety/<str:record_type>/<str:record_id>/reopen', views.record_reopen, name='record_reopen'),
+    path('safety/<str:record_type>/<str:record_id>/close', views.record_close, name='record_close'),
+]

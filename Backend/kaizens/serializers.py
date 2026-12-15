@@ -143,10 +143,11 @@ class KaizenListSerializer(serializers.ModelSerializer):
             'status', 'status_display', 'classification', 'classification_display',
             'benefits', 'created_by', 'created_by_name',
             'assigned_reviewer', 'reviewer_name',
-            'days_to_implement', 'created_at',
-            # Committee fields
+            'days_to_implement', 'is_editable', 'created_at', 'updated_at', 'submitted_at',
+            # Committee & approval fields
             'problem_before', 'counter_measure_after',
             'remark', 'result',
+            'prepared_by', 'approved_by', 'verified_by_name',
             'implementation_date', 'closing_target_date',
             # Photo URL fields
             'photo_before_url', 'photo_after_url',

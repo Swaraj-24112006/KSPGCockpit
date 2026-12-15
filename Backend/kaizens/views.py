@@ -35,12 +35,93 @@ from core.rbac import (
     IsOwnerOrCommitteeOrAbove,
     get_role_category,
     PERM_KAIZEN_DELETE_DRAFT,
+    ROLE_INITIATOR,
+    ROLE_COMMITTEE,
+    ROLE_COORDINATOR,
+    ROLE_ADMIN,
+    ROLE_SUPERADMIN,
 )
 
 from rest_framework.pagination import PageNumberPagination
 import logging
 
 logger = logging.getLogger('kaizen')
+
+CLOSED_KAIZEN_STATUSES = ('approved', 'good_point', 'closed')
+ADMIN_KAIZEN_ROLES = (ROLE_COORDINATOR, ROLE_ADMIN, ROLE_SUPERADMIN)
+REVIEWER_OR_ABOVE_ROLES = (ROLE_COMMITTEE, ROLE_COORDINATOR, ROLE_ADMIN, ROLE_SUPERADMIN)
+
+
+def ensure_kaizen_view_permission(user, kaizen: Kaizen) -> None:
+    """
+    Enforce object-level read access for Kaizen records:
+      - Drafts: strictly owner-only (or Coordinator/Admin/SuperAdmin).
+        Never visible to other operators or Committee reviewers.
+      - Open / In-Progress / Rework / Rejected forms: owner OR Committee/Coordinator/Admin/SuperAdmin.
+      - Closed / Approved / Good Point forms: visible to authenticated users (for dashboard inspect).
+    """
+    if not user or not user.is_authenticated:
+        raise KaizenAPIException(
+            message='Authentication required to access Kaizen records.',
+            code='AUTHENTICATION_REQUIRED',
+            status_code=status.HTTP_401_UNAUTHORIZED,
+        )
+
+    role = get_role_category(user, module_code='kaizen')
+    is_owner = (kaizen.created_by_id == user.id)
+
+    if kaizen.status == 'draft':
+        if not is_owner and role not in ADMIN_KAIZEN_ROLES:
+            raise KaizenAPIException(
+                message='Access denied. You can only view your own Kaizen drafts.',
+                code='PERMISSION_DENIED',
+                status_code=status.HTTP_403_FORBIDDEN,
+            )
+        return
+
+    if kaizen.status in CLOSED_KAIZEN_STATUSES:
+        return
+
+    if not is_owner and role not in REVIEWER_OR_ABOVE_ROLES:
+        raise KaizenAPIException(
+            message='Access denied. You do not have permission to view another operator\'s open Kaizen form.',
+            code='PERMISSION_DENIED',
+            status_code=status.HTTP_403_FORBIDDEN,
+        )
+
+
+def ensure_kaizen_modify_permission(user, kaizen: Kaizen) -> None:
+    """
+    Enforce object-level write/upload access for Kaizen records and attachments.
+    """
+    if not user or not user.is_authenticated:
+        raise KaizenAPIException(
+            message='Authentication required to modify Kaizen records.',
+            code='AUTHENTICATION_REQUIRED',
+            status_code=status.HTTP_401_UNAUTHORIZED,
+        )
+
+    role = get_role_category(user, module_code='kaizen')
+    is_owner = (kaizen.created_by_id == user.id)
+
+    if kaizen.status == 'draft':
+        if not is_owner and role not in ADMIN_KAIZEN_ROLES:
+            raise KaizenAPIException(
+                message='Access denied. You can only modify your own Kaizen drafts.',
+                code='PERMISSION_DENIED',
+                status_code=status.HTTP_403_FORBIDDEN,
+            )
+        return
+
+    if role in REVIEWER_OR_ABOVE_ROLES:
+        return
+
+    if not (is_owner and getattr(kaizen, 'is_editable', False)):
+        raise KaizenAPIException(
+            message='Access denied. You do not have permission to modify this Kaizen.',
+            code='PERMISSION_DENIED',
+            status_code=status.HTTP_403_FORBIDDEN,
+        )
 
 
 class KaizenPagination(PageNumberPagination):
@@ -96,18 +177,30 @@ class KaizenViewSet(viewsets.ModelViewSet):
     def get_permissions(self):
         """
         RBAC enforcement per action:
-        - update / partial_update : IsOwnerOrCommitteeOrAbove (draft owner or committee/coordinator/admin)
-        - destroy                 : AllowAny (view logic performs strict RBAC & ownership check)
-        - list / retrieve / create / submit : AllowAny (view logic checks authenticated user)
+        - update / partial_update : IsOwnerOrCommitteeOrAbove (draft owner or coordinator/admin, or committee+ for non-drafts)
+        - destroy                 : AllowAny (view logic performs strict auth, RBAC & ownership check)
+        - list / retrieve / create / submit : AllowAny (view logic enforces strict auth & ownership checks)
         """
         if self.action in ('update', 'partial_update'):
             return [IsOwnerOrCommitteeOrAbove()]
         return [AllowAny()]
 
     def get_queryset(self):
-        return Kaizen.objects.select_related(
+        qs = Kaizen.objects.select_related(
             'created_by', 'assigned_reviewer', 'benefits'
         ).prefetch_related('evidence_files').all()
+        if self.action == 'list':
+            # Drafts are strictly private — never exposed in the shared Kaizen list endpoint.
+            qs = qs.exclude(status='draft')
+            user = getattr(self.request, 'user', None)
+            if user and user.is_authenticated:
+                role = get_role_category(user, module_code='kaizen')
+                if role == ROLE_INITIATOR:
+                    # Operators may see their own submitted/workflow forms plus closed plant forms.
+                    qs = qs.filter(
+                        Q(created_by=user) | Q(status__in=CLOSED_KAIZEN_STATUSES)
+                    )
+        return qs
 
     def get_serializer_class(self):
         if self.action == 'list':
@@ -116,23 +209,23 @@ class KaizenViewSet(viewsets.ModelViewSet):
 
     def perform_create(self, serializer):
         """Auto-generate sr_no, assign created_by, and timestamp submission if submitted."""
-        from accounts.models import CustomUser
-
         user = self.request.user
         if not user or not user.is_authenticated:
-            # Fallback to the first active user for development/unauthenticated calls
-            user = (
-                CustomUser.objects.filter(is_active=True).first()
-                or CustomUser.objects.first()
+            raise KaizenAPIException(
+                message='Authentication required to create or save Kaizen records.',
+                code='AUTHENTICATION_REQUIRED',
+                status_code=status.HTTP_401_UNAUTHORIZED,
             )
-            if user is None:
-                raise KaizenAPIException(
-                    message='No active user exists in the system. Please create a user first.',
-                    code='NO_USER',
-                    status_code=503,
-                )
 
-        target_status = self.request.data.get('status', 'draft')
+        role = get_role_category(user, module_code='kaizen')
+        target_status = str(self.request.data.get('status', 'draft')).lower().strip()
+        if role == ROLE_INITIATOR and target_status not in ('draft', 'submitted'):
+            raise KaizenAPIException(
+                message='Access denied. Initiators can only save drafts or submit forms for review.',
+                code='PERMISSION_DENIED',
+                status_code=status.HTTP_403_FORBIDDEN,
+            )
+
         submitted_at = timezone.now() if target_status == 'submitted' else None
 
         # Check for photo files in request.FILES if sent as multipart/form-data
@@ -176,7 +269,7 @@ class KaizenViewSet(viewsets.ModelViewSet):
                     action='submitted',
                     from_status='draft',
                     to_status='submitted',
-                    performed_by=user if user.is_authenticated else None,
+                    performed_by=user,
                     remarks='Kaizen submitted for review on creation.',
                 )
 
@@ -193,22 +286,37 @@ class KaizenViewSet(viewsets.ModelViewSet):
 
     def retrieve(self, request, *args, **kwargs):
         instance = self.get_object()
+        ensure_kaizen_view_permission(request.user, instance)
         serializer = self.get_serializer(instance)
         return Response({'success': True, 'data': serializer.data})
 
     def update(self, request, *args, **kwargs):
         partial = kwargs.pop('partial', False)
         instance = self.get_object()
+        previous_status = instance.status
+        previous_classification = instance.classification
+
+        user = request.user
+        user_role = get_role_category(user, module_code='kaizen') if (user and user.is_authenticated) else ROLE_INITIATOR
 
         # Classification check — committee review
         new_classification = request.data.get('classification')
-        if new_classification and new_classification != instance.classification:
-            user = request.user
-            if user and user.is_authenticated:
-                user_role = get_role_category(user)
-                if user_role not in ('committee', 'coordinator', 'admin'):
+        if new_classification and new_classification != previous_classification:
+            if user_role not in REVIEWER_OR_ABOVE_ROLES:
+                raise KaizenAPIException(
+                    message='Access denied. Only committee members, coordinators, or admins can classify Kaizens.',
+                    code='PERMISSION_DENIED',
+                    status_code=status.HTTP_403_FORBIDDEN,
+                )
+
+        # Status transition check — prevent initiators from elevating status via PATCH/PUT
+        new_status = request.data.get('status')
+        if new_status is not None and str(new_status).lower().strip() != previous_status:
+            normalized_new_status = str(new_status).lower().strip()
+            if user_role not in REVIEWER_OR_ABOVE_ROLES:
+                if not (previous_status == 'draft' and normalized_new_status == 'draft'):
                     raise KaizenAPIException(
-                        message='Access denied. Only committee members, coordinators, or admins can classify Kaizens.',
+                        message='Access denied. Use the submit action to submit a draft, or committee review to update workflow status.',
                         code='PERMISSION_DENIED',
                         status_code=status.HTTP_403_FORBIDDEN,
                     )
@@ -239,16 +347,15 @@ class KaizenViewSet(viewsets.ModelViewSet):
             serializer = self.get_serializer(updated_instance)
 
         # If status changed via review, record in audit
-        new_status = request.data.get('status')
-        if new_status and new_status != instance.status:
-            user = request.user
+        if new_status and str(new_status).lower().strip() != previous_status:
             from audit.models import AuditLog
             AuditLog.objects.create(
-                action=new_status,
-                from_status=instance.status,
-                to_status=new_status,
-                performed_by=user if user.is_authenticated else None,
-                remarks=request.data.get('remark', f'Status updated to {new_status} by committee.'),
+                action=updated_instance.status,
+                previous_value={'status': previous_status},
+                new_value={'status': updated_instance.status},
+                kaizen=updated_instance,
+                user=user if (user and user.is_authenticated) else None,
+                remarks=request.data.get('remark', f'Status updated to {updated_instance.status} by committee.'),
             )
 
         return Response({
@@ -261,20 +368,38 @@ class KaizenViewSet(viewsets.ModelViewSet):
         """
         DELETE /api/v1/kaizens/<id>/
         Secure Draft Deletion Pipeline:
-        1. Draft status verification (status == 'draft'). Rejects non-drafts with 409 Conflict.
-        2. Ownership & RBAC check:
-           - Authenticated User:
-             - Initiator: Can only delete their own draft (created_by == request.user or created_by is None).
-             - Coordinator / Admin: Can delete across their administrative scope.
-             - Rejects unauthorized users with 403 Forbidden.
-           - Unauthenticated fallback (development/legacy): Fallback to system/first active user.
+        1. Auth, Ownership & RBAC check BEFORE leaking object state.
+           - Initiator: Can only delete their own draft (created_by == request.user).
+           - Coordinator / Admin / SuperAdmin: Can delete drafts across their administrative scope.
+        2. Draft status verification (status == 'draft'). Rejects non-drafts with 409 Conflict.
         3. Backend atomic database transaction with immutable audit trail logging.
         """
-        from accounts.models import CustomUser
-
         instance = self.get_object()
 
-        # 1. State Check: Only drafts can be deleted
+        # 1. Authentication, RBAC & Ownership Validation
+        if not request.user or not request.user.is_authenticated:
+            raise KaizenAPIException(
+                message='Authentication required to delete Kaizen drafts.',
+                code='AUTHENTICATION_REQUIRED',
+                status_code=status.HTTP_401_UNAUTHORIZED,
+            )
+
+        user_role = get_role_category(request.user, module_code='kaizen')
+        is_owner = (instance.created_by_id == request.user.id)
+        is_admin_or_coordinator = user_role in ADMIN_KAIZEN_ROLES
+
+        if not is_owner and not is_admin_or_coordinator:
+            logger.warning(
+                f"Unauthorized draft deletion attempt: user={request.user.username} (role={user_role}) "
+                f"attempted to delete kaizen {instance.sr_no} owned by {instance.created_by.username if instance.created_by else 'None'}"
+            )
+            raise KaizenAPIException(
+                message='Access denied. You do not have permission to delete this Kaizen.',
+                code='PERMISSION_DENIED',
+                status_code=status.HTTP_403_FORBIDDEN,
+            )
+
+        # 2. State Check: Only drafts can be deleted
         if instance.status != 'draft':
             raise KaizenAPIException(
                 message=f'Cannot delete Kaizen with status "{instance.get_status_display()}". Only draft Kaizens can be deleted.',
@@ -283,30 +408,8 @@ class KaizenViewSet(viewsets.ModelViewSet):
                 details={'current_status': instance.status, 'allowed_status': 'draft'}
             )
 
-        # 2. RBAC & Ownership Validation
-        if request.user and request.user.is_authenticated:
-            user_role = get_role_category(request.user)
-            is_owner = (instance.created_by == request.user or instance.created_by is None)
-            is_admin_or_coordinator = user_role in ('coordinator', 'admin')
-
-            if not is_owner and not is_admin_or_coordinator:
-                logger.warning(
-                    f"Unauthorized draft deletion attempt: user={request.user.username} (role={user_role}) "
-                    f"attempted to delete draft {instance.sr_no} owned by {instance.created_by.username if instance.created_by else 'None'}"
-                )
-                raise KaizenAPIException(
-                    message='Access denied. You do not have permission to delete this Kaizen draft. You can only delete your own drafts.',
-                    code='PERMISSION_DENIED',
-                    status_code=status.HTTP_403_FORBIDDEN,
-                )
-            audit_user = request.user
-            role_display = f"{request.user.username} ({user_role})"
-        else:
-            audit_user = (
-                CustomUser.objects.filter(is_active=True).first()
-                or CustomUser.objects.first()
-            )
-            role_display = audit_user.username if audit_user else "anonymous"
+        audit_user = request.user
+        role_display = f"{request.user.username} ({user_role})"
 
         # 3. Atomic Deletion and Audit Trail Logging
         client_ip = get_client_ip(request)
@@ -359,9 +462,15 @@ class KaizenViewSet(viewsets.ModelViewSet):
         """
         kaizen = self.get_object()
         user = request.user
-        user_role = get_role_category(user)
+        if not user or not user.is_authenticated:
+            raise KaizenAPIException(
+                message='Authentication required to submit a Kaizen.',
+                code='AUTHENTICATION_REQUIRED',
+                status_code=401,
+            )
 
-        if user.is_authenticated and kaizen.created_by != user and user_role not in ('coordinator', 'admin'):
+        user_role = get_role_category(user, module_code='kaizen')
+        if kaizen.created_by_id != user.id and user_role not in ADMIN_KAIZEN_ROLES:
             raise KaizenAPIException(
                 message='You do not have permission to submit this draft.',
                 code='PERMISSION_DENIED',
@@ -384,6 +493,7 @@ class KaizenViewSet(viewsets.ModelViewSet):
                 details=errors,
             )
 
+        previous_status = kaizen.status
         kaizen.status = 'submitted'
         kaizen.submitted_at = timezone.now()
         kaizen.save(update_fields=['status', 'submitted_at', 'updated_at'])
@@ -393,62 +503,91 @@ class KaizenViewSet(viewsets.ModelViewSet):
         WorkflowHistory.objects.create(
             kaizen=kaizen,
             action='submitted',
-            from_status='draft' if kaizen.status != 'rework' else 'rework',
+            from_status=previous_status,
             to_status='submitted',
-            performed_by=user if user.is_authenticated else None,
+            performed_by=user,
             remarks='Kaizen submitted for review.',
         )
 
         return Response({
             'success': True,
             'message': 'Kaizen submitted for review successfully.',
-            'data': KaizenDetailSerializer(kaizen).data,
+            'data': KaizenDetailSerializer(kaizen, context={'request': request}).data,
         })
 
     @action(detail=False, methods=['get'])
     def drafts(self, request):
-        """GET /api/v1/kaizens/drafts/ — Current user's draft Kaizens."""
+        """GET /api/v1/kaizens/drafts/ — Strictly current user's draft Kaizens."""
         user = request.user
         if not user or not user.is_authenticated:
-            queryset = self.get_queryset().filter(status='draft')
-        else:
-            queryset = self.get_queryset().filter(
-                created_by=user,
-                status='draft',
+            raise KaizenAPIException(
+                message='Authentication required to access drafts.',
+                code='AUTHENTICATION_REQUIRED',
+                status_code=status.HTTP_401_UNAUTHORIZED,
             )
-        serializer = KaizenListSerializer(queryset, many=True)
+
+        queryset = self.get_queryset().filter(
+            created_by=user,
+            status='draft',
+        ).order_by('-updated_at', '-created_at')
+        serializer = KaizenListSerializer(queryset, many=True, context={'request': request})
         return Response({'success': True, 'data': serializer.data})
 
     @action(detail=False, methods=['get'], url_path='my-kaizens')
     def my_kaizens(self, request):
-        """GET /api/v1/kaizens/my-kaizens/ — Current user's Kaizens."""
-        queryset = self.get_queryset().filter(created_by=request.user)
+        """GET /api/v1/kaizens/my-kaizens/ — Current user's submitted Kaizen forms (excluding drafts)."""
+        user = request.user
+        if not user or not user.is_authenticated:
+            raise KaizenAPIException(
+                message='Authentication required to view your submitted Kaizen forms.',
+                code='AUTHENTICATION_REQUIRED',
+                status_code=status.HTTP_401_UNAUTHORIZED,
+            )
+
+        queryset = self.get_queryset().filter(
+            created_by=user
+        ).exclude(status='draft').order_by('-submitted_at', '-created_at')
+        queryset = self.filter_queryset(queryset)
         page = self.paginate_queryset(queryset)
         if page is not None:
-            serializer = KaizenListSerializer(page, many=True)
+            serializer = KaizenListSerializer(page, many=True, context={'request': request})
             return self.get_paginated_response(serializer.data)
-        serializer = KaizenListSerializer(queryset, many=True)
+        serializer = KaizenListSerializer(queryset, many=True, context={'request': request})
         return Response({'success': True, 'data': serializer.data})
 
     @action(detail=False, methods=['get'])
     def assigned(self, request):
         """GET /api/v1/kaizens/assigned/ — Kaizens assigned to current user for review."""
+        if not request.user or not request.user.is_authenticated:
+            raise KaizenAPIException(
+                message='Authentication required.',
+                code='AUTHENTICATION_REQUIRED',
+                status_code=status.HTTP_401_UNAUTHORIZED,
+            )
         queryset = self.get_queryset().filter(
             assigned_reviewer=request.user,
             status__in=['submitted', 'pending'],
         )
-        serializer = KaizenListSerializer(queryset, many=True)
+        serializer = KaizenListSerializer(queryset, many=True, context={'request': request})
         return Response({'success': True, 'data': serializer.data})
 
     @action(detail=False, methods=['get'])
     def pending(self, request):
-        """GET /api/v1/kaizens/pending/ — All pending Kaizens."""
+        """GET /api/v1/kaizens/pending/ — Pending Kaizens (initiators see only their own)."""
+        if not request.user or not request.user.is_authenticated:
+            raise KaizenAPIException(
+                message='Authentication required.',
+                code='AUTHENTICATION_REQUIRED',
+                status_code=status.HTTP_401_UNAUTHORIZED,
+            )
         queryset = self.get_queryset().filter(status__in=['submitted', 'pending'])
+        if get_role_category(request.user, module_code='kaizen') == ROLE_INITIATOR:
+            queryset = queryset.filter(created_by=request.user)
         page = self.paginate_queryset(queryset)
         if page is not None:
-            serializer = KaizenListSerializer(page, many=True)
+            serializer = KaizenListSerializer(page, many=True, context={'request': request})
             return self.get_paginated_response(serializer.data)
-        serializer = KaizenListSerializer(queryset, many=True)
+        serializer = KaizenListSerializer(queryset, many=True, context={'request': request})
         return Response({'success': True, 'data': serializer.data})
 
     @action(detail=False, methods=['get'])
@@ -457,20 +596,28 @@ class KaizenViewSet(viewsets.ModelViewSet):
         queryset = self.get_queryset().filter(status='approved')
         page = self.paginate_queryset(queryset)
         if page is not None:
-            serializer = KaizenListSerializer(page, many=True)
+            serializer = KaizenListSerializer(page, many=True, context={'request': request})
             return self.get_paginated_response(serializer.data)
-        serializer = KaizenListSerializer(queryset, many=True)
+        serializer = KaizenListSerializer(queryset, many=True, context={'request': request})
         return Response({'success': True, 'data': serializer.data})
 
     @action(detail=False, methods=['get'])
     def rejected(self, request):
-        """GET /api/v1/kaizens/rejected/ — All rejected Kaizens."""
+        """GET /api/v1/kaizens/rejected/ — Rejected Kaizens (initiators see only their own)."""
+        if not request.user or not request.user.is_authenticated:
+            raise KaizenAPIException(
+                message='Authentication required.',
+                code='AUTHENTICATION_REQUIRED',
+                status_code=status.HTTP_401_UNAUTHORIZED,
+            )
         queryset = self.get_queryset().filter(status='rejected')
+        if get_role_category(request.user, module_code='kaizen') == ROLE_INITIATOR:
+            queryset = queryset.filter(created_by=request.user)
         page = self.paginate_queryset(queryset)
         if page is not None:
-            serializer = KaizenListSerializer(page, many=True)
+            serializer = KaizenListSerializer(page, many=True, context={'request': request})
             return self.get_paginated_response(serializer.data)
-        serializer = KaizenListSerializer(queryset, many=True)
+        serializer = KaizenListSerializer(queryset, many=True, context={'request': request})
         return Response({'success': True, 'data': serializer.data})
 
     @action(detail=False, methods=['get'])
@@ -479,16 +626,17 @@ class KaizenViewSet(viewsets.ModelViewSet):
         queryset = self.get_queryset().filter(status='closed')
         page = self.paginate_queryset(queryset)
         if page is not None:
-            serializer = KaizenListSerializer(page, many=True)
+            serializer = KaizenListSerializer(page, many=True, context={'request': request})
             return self.get_paginated_response(serializer.data)
-        serializer = KaizenListSerializer(queryset, many=True)
+        serializer = KaizenListSerializer(queryset, many=True, context={'request': request})
         return Response({'success': True, 'data': serializer.data})
 
     @action(detail=False, methods=['get'], url_path='by-srno/(?P<sr_no>[^/.]+)')
     def by_srno(self, request, sr_no=None):
         """GET /api/v1/kaizens/by-srno/<sr_no>/ — Get Kaizen by serial number."""
         kaizen = get_object_or_404(Kaizen, sr_no=sr_no)
-        serializer = KaizenDetailSerializer(kaizen)
+        ensure_kaizen_view_permission(request.user, kaizen)
+        serializer = KaizenDetailSerializer(kaizen, context={'request': request})
         return Response({'success': True, 'data': serializer.data})
 
     @action(detail=False, methods=['get'], url_path='cost-savings')
@@ -564,6 +712,7 @@ class KaizenEvidenceViewSet(viewsets.ModelViewSet):
 
     def create(self, request, kaizen_pk=None):
         kaizen = get_object_or_404(Kaizen, pk=kaizen_pk)
+        ensure_kaizen_modify_permission(request.user, kaizen)
 
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -611,18 +760,22 @@ class KaizenEvidenceViewSet(viewsets.ModelViewSet):
         }, status=status.HTTP_201_CREATED)
 
     def list(self, request, kaizen_pk=None):
+        kaizen = get_object_or_404(Kaizen, pk=kaizen_pk)
+        ensure_kaizen_view_permission(request.user, kaizen)
         queryset = self.get_queryset()
-        serializer = self.get_serializer(queryset, many=True)
+        serializer = self.get_serializer(queryset, many=True, context={'request': request})
         return Response({'success': True, 'data': serializer.data})
 
     def destroy(self, request, kaizen_pk=None, pk=None):
         evidence = self.get_object()
+        ensure_kaizen_modify_permission(request.user, evidence.kaizen)
 
-        # Only owner, kaizen creator, or admin can delete
+        user_role = get_role_category(request.user, module_code='kaizen')
+        # Only evidence uploader, kaizen creator, or coordinator/admin/superadmin can delete
         if (
-            evidence.uploaded_by != request.user and
-            evidence.kaizen.created_by != request.user and
-            not (request.user.role and request.user.role.name == 'admin')
+            evidence.uploaded_by_id != request.user.id and
+            evidence.kaizen.created_by_id != request.user.id and
+            user_role not in ADMIN_KAIZEN_ROLES
         ):
             raise KaizenAPIException(
                 message='You do not have permission to delete this evidence.',

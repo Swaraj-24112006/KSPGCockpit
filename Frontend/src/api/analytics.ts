@@ -5,7 +5,7 @@
  * Integrates with authFetch and dispatches/listens to invalidation events.
  */
 
-import { authFetch } from '../shared/utils/auth';
+import { authFetch } from '../lib/auth';
 import {
   AnalyticsFilters,
   DashboardAnalytics,

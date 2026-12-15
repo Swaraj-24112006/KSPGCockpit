@@ -1,0 +1,227 @@
+import {
+  WeekDefinition,
+  VendorDeliverySchedule,
+  VendorDeliveryScheduleChangeLog,
+  DeliveryCommitmentStatus
+} from '../../types';
+import { ConsolidatedComponentRow, ParsedScheduleRow } from './vendorScheduleModels';
+
+export function buildBulkUploadSchedulesAndLogs(params: {
+  validRows: ParsedScheduleRow[];
+  uploadPlannerName: string;
+  uploadFileName: string;
+  uploadScope: 'SELECTED_WEEK' | 'FULL_MONTH';
+  importMode: 'APPEND' | 'OVERWRITE';
+  activeWeek?: WeekDefinition;
+  selectedMonth: string;
+  monthWeeks: WeekDefinition[];
+  vendorDeliverySchedules: VendorDeliverySchedule[];
+}) {
+  const {
+    validRows,
+    uploadPlannerName,
+    uploadFileName,
+    uploadScope,
+    importMode,
+    activeWeek,
+    selectedMonth,
+    monthWeeks,
+    vendorDeliverySchedules
+  } = params;
+
+  const now = new Date();
+  const formattedTimestamp = `${now.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}, ${now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
+
+  const newSchedules: VendorDeliverySchedule[] = validRows.map((r, idx) => ({
+    id: `sch-up-${Date.now()}-${idx + 1}`,
+    poNumber: r.poNumber,
+    componentCode: r.componentCode,
+    vendorCode: r.vendorCode,
+    vendorName: r.vendorName,
+    buyerName: r.buyerName,
+    expectedDeliveryDate: r.expectedDeliveryDate,
+    weekId: r.weekId || activeWeek?.id || 'w-1',
+    promisedQty: r.promisedQty,
+    carrierOrTracking: r.carrierOrTracking,
+    deliveryStatus: r.deliveryStatus,
+    notes: r.notes
+  }));
+
+  const newAuditLogs: VendorDeliveryScheduleChangeLog[] = validRows.map((r, idx) => ({
+    id: `log-bulk-${Date.now()}-${idx + 1}`,
+    scheduleId: `sch-up-${Date.now()}-${idx + 1}`,
+    poNumber: r.poNumber,
+    componentCode: r.componentCode,
+    componentDescription: r.componentDescription,
+    vendorName: r.vendorName,
+    changedBy: uploadPlannerName,
+    changedAt: formattedTimestamp,
+    fieldChanged: 'Bulk Excel Schedule Import',
+    oldValue: 'Prior Schedule State',
+    newValue: `+${r.promisedQty.toLocaleString()} units on ${r.expectedDeliveryDate} (${r.deliveryStatus})`,
+    reasonForChange: `Excel bulk schedule update (${uploadFileName || 'Spreadsheet Import'}) for ${uploadScope === 'SELECTED_WEEK' ? activeWeek?.weekLabel : selectedMonth}.`
+  }));
+
+  let nextSchedules: VendorDeliverySchedule[];
+  if (importMode === 'OVERWRITE') {
+    let remaining: VendorDeliverySchedule[] = [];
+    if (uploadScope === 'SELECTED_WEEK' && activeWeek) {
+      remaining = vendorDeliverySchedules.filter((s) => s.weekId !== activeWeek.id);
+    } else {
+      const monthWeekIds = new Set(monthWeeks.map((w) => w.id));
+      remaining = vendorDeliverySchedules.filter((s) => !monthWeekIds.has(s.weekId));
+    }
+    nextSchedules = [...remaining, ...newSchedules];
+  } else {
+    nextSchedules = [...vendorDeliverySchedules, ...newSchedules];
+  }
+
+  return { newSchedules, newAuditLogs, nextSchedules };
+}
+
+export function buildAutoFillSchedulesAndLogs(params: {
+  deficitItems: ConsolidatedComponentRow[];
+  scopeMode: 'WEEK' | 'MONTH';
+  activeWeek?: WeekDefinition;
+  selectedMonth: string;
+  monthWeeks: WeekDefinition[];
+  uploadPlannerName: string;
+}) {
+  const { deficitItems, scopeMode, activeWeek, selectedMonth, monthWeeks, uploadPlannerName } = params;
+  const defaultDate = scopeMode === 'WEEK' && activeWeek?.startDate ? activeWeek.startDate : `${selectedMonth}-10`;
+
+  const now = new Date();
+  const formattedTimestamp = `${now.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}, ${now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
+
+  const generatedSchedules: VendorDeliverySchedule[] = deficitItems.map((comp, idx) => ({
+    id: `sch-auto-${Date.now()}-${idx + 1}`,
+    poNumber: `PO-AUTO-${selectedMonth.replace('-', '')}-${(8000 + idx).toString()}`,
+    componentCode: comp.componentCode,
+    vendorCode: comp.vendorCode,
+    vendorName: comp.vendorName,
+    buyerName: comp.buyerName,
+    expectedDeliveryDate: defaultDate,
+    weekId: activeWeek?.id || monthWeeks[0]?.id || 'w-1',
+    promisedQty: comp.selectedScopeDeficit,
+    carrierOrTracking: 'Expedited Express Freight',
+    deliveryStatus: 'CONFIRMED_ON_TRACK',
+    notes: `Auto-generated commitment matching deficit of ${comp.selectedScopeDeficit.toLocaleString()} ${comp.uom}`
+  }));
+
+  const generatedLogs: VendorDeliveryScheduleChangeLog[] = generatedSchedules.map((s, idx) => ({
+    id: `log-auto-${Date.now()}-${idx + 1}`,
+    scheduleId: s.id,
+    poNumber: s.poNumber,
+    componentCode: s.componentCode,
+    componentDescription: deficitItems[idx]?.componentDescription,
+    vendorName: s.vendorName,
+    changedBy: uploadPlannerName,
+    changedAt: formattedTimestamp,
+    fieldChanged: 'Auto-Fill Shortage Coverage',
+    oldValue: 'Deficit / Shortage Uncovered',
+    newValue: `+${s.promisedQty.toLocaleString()} units on ${s.expectedDeliveryDate}`,
+    reasonForChange: '1-Click auto-fill coverage generated by Supply Planner.'
+  }));
+
+  return { generatedSchedules, generatedLogs };
+}
+
+export function buildSingleScheduleSaveResult(params: {
+  singleScheduleForm: {
+    id?: string;
+    poNumber: string;
+    componentCode: string;
+    componentDescription: string;
+    vendorCode: string;
+    vendorName: string;
+    buyerName: string;
+    expectedDeliveryDate: string;
+    weekId: string;
+    promisedQty: number;
+    carrierOrTracking: string;
+    deliveryStatus: DeliveryCommitmentStatus;
+    notes: string;
+    reasonForChange: string;
+  };
+  vendorDeliverySchedules: VendorDeliverySchedule[];
+  uploadPlannerName: string;
+}) {
+  const { singleScheduleForm, vendorDeliverySchedules, uploadPlannerName } = params;
+  const now = new Date();
+  const formattedTimestamp = `${now.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}, ${now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
+
+  if (singleScheduleForm.id) {
+    const nextSchedules = vendorDeliverySchedules.map((s) =>
+      s.id === singleScheduleForm.id
+        ? {
+            ...s,
+            poNumber: singleScheduleForm.poNumber,
+            componentCode: singleScheduleForm.componentCode,
+            vendorCode: singleScheduleForm.vendorCode,
+            vendorName: singleScheduleForm.vendorName,
+            buyerName: singleScheduleForm.buyerName,
+            expectedDeliveryDate: singleScheduleForm.expectedDeliveryDate,
+            weekId: singleScheduleForm.weekId,
+            promisedQty: Number(singleScheduleForm.promisedQty),
+            carrierOrTracking: singleScheduleForm.carrierOrTracking,
+            deliveryStatus: singleScheduleForm.deliveryStatus,
+            notes: singleScheduleForm.notes
+          }
+        : s
+    );
+
+    const logEntry: VendorDeliveryScheduleChangeLog = {
+      id: `log-${Date.now()}`,
+      scheduleId: singleScheduleForm.id,
+      poNumber: singleScheduleForm.poNumber,
+      componentCode: singleScheduleForm.componentCode,
+      componentDescription: singleScheduleForm.componentDescription,
+      vendorName: singleScheduleForm.vendorName,
+      changedBy: uploadPlannerName,
+      changedAt: formattedTimestamp,
+      fieldChanged: 'Delivery Commitment Modified',
+      oldValue: 'Previous Commitment State',
+      newValue: `${singleScheduleForm.promisedQty} pcs on ${singleScheduleForm.expectedDeliveryDate} (${singleScheduleForm.deliveryStatus})`,
+      reasonForChange: singleScheduleForm.reasonForChange || 'Updated delivery commitment date/qty.'
+    };
+
+    return { nextSchedules, logEntry, isEdit: true };
+  }
+
+  const newSchedule: VendorDeliverySchedule = {
+    id: `sch-${Date.now()}`,
+    poNumber: singleScheduleForm.poNumber,
+    componentCode: singleScheduleForm.componentCode,
+    vendorCode: singleScheduleForm.vendorCode,
+    vendorName: singleScheduleForm.vendorName,
+    buyerName: singleScheduleForm.buyerName,
+    expectedDeliveryDate: singleScheduleForm.expectedDeliveryDate,
+    weekId: singleScheduleForm.weekId,
+    promisedQty: Number(singleScheduleForm.promisedQty),
+    carrierOrTracking: singleScheduleForm.carrierOrTracking,
+    deliveryStatus: singleScheduleForm.deliveryStatus,
+    notes: singleScheduleForm.notes
+  };
+
+  const logEntry: VendorDeliveryScheduleChangeLog = {
+    id: `log-${Date.now()}`,
+    scheduleId: newSchedule.id,
+    poNumber: newSchedule.poNumber,
+    componentCode: newSchedule.componentCode,
+    componentDescription: singleScheduleForm.componentDescription,
+    vendorName: newSchedule.vendorName,
+    changedBy: uploadPlannerName,
+    changedAt: formattedTimestamp,
+    fieldChanged: 'New Delivery Commitment Added',
+    oldValue: 'None (0 pcs)',
+    newValue: `+${newSchedule.promisedQty} pcs on ${newSchedule.expectedDeliveryDate}`,
+    reasonForChange: singleScheduleForm.reasonForChange || 'New schedule commitment created by buyer.'
+  };
+
+  return {
+    nextSchedules: [...vendorDeliverySchedules, newSchedule],
+    logEntry,
+    isEdit: false,
+    createdQty: newSchedule.promisedQty
+  };
+}

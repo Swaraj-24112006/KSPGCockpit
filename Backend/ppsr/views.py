@@ -10,6 +10,7 @@ import os
 from datetime import date
 import logging
 from django.utils import timezone
+from django.utils.dateparse import parse_date
 from django.conf import settings
 from django.db.models import Avg, Count, Sum, Q
 from django.http import FileResponse, Http404
@@ -30,6 +31,10 @@ from .permissions import (
     IsPpsrInitiatorOrAbove,
     IsPpsrCommitteeOrAbove,
     IsPpsrCoordinatorOrAdmin,
+    IsPpsrReportAccessAllowed,
+    _is_unauthenticated_test_or_debug,
+    is_ppsr_privileged_reader,
+    is_ppsr_coordinator_or_admin,
 )
 from .tasks import generate_ppsr_pdf
 from .models import (
@@ -149,14 +154,16 @@ class PpsrReportViewSet(PpsrRateLimitMixin, viewsets.ModelViewSet):
             return [IsPpsrInitiatorOrAbove()]
         if self.action in ('decision', 'metrics'):
             return [IsPpsrCommitteeOrAbove()]
+        if self.action == 'close':
+            return [IsPpsrCoordinatorOrAdmin(), IsPpsrReportAccessAllowed()]
         if self.action == 'feedback' and self.request.method in ('POST', 'PATCH', 'PUT', 'DELETE'):
             return [IsPpsrCommitteeOrAbove()]
         if self.action == 'destroy':
             return [IsPpsrInitiatorOrAbove()]
-        return super().get_permissions()
+        return [IsPpsrReportAccessAllowed()]
 
     def get_queryset(self):
-        qs = PpsrReport.objects.prefetch_related(
+        qs = PpsrReport.objects.select_related('created_by').prefetch_related(
             'containment_actions',
             'corrective_actions',
             'standardization_items',
@@ -165,16 +172,31 @@ class PpsrReportViewSet(PpsrRateLimitMixin, viewsets.ModelViewSet):
             'committee_feedback',
         ).all()
         # In list view (register, review board), exclude Draft and Archived
-        # unless explicitly requested.
+        # unless explicitly requested. Non-privileged operators can list their
+        # own submitted reports plus public Closed reports (never other users' Open/In-Progress/Draft).
         if self.action == 'list':
             requested_status = self.request.query_params.get('status')
             if not requested_status:
                 qs = qs.exclude(status__in=['Archived', 'Draft'])
+            elif requested_status == 'Draft':
+                if self.request.user and self.request.user.is_authenticated:
+                    qs = qs.filter(status='Draft', created_by=self.request.user)
+                elif _is_unauthenticated_test_or_debug(self.request):
+                    qs = qs.filter(status='Draft', created_by__isnull=True)
+                else:
+                    qs = qs.none()
             elif requested_status != 'Archived':
-                qs = qs.exclude(status='Archived')
+                qs = qs.exclude(status__in=['Archived', 'Draft'])
+
+            if (
+                self.request.user
+                and self.request.user.is_authenticated
+                and not is_ppsr_privileged_reader(self.request.user)
+            ):
+                qs = qs.filter(Q(created_by=self.request.user) | Q(status='Closed'))
         else:
-            # Detail views (retrieve, update, partial_update, destroy)
-            # Allow Drafts so initiators can edit/submit/delete their drafts
+            # Detail views (retrieve, update, partial_update, destroy, sheet, pdf)
+            # Keep Draft/other records in queryset so check_object_permissions returns explicit 403
             if self.request.query_params.get('status') != 'Archived':
                 qs = qs.exclude(status='Archived')
 
@@ -187,9 +209,14 @@ class PpsrReportViewSet(PpsrRateLimitMixin, viewsets.ModelViewSet):
 
     def list(self, request, *args, **kwargs):
         """
-        List PPSR reports with query caching across all filter combinations.
+        List PPSR reports with role/user-isolated query caching across all filter combinations.
         """
-        key = register_list_key(request.query_params.dict())
+        user_scope = (
+            ''
+            if (_is_unauthenticated_test_or_debug(request) or is_ppsr_privileged_reader(request.user))
+            else f'user:{request.user.id}'
+        )
+        key = register_list_key(request.query_params.dict(), user_scope=user_scope)
         cached = cache_get(key)
         if cached is not None:
             return Response(cached)
@@ -208,13 +235,34 @@ class PpsrReportViewSet(PpsrRateLimitMixin, viewsets.ModelViewSet):
         return Response(response_data)
 
     def perform_create(self, serializer):
-        report = serializer.save()
+        user = self.request.user if (self.request.user and self.request.user.is_authenticated) else None
+        extra_kwargs = {}
+        if user is not None:
+            extra_kwargs['created_by'] = user
+            # Operators cannot bypass committee review by directly submitting a pre-closed/approved report
+            if not is_ppsr_privileged_reader(user) and serializer.validated_data.get('status') != 'Draft':
+                extra_kwargs['status'] = 'Open'
+                extra_kwargs['committee_decision'] = 'In Review'
+                extra_kwargs['closing_date'] = None
+        report = serializer.save(**extra_kwargs)
         invalidate_all_for_report(str(report.id))
 
     def perform_update(self, serializer):
         instance = serializer.instance
         old_status = instance.status
-        report = serializer.save()
+        save_kwargs = {}
+        if (
+            self.request.user
+            and self.request.user.is_authenticated
+            and not is_ppsr_privileged_reader(self.request.user)
+        ):
+            # Operators submitting a Draft enter workflow at Open / In Review (never self-Approved/Closed)
+            target_status = serializer.validated_data.get('status', old_status)
+            if old_status == 'Draft' and target_status != 'Draft':
+                save_kwargs['status'] = 'Open'
+                save_kwargs['committee_decision'] = 'In Review'
+                save_kwargs['closing_date'] = None
+        report = serializer.save(**save_kwargs)
         # When a draft is submitted (status transitions away from Draft),
         # assign a real PPSR number and stamp opening_date if not yet set.
         new_status = report.status
@@ -242,11 +290,8 @@ class PpsrReportViewSet(PpsrRateLimitMixin, viewsets.ModelViewSet):
                 status=status.HTTP_200_OK
             )
 
-        from core.rbac import get_role_category, ROLE_COORDINATOR, ROLE_ADMIN, ROLE_SUPERADMIN
-        from ppsr.permissions import _is_unauthenticated_test_or_debug
         if not _is_unauthenticated_test_or_debug(request):
-            role = get_role_category(request.user, module_code='ppsr')
-            if role not in (ROLE_COORDINATOR, ROLE_ADMIN, ROLE_SUPERADMIN):
+            if not is_ppsr_coordinator_or_admin(request.user):
                 return Response(
                     {'detail': 'Only Coordinators or Admins can delete submitted reports.'},
                     status=status.HTTP_403_FORBIDDEN
@@ -261,20 +306,58 @@ class PpsrReportViewSet(PpsrRateLimitMixin, viewsets.ModelViewSet):
         )
 
     # ------------------------------------------------------------------
-    # Drafts endpoint — returns only Draft-status reports for My Drafts
+    # Drafts endpoint — strictly scoped to current authenticated operator
     # ------------------------------------------------------------------
     @action(detail=False, methods=['get'], url_path='drafts')
     def drafts(self, request):
         """
         GET /api/ppsr/reports/drafts/
-        Returns only Draft-status reports for the initiator's My Drafts tab.
+        Returns ONLY Draft-status reports owned by the authenticated user.
         """
-        qs = PpsrReport.objects.filter(status='Draft').prefetch_related(
+        qs = PpsrReport.objects.filter(status='Draft').select_related('created_by').prefetch_related(
             'containment_actions', 'corrective_actions',
             'standardization_items', 'read_across_items',
             'five_whys', 'committee_feedback',
         ).order_by('-updated_at')
+
+        if request.user and request.user.is_authenticated:
+            qs = qs.filter(created_by=request.user)
+        elif _is_unauthenticated_test_or_debug(request):
+            qs = qs.filter(created_by__isnull=True)
+        else:
+            qs = qs.none()
+
         serializer = self.get_serializer(qs, many=True)
+        return Response(serializer.data)
+
+    # ------------------------------------------------------------------
+    # Submitted Forms endpoint — returns only forms submitted by logged-in operator
+    # ------------------------------------------------------------------
+    @action(detail=False, methods=['get'], url_path='my-submitted')
+    def my_submitted(self, request):
+        """
+        GET /api/ppsr/reports/my-submitted/
+        Returns only non-draft, non-archived PPSR forms created/submitted
+        by the currently logged-in user.
+        """
+        qs = PpsrReport.objects.exclude(status__in=['Draft', 'Archived']).select_related('created_by').prefetch_related(
+            'containment_actions', 'corrective_actions',
+            'standardization_items', 'read_across_items',
+            'five_whys', 'committee_feedback',
+        ).order_by('-opening_date', '-created_at')
+
+        if request.user and request.user.is_authenticated:
+            qs = qs.filter(created_by=request.user)
+        else:
+            qs = qs.none()
+
+        queryset = self.filter_queryset(qs)
+        page = self.paginate_queryset(queryset)
+        if page is not None:
+            serializer = self.get_serializer(page, many=True)
+            return self.get_paginated_response(serializer.data)
+
+        serializer = self.get_serializer(queryset, many=True)
         return Response(serializer.data)
 
     # ------------------------------------------------------------------------
@@ -299,21 +382,78 @@ class PpsrReportViewSet(PpsrRateLimitMixin, viewsets.ModelViewSet):
                 raise Ratelimited()
 
         report = self.get_object()
+        if report.status == 'Draft':
+            return Response(
+                {'detail': 'Committee decisions cannot be recorded on an unsubmitted Draft report.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
         decision = request.data.get('committee_decision') or request.data.get('committeeDecision')
         sign = request.data.get('steering_committee_sign') or request.data.get('steeringCommitteeSign')
         decision_date = request.data.get('committee_decision_date') or request.data.get('committeeDecisionDate')
         closing_date = request.data.get('closing_date') or request.data.get('closingDate')
         custom_status = request.data.get('status')
 
+        is_authenticated_non_coordinator = (
+            request.user
+            and request.user.is_authenticated
+            and not is_ppsr_coordinator_or_admin(request.user)
+        )
+        if is_authenticated_non_coordinator and (closing_date or custom_status == 'Closed'):
+            return Response(
+                {'detail': 'Only the PPSR Coordinator can enter the manual closing date and finalize PPSR closure.'},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
         if decision:
             report.committee_decision = decision
-            if custom_status:
-                report.status = custom_status
-            elif decision == 'Approved':
-                report.status = 'Closed'
+            if decision == 'Approved':
+                if custom_status == 'Closed':
+                    if not closing_date:
+                        return Response(
+                            {
+                                'detail': 'Closing date must be manually entered by the PPSR Coordinator to finalize closure.',
+                                'closing_date': ['Closing date is required.'],
+                            },
+                            status=status.HTTP_400_BAD_REQUEST,
+                        )
+                    parsed_closing = parse_date(str(closing_date).strip())
+                    if not parsed_closing:
+                        return Response(
+                            {'detail': 'Invalid closing date format. Use YYYY-MM-DD.'},
+                            status=status.HTTP_400_BAD_REQUEST,
+                        )
+                    report.status = 'Closed'
+                    report.closing_date = parsed_closing
+                else:
+                    # Committee Approval forwards PPSR to Coordinator Final Closure stage (In-Progress, closing_date=None)
+                    report.status = 'In-Progress' if (not custom_status or custom_status == 'Open') else custom_status
+                    report.closing_date = None
             elif decision == 'Re-work Needed':
                 report.status = 'In-Progress'
+                report.closing_date = None
+            else:
+                report.status = custom_status or 'In-Progress'
+                if report.status != 'Closed':
+                    report.closing_date = None
         elif custom_status:
+            if custom_status == 'Closed':
+                if not closing_date:
+                    return Response(
+                        {
+                            'detail': 'Closing date must be manually entered by the PPSR Coordinator to finalize closure.',
+                            'closing_date': ['Closing date is required.'],
+                        },
+                        status=status.HTTP_400_BAD_REQUEST,
+                    )
+                parsed_closing = parse_date(str(closing_date).strip())
+                if not parsed_closing:
+                    return Response(
+                        {'detail': 'Invalid closing date format. Use YYYY-MM-DD.'},
+                        status=status.HTTP_400_BAD_REQUEST,
+                    )
+                report.closing_date = parsed_closing
+            else:
+                report.closing_date = None
             report.status = custom_status
 
         if sign:
@@ -323,17 +463,63 @@ class PpsrReportViewSet(PpsrRateLimitMixin, viewsets.ModelViewSet):
         elif decision and not report.committee_decision_date:
             report.committee_decision_date = timezone.localdate()
 
-        if report.status == 'Closed':
-            if closing_date:
-                report.closing_date = closing_date
-            elif not report.closing_date:
-                report.closing_date = report.committee_decision_date or timezone.localdate()
-        else:
-            report.closing_date = None
+        report.save()
+        invalidate_all_for_report(str(report.id))
+        serializer = PpsrReportDetailSerializer(report, context={'request': request})
+        return Response(serializer.data, status=status.HTTP_200_OK)
+
+    # ------------------------------------------------------------------------
+    # Coordinator Final Closure Action — Manual Closing Date Entry
+    # ------------------------------------------------------------------------
+    @action(detail=True, methods=['patch'], url_path='close')
+    def close(self, request, pk=None):
+        """
+        PATCH /api/v1/ppsr/reports/<id>/close/
+        Coordinator-only final closure stage.
+        Requires Committee approval (`committee_decision == 'Approved'`) and a
+        manually entered `closing_date` (YYYY-MM-DD). Never auto-populates today's date.
+        """
+        report = self.get_object()
+        if report.status == 'Draft':
+            return Response(
+                {'detail': 'Draft reports cannot be closed. Submit the PPSR for committee review first.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        if report.committee_decision != 'Approved':
+            return Response(
+                {'detail': 'PPSR must be approved by the Steering Committee before final Coordinator closure.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        raw_closing_date = request.data.get('closing_date') or request.data.get('closingDate')
+        if not raw_closing_date or not str(raw_closing_date).strip():
+            return Response(
+                {
+                    'detail': 'Closing date is required and must be manually entered.',
+                    'closing_date': ['Closing date is required.'],
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        parsed_closing = parse_date(str(raw_closing_date).strip())
+        if not parsed_closing:
+            return Response(
+                {
+                    'detail': 'Invalid closing date format. Use YYYY-MM-DD.',
+                    'closing_date': ['Invalid date format. Use YYYY-MM-DD.'],
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        report.closing_date = parsed_closing
+        report.status = 'Closed'
+        if 'remarks' in request.data and request.data.get('remarks') is not None:
+            report.remarks = str(request.data.get('remarks'))
 
         report.save()
         invalidate_all_for_report(str(report.id))
-        serializer = PpsrReportDetailSerializer(report)
+        serializer = PpsrReportDetailSerializer(report, context={'request': request})
         return Response(serializer.data, status=status.HTTP_200_OK)
 
     # ------------------------------------------------------------------------
@@ -358,6 +544,11 @@ class PpsrReportViewSet(PpsrRateLimitMixin, viewsets.ModelViewSet):
                 raise Ratelimited()
 
         report = self.get_object()
+        if report.status == 'Draft':
+            return Response(
+                {'detail': 'Spreadsheet metrics cannot be recorded on an unsubmitted Draft report.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
         serializer = PpsrMetricsSerializer(instance=report, data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
         updated_report = serializer.save()
@@ -440,18 +631,30 @@ class PpsrReportViewSet(PpsrRateLimitMixin, viewsets.ModelViewSet):
     @action(detail=True, methods=['get'], url_path='sheet')
     def sheet(self, request, pk=None):
         """
-        Dedicated endpoint returning full detail structure with per-report caching.
+        Dedicated endpoint returning full detail structure with per-report caching
+        and strict ownership / role validation.
         """
         report_id = str(pk)
         key = sheet_key(report_id)
-        cached = cache_get(key)
-        if cached is not None:
-            return Response(cached)
+        can_use_fast_cache = (
+            _is_unauthenticated_test_or_debug(request)
+            or is_ppsr_privileged_reader(request.user)
+        )
+        if can_use_fast_cache:
+            cached = cache_get(key)
+            if cached is not None:
+                return Response(cached)
 
         report = self.get_object()
+        if report.status != 'Draft':
+            cached = cache_get(key)
+            if cached is not None:
+                return Response(cached)
+
         serializer = PpsrReportDetailSerializer(report)
         data = serializer.data
-        cache_set(key, data, TTL_SHEET)
+        if report.status != 'Draft':
+            cache_set(key, data, TTL_SHEET)
         return Response(data, status=status.HTTP_200_OK)
 
     # ------------------------------------------------------------------------

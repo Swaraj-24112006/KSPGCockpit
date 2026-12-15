@@ -46,7 +46,38 @@ def _normalize_header(raw_header: str) -> str:
 
 
 class LineCapacityService:
-    EXPORT_HEADERS = ['Lines', 'Part no.', 'Description', 'Output/Hr', 'Line Efficiency']
+    EXPORT_HEADERS = ['MF', 'Lines', 'Part no.', 'Description', 'Output/Hr', 'Line Efficiency']
+
+    @staticmethod
+    def _cell_to_text(val: Any) -> str:
+        if val is None:
+            return ''
+        if isinstance(val, bool):
+            return str(val)
+        if isinstance(val, float) and val.is_integer():
+            return str(int(val))
+        return ' '.join(str(val).strip().split())
+
+    @classmethod
+    def _parse_rows_from_input(cls, raw_bytes: bytes, raw_text: str, file_name: str) -> List[List[str]]:
+        is_excel = file_name.lower().endswith(('.xlsx', '.xlsm')) or raw_bytes[:2] == b'PK'
+        if is_excel:
+            import openpyxl
+
+            wb = openpyxl.load_workbook(io.BytesIO(raw_bytes), data_only=True, read_only=True)
+            try:
+                ws = wb.active
+                parsed_rows: List[List[str]] = []
+                for row_vals in ws.iter_rows(values_only=True):
+                    cells = [cls._cell_to_text(c) for c in row_vals]
+                    if any(cells):
+                        parsed_rows.append(cells)
+                return parsed_rows
+            finally:
+                wb.close()
+
+        reader = csv.reader(io.StringIO(raw_text))
+        return [r for r in reader if any(cell.strip() for cell in r)]
 
     @staticmethod
     def _read_raw_text(file_or_text: Any) -> tuple[bytes, str]:
@@ -89,10 +120,9 @@ class LineCapacityService:
         )
 
         try:
-            reader = csv.reader(io.StringIO(raw_text))
-            rows = [r for r in reader if any(cell.strip() for cell in r)]
+            rows = cls._parse_rows_from_input(raw_bytes, raw_text, file_name)
         except Exception as exc:
-            err_msg = f"Failed to parse CSV file: {str(exc)}"
+            err_msg = f"Failed to parse uploaded file: {str(exc)}"
             UploadBatchService.fail(batch, err_msg)
             raise ValueError(err_msg)
 
@@ -114,7 +144,7 @@ class LineCapacityService:
                 header_map['max_output_per_hr'] = idx
             elif norm in ('line_efficiency', 'efficiency', 'efficiency_%', 'efficiency_pct', 'eff'):
                 header_map['efficiency'] = idx
-            elif norm in ('mini_factory', 'minifactory', 'factory'):
+            elif norm in ('mf', 'm_f', 'mini_factory', 'minifactory', 'factory', 'division'):
                 header_map['mini_factory'] = idx
 
         if 'fg_code' not in header_map or 'max_output_per_hr' not in header_map:
@@ -145,7 +175,7 @@ class LineCapacityService:
             raw_eff = _cell(row, 'efficiency')
             raw_line = _cell(row, 'line')
             description = _cell(row, 'description')
-            mini_factory = _cell(row, 'mini_factory')
+            mini_factory = ' '.join(_cell(row, 'mini_factory').split())
 
             if not fg_code:
                 errors.append({'row_index': row_num, 'fg_code': '', 'reason': 'Part no. / fg_code is required.'})

@@ -154,7 +154,9 @@ export interface Kaizen {
   preparedBy: string;
   approvedBy: string;
   verifiedBy: string;
-  status: 'Draft' | 'Pending' | 'Approved' | 'Good Point' | 'Rejected';
+  status: 'Draft' | 'Pending' | 'Approved' | 'Good Point' | 'Rejected' | 'Closed';
+  rawStatus?: 'draft' | 'submitted' | 'pending' | 'approved' | 'good_point' | 'rejected' | 'rework' | 'closed' | string;
+  statusDisplay?: string;
   classification: 'Kaizen' | 'Good Point' | 'Pending' | 'None';
   remark: string;
   photoBefore?: string; // Raw storage key (from backend) or base64 (local preview only)
@@ -165,6 +167,11 @@ export interface Kaizen {
   impactAssessment?: KaizenImpactAssessment;
   cftVotes?: { voterName: string; rank: 1 | 2 | 3 }[];
   createdAt: string;
+  updatedAt?: string;
+  submittedAt?: string | null;
+  createdBy?: string | number;
+  createdByName?: string;
+  isEditable?: boolean;
 }
 
 export interface RedFlagStageAudit {
@@ -535,7 +542,7 @@ export type {
   AccidentIshikawaCauses,
   AccidentCorrectiveAction,
   AccidentReport
-} from './safety/types';
+} from './modules/safety/types';
 
 export interface PpsrReport {
   id: string;
@@ -551,6 +558,8 @@ export interface PpsrReport {
   leadOwner: string;
   createdAt: string;
   updatedAt?: string;
+  createdBy?: number | string | null;
+  createdByUsername?: string;
   openingDate?: string;
   closingDate?: string;
   lastSavedStep?: number;

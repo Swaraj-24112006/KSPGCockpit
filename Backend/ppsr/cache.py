@@ -43,16 +43,18 @@ def summary_key() -> str:
     return 'summary:v1'
 
 
-def register_list_key(params: dict) -> str:
+def register_list_key(params: dict, user_scope: str = '') -> str:
     """
-    Build a deterministic cache key from active filter params and pagination.
+    Build a deterministic cache key from active filter params, pagination, and optional user scope.
     PpsrReviewBoard.tsx uses: status, plant, week, committee_decision,
     std_status_mf, search, page, page_size.
-    Hashes sorted params so key length stays fixed.
+    Non-privileged operators pass user_scope so private WIP records never leak via cache.
     """
     EXCLUDED = {'format', 'csrfmiddlewaretoken'}
     stable = {k: v for k, v in sorted(params.items()) if k not in EXCLUDED and v}
     params_str = '&'.join(f'{k}={v}' for k, v in stable.items())
+    if user_scope:
+        params_str = f'__scope={user_scope}&{params_str}'
     digest = hashlib.md5(params_str.encode()).hexdigest()[:12]
     return f'register:{digest}'
 

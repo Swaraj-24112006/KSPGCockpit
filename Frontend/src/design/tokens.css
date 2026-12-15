@@ -1,0 +1,72 @@
+/* =====================================================================
+   Cockpit design tokens  (Tailwind CSS v4)
+   Import once, after tailwindcss:   @import "tailwindcss";
+                                     @import "./design/tokens.css";
+   Rules live in DESIGN_LANGUAGE.md. Colors are hex on purpose: the PDF/PNG
+   exports (html2canvas + jsPDF) cope better with hex than with oklch().
+   ===================================================================== */
+
+@theme {
+  --color-*: initial;
+  --color-white: #FFFFFF;
+  /* ---------- Type ---------- */
+  --font-sans: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --font-code: "IBM Plex Mono", ui-monospace, Consolas, monospace;   /* IDs, part numbers, serials only */
+
+  /* ---------- Surfaces & lines ---------- */
+  --color-canvas: #F5F7F8;        /* page background */
+  --color-surface: #FFFFFF;        /* cards, tables, dialogs */
+  --color-sunken: #EAEDF0;        /* table headers, wells, selected rows */
+  --color-line: #D8DDE1;          /* dividers, card borders */
+  --color-control: #82878A;       /* input and checkbox borders (3:1 on white) */
+
+  /* ---------- Text ---------- */
+  --color-ink: #303538;
+  --color-ink-muted: #696E71;     /* secondary text, placeholders */
+  --color-ink-faint: #82878A;     /* disabled and decorative only, never for reading */
+
+  /* ---------- Brand: the only non-status color ---------- */
+  --color-brand: #215E7A;
+  --color-brand-strong: #164A61;  /* hover / pressed */
+  --color-brand-tint: #EFF8FE;     /* selected nav item, info banner */
+  --color-brand-ink: #164A61;     /* text on brand-tint */
+
+  /* ---------- Status: color means something, never decoration ---------- */
+  --color-ok: #387E4F;      --color-ok-tint: #F0FAF2;      --color-ok-ink: #1A502D;
+  --color-warn: #946100;    --color-warn-tint: #FBEAD3;   --color-warn-ink: #4B2D00;
+  --color-danger: #B63E38;  --color-danger-tint: #FFF2EF;  --color-danger-ink: #791E1B;
+  --color-danger-strong: #962B26;
+
+  /* ---------- Shape & depth ---------- */
+  --radius-sm: 4px;           /* badges, small chips */
+  --radius-md: 6px;           /* buttons, inputs */
+  --radius-lg: 8px;           /* cards, dialogs: the largest radius in the product */
+  --shadow-sm: 0 1px 2px rgb(29 33 36 / 0.08);
+  --shadow-overlay: 0 8px 24px rgb(29 33 36 / 0.16);   /* dialogs, menus, toasts only */
+}
+
+/* ---------- Density: set data-density on any container ---------- */
+:root { --control-h: 2.25rem; --row-h: 2.5rem; }
+[data-density="touch"]   { --control-h: 2.75rem; --row-h: 3.25rem; }   /* tablets on the shop floor */
+[data-density="compact"] { --control-h: 2rem;    --row-h: 2rem; }      /* office tables */
+
+/* ---------- Control-room theme: wall displays and presentation modes only ---------- */
+[data-theme="control-room"] {
+  --color-canvas: #1D2124; --color-surface: #303538; --color-sunken: #404447;
+  --color-line: #53575A;   --color-control: #A0A5A9;
+  --color-ink: #F5F7F8;     --color-ink-muted: #BFC5C9; --color-ink-faint: #82878A;
+  --color-brand: #99CCE8;  --color-brand-strong: #BBE3F9; --color-brand-tint: #092430; --color-brand-ink: #BBE3F9;
+  --color-ok: #74B686;     --color-ok-tint: #0B2714;     --color-ok-ink: #BEE9C8;
+  --color-warn: #CD9A4E;   --color-warn-tint: #301C00;   --color-warn-ink: #F9D6A7;
+  --color-danger: #F37C71; --color-danger-tint: #3D0E0B; --color-danger-ink: #FFC4BA; --color-danger-strong: #FFA498;
+  --shadow-overlay: 0 8px 24px rgb(0 0 0 / 0.5);
+}
+
+@layer base {
+  html { background: var(--color-canvas); color: var(--color-ink); }
+  body { font-size: 0.875rem; line-height: 1.5; -webkit-font-smoothing: antialiased; }
+  :focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+  }
+}

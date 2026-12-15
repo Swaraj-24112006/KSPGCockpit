@@ -1,0 +1,281 @@
+import type React from 'react';
+import { Button, Dialog, Field, Input, Select } from '../../ui';
+import type { SuperAdminCreateFormState } from './superAdminFormDefaults';
+
+interface SuperAdminCreateUserModalProps {
+  showCreateModal: boolean;
+  setShowCreateModal: (v: boolean) => void;
+  createForm: SuperAdminCreateFormState;
+  setCreateForm: React.Dispatch<React.SetStateAction<SuperAdminCreateFormState>>;
+  createFieldErrors: Record<string, string>;
+  setCreateFieldErrors: React.Dispatch<React.SetStateAction<Record<string, string>>>;
+  savingCreate: boolean;
+  handleCreateUser: (e: React.FormEvent) => void;
+}
+
+export function SuperAdminCreateUserModal({
+  showCreateModal,
+  setShowCreateModal,
+  createForm,
+  setCreateForm,
+  createFieldErrors,
+  setCreateFieldErrors,
+  savingCreate,
+  handleCreateUser,
+}: SuperAdminCreateUserModalProps) {
+  const clearErr = (key: string) => {
+    if (createFieldErrors[key]) {
+      setCreateFieldErrors((p) => {
+        const next = { ...p };
+        delete next[key];
+        return next;
+      });
+    }
+  };
+
+  return (
+    <Dialog
+      open={showCreateModal}
+      onClose={() => setShowCreateModal(false)}
+      title="Create new platform user"
+      size="lg"
+    >
+      <form onSubmit={handleCreateUser} className="space-y-4 max-h-[75vh] overflow-y-auto pr-1">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <Field label="Username" required error={createFieldErrors.username}>
+            <Input
+              type="text"
+              required
+              placeholder="e.g. john.doe"
+              value={createForm.username}
+              onChange={(e) => {
+                setCreateForm({ ...createForm, username: e.target.value });
+                clearErr('username');
+              }}
+            />
+          </Field>
+
+          <Field label="Employee ID" required error={createFieldErrors.employee_id}>
+            <Input
+              type="text"
+              required
+              placeholder="e.g. EMP-902"
+              value={createForm.employee_id}
+              onChange={(e) => {
+                setCreateForm({ ...createForm, employee_id: e.target.value });
+                clearErr('employee_id');
+              }}
+            />
+          </Field>
+
+          <Field label="Password" required error={createFieldErrors.password}>
+            <Input
+              type="text"
+              required
+              placeholder="Set temporary or permanent password"
+              value={createForm.password}
+              onChange={(e) => {
+                setCreateForm({ ...createForm, password: e.target.value });
+                clearErr('password');
+              }}
+            />
+          </Field>
+
+          <Field label="Mini-factory (optional)">
+            <Select
+              value={createForm.mini_factory}
+              onChange={(e) => setCreateForm({ ...createForm, mini_factory: e.target.value })}
+            >
+              <option value="">Not set / None</option>
+              <option value="MF1">MF1 (Mini-Factory 1)</option>
+              <option value="MF2">MF2 (Mini-Factory 2)</option>
+              <option value="MF3">MF3 (Mini-Factory 3)</option>
+              <option value="M/C">M/C (Machining)</option>
+              <option value="Mntc">Mntc (Maintenance)</option>
+              <option value="QA">QA (Quality)</option>
+              <option value="Central">Plant Central / Shared</option>
+            </Select>
+          </Field>
+
+          <Field label="First name (optional)">
+            <Input
+              type="text"
+              placeholder="First name"
+              value={createForm.first_name}
+              onChange={(e) => setCreateForm({ ...createForm, first_name: e.target.value })}
+            />
+          </Field>
+
+          <Field label="Last name (optional)">
+            <Input
+              type="text"
+              placeholder="Last name"
+              value={createForm.last_name}
+              onChange={(e) => setCreateForm({ ...createForm, last_name: e.target.value })}
+            />
+          </Field>
+
+          <Field label="Email address (optional)" error={createFieldErrors.email}>
+            <Input
+              type="email"
+              placeholder="employee@kspg.com"
+              value={createForm.email}
+              onChange={(e) => {
+                setCreateForm({ ...createForm, email: e.target.value });
+                clearErr('email');
+              }}
+            />
+          </Field>
+
+          <Field label="Phone number (optional)">
+            <Input
+              type="text"
+              placeholder="e.g. +91 98765 43210"
+              value={createForm.phone}
+              onChange={(e) => setCreateForm({ ...createForm, phone: e.target.value })}
+            />
+          </Field>
+
+          <Field label="Department (optional)">
+            <Input
+              type="text"
+              placeholder="e.g. Production, Maintenance, QA"
+              value={createForm.department}
+              onChange={(e) => setCreateForm({ ...createForm, department: e.target.value })}
+            />
+          </Field>
+
+          <Field label="Designation (optional)">
+            <Input
+              type="text"
+              placeholder="e.g. Senior Technician, Engineer"
+              value={createForm.designation}
+              onChange={(e) => setCreateForm({ ...createForm, designation: e.target.value })}
+            />
+          </Field>
+
+          <Field label="Plant (optional)">
+            <Input
+              type="text"
+              placeholder="e.g. Plant 1, Pune Main"
+              value={createForm.plant}
+              onChange={(e) => setCreateForm({ ...createForm, plant: e.target.value })}
+            />
+          </Field>
+
+          <Field label="Area (optional)">
+            <Input
+              type="text"
+              placeholder="e.g. Line 4 Assembly"
+              value={createForm.area}
+              onChange={(e) => setCreateForm({ ...createForm, area: e.target.value })}
+            />
+          </Field>
+        </div>
+
+        <div className="pt-2 border-t border-line space-y-2.5">
+          <div className="text-xs font-semibold text-ink-muted">Module access roles (optional)</div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            <Field label="Kaizen role">
+              <Select
+                value={createForm.kaizen_role}
+                onChange={(e) => setCreateForm({ ...createForm, kaizen_role: e.target.value })}
+              >
+                <option value="none">No access / Not set</option>
+                <option value="initiator">Initiator / Operator</option>
+                <option value="committee">Committee member / reviewer</option>
+                <option value="coordinator">Module coordinator / lead</option>
+                <option value="admin">Module administrator</option>
+              </Select>
+            </Field>
+
+            <Field label="PPSR role">
+              <Select
+                value={createForm.ppsr_role}
+                onChange={(e) => setCreateForm({ ...createForm, ppsr_role: e.target.value })}
+              >
+                <option value="none">No access / Not set</option>
+                <option value="initiator">Initiator / Operator</option>
+                <option value="committee">Committee member / reviewer</option>
+                <option value="coordinator">Module coordinator / lead</option>
+                <option value="admin">Module administrator</option>
+              </Select>
+            </Field>
+
+            <Field label="MPS role">
+              <Select
+                value={createForm.mps_role}
+                onChange={(e) => setCreateForm({ ...createForm, mps_role: e.target.value })}
+              >
+                <option value="none">No access / Not set</option>
+                <option value="demand_planner">Demand planner</option>
+                <option value="supply_planner">Supply / Buyer</option>
+                <option value="production">Production &amp; shop floor</option>
+                <option value="management">Plant management</option>
+              </Select>
+            </Field>
+
+            <Field label="Checklist role">
+              <Select
+                value={createForm.checklist_role}
+                onChange={(e) => setCreateForm({ ...createForm, checklist_role: e.target.value })}
+              >
+                <option value="none">No access / Not set</option>
+                <option value="coordinator">Coordinator (full access)</option>
+                <option value="operator">Operator (fill only)</option>
+              </Select>
+            </Field>
+
+            <Field label="Safety desk role">
+              <Select
+                value={createForm.safety_desk_role}
+                onChange={(e) => setCreateForm({ ...createForm, safety_desk_role: e.target.value })}
+              >
+                <option value="none">No access / Not set</option>
+                <option value="initiator">Safety initiator</option>
+                <option value="committee">Safety review committee</option>
+                <option value="coordinator">Safety coordinator</option>
+                <option value="medical_officer">Medical officer</option>
+              </Select>
+            </Field>
+
+            <Field label="Red flag role">
+              <Select
+                value={createForm.redflag_role}
+                onChange={(e) => setCreateForm({ ...createForm, redflag_role: e.target.value })}
+              >
+                <option value="none">No access / Not set</option>
+                <option value="initiator">Red Flag initiator</option>
+                <option value="action_owner">Red Flag action owner</option>
+                <option value="quality_reviewer">Red Flag quality reviewer</option>
+                <option value="coordinator">Red Flag coordinator</option>
+              </Select>
+            </Field>
+
+            <Field label="Daily MD report role">
+              <Select
+                value={createForm.daily_md_role}
+                onChange={(e) => setCreateForm({ ...createForm, daily_md_role: e.target.value })}
+              >
+                <option value="none">No access / Not set</option>
+                <option value="operator">Dashboard viewer (Operator)</option>
+                <option value="mf_manager">Mini-Factory manager</option>
+                <option value="demand_planner">Demand planner</option>
+                <option value="coordinator">Coordinator (full access)</option>
+              </Select>
+            </Field>
+          </div>
+        </div>
+
+        <div className="flex items-center justify-end gap-2 pt-3 border-t border-line">
+          <Button variant="secondary" type="button" onClick={() => setShowCreateModal(false)}>
+            Cancel
+          </Button>
+          <Button variant="primary" type="submit" loading={savingCreate}>
+            {savingCreate ? 'Creating...' : 'Create user'}
+          </Button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}

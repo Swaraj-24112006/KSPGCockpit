@@ -304,3 +304,114 @@ class KaizenDraftWorkflowTests(TestCase):
         self.assertTrue(bool(kaizen.photo_before))
         self.assertTrue(bool(kaizen.photo_after))
 
+    def test_cross_operator_draft_privacy_enforced_across_endpoints(self):
+        """Operator A cannot view, list, delete, or manipulate Operator B's draft via any endpoint."""
+        draft_b = Kaizen.objects.create(
+            sr_no='KZ-PRIV-DRAFT-01',
+            title='Operator Two Confidential Draft',
+            problem_before='Private draft problem details',
+            area='Line B',
+            mini_factory='MF2',
+            status='draft',
+            created_by=self.initiator2,
+        )
+
+        # Operator A logs in
+        self._login_user(self.initiator1)
+
+        # 1. Shared list & ?status=draft filter must never leak drafts
+        list_res = self.client.get('/api/v1/kaizens/?status=draft')
+        self.assertEqual(list_res.status_code, status.HTTP_200_OK)
+        list_ids = [item['id'] for item in list_res.json()]
+        self.assertNotIn(draft_b.id, list_ids)
+
+        # 2. Direct detail, by-srno, photo-urls, evidence, workflow-history must return 403
+        self.assertEqual(self.client.get(f'/api/v1/kaizens/{draft_b.id}/').status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(self.client.get(f'/api/v1/kaizens/by-srno/{draft_b.sr_no}/').status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(self.client.get(f'/api/v1/kaizens/{draft_b.id}/photo-urls/').status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(self.client.get(f'/api/v1/kaizens/{draft_b.id}/evidence/').status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(self.client.get(f'/api/v1/kaizens/{draft_b.id}/workflow-history/').status_code, status.HTTP_403_FORBIDDEN)
+
+        # 3. Delete, upload-photo, and submit must return 403
+        self.assertEqual(self.client.delete(f'/api/v1/kaizens/{draft_b.id}/').status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(
+            self.client.post(f'/api/v1/kaizens/{draft_b.id}/upload-photo/', {'photo_type': 'before'}, format='multipart').status_code,
+            status.HTTP_403_FORBIDDEN,
+        )
+
+        # 4. Committee member also cannot view or edit another user's private draft
+        self._login_user(self.committee1)
+        self.assertEqual(self.client.get(f'/api/v1/kaizens/{draft_b.id}/').status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(
+            self.client.patch(f'/api/v1/kaizens/{draft_b.id}/', {'title': 'Committee Edit Draft'}, format='json').status_code,
+            status.HTTP_403_FORBIDDEN,
+        )
+
+    def test_submitted_forms_my_kaizens_and_open_form_privacy(self):
+        """my-kaizens returns only logged-in user's non-draft submissions; open forms stay private from other operators."""
+        draft_1 = Kaizen.objects.create(
+            sr_no='KZ-MINE-00',
+            title='Still A Draft',
+            status='draft',
+            created_by=self.initiator1,
+        )
+        open_1 = Kaizen.objects.create(
+            sr_no='KZ-MINE-01',
+            title='Operator 1 Open Submission',
+            status='submitted',
+            submitted_at=timezone.now(),
+            created_by=self.initiator1,
+        )
+        open_2 = Kaizen.objects.create(
+            sr_no='KZ-OTHER-01',
+            title='Operator 2 Open Submission',
+            status='pending',
+            submitted_at=timezone.now(),
+            created_by=self.initiator2,
+        )
+        closed_2 = Kaizen.objects.create(
+            sr_no='KZ-OTHER-02',
+            title='Operator 2 Closed Submission',
+            status='closed',
+            submitted_at=timezone.now(),
+            created_by=self.initiator2,
+        )
+
+        # Login as operator 1
+        self._login_user(self.initiator1)
+
+        # my-kaizens must contain ONLY operator 1's non-draft submissions
+        my_res = self.client.get('/api/v1/kaizens/my-kaizens/?all=true')
+        self.assertEqual(my_res.status_code, status.HTTP_200_OK)
+        my_ids = [item['id'] for item in my_res.data['data']]
+        self.assertIn(open_1.id, my_ids)
+        self.assertNotIn(draft_1.id, my_ids)
+        self.assertNotIn(open_2.id, my_ids)
+        self.assertNotIn(closed_2.id, my_ids)
+
+        # Main list for operator 1 includes own open form + other operator's closed form, NEVER other's open form
+        main_res = self.client.get('/api/v1/kaizens/?all=true')
+        self.assertEqual(main_res.status_code, status.HTTP_200_OK)
+        main_ids = [item['id'] for item in main_res.json()]
+        self.assertIn(open_1.id, main_ids)
+        self.assertIn(closed_2.id, main_ids)
+        self.assertNotIn(open_2.id, main_ids)
+        self.assertNotIn(draft_1.id, main_ids)
+
+        # Operator 1 cannot view operator 2's open form directly, but CAN view closed form
+        self.assertEqual(self.client.get(f'/api/v1/kaizens/{open_2.id}/').status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(self.client.get(f'/api/v1/kaizens/{closed_2.id}/').status_code, status.HTTP_200_OK)
+
+        # Operator 1 cannot bypass workflow by PATCHing draft directly to approved
+        self.assertEqual(
+            self.client.patch(f'/api/v1/kaizens/{draft_1.id}/', {'status': 'approved'}, format='json').status_code,
+            status.HTTP_403_FORBIDDEN,
+        )
+
+        # Committee retains access to open forms for review
+        self._login_user(self.committee1)
+        self.assertEqual(self.client.get(f'/api/v1/kaizens/{open_2.id}/').status_code, status.HTTP_200_OK)
+        committee_list = self.client.get('/api/v1/kaizens/?all=true')
+        self.assertIn(open_2.id, [item['id'] for item in committee_list.json()])
+
+

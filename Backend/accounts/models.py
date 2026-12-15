@@ -166,11 +166,12 @@ class UserModuleRole(models.Model):
         ('kaizen', 'Kaizen Continuous Improvement'),
         ('fives', '5S Workplace Organization'),
         ('ppsr', 'PPSR Problem Solving'),
-        ('safety_desk', 'Safety Desk & Red Flags'),
+        ('safety_desk', 'Safety Desk'),
         ('redflag', 'Red Flag Quality Portal'),
         ('tpm', 'TPM Total Productive Maintenance'),
         ('mps', 'MPS Supply Chain & Inventory'),
         ('checklist', 'Checklist Daily Work Management'),
+        ('daily_md', 'Daily MD Report & RMPM'),
     ]
     ROLE_CHOICES = [
         ('initiator', 'Initiator / Operator'),
@@ -183,13 +184,16 @@ class UserModuleRole(models.Model):
         ('supply_planner', 'Supply / Buyer'),
         ('production', 'Production & Shop Floor'),
         ('management', 'Plant Management'),
-        ('operator', 'Checklist Operator / Verification'),
+        ('operator', 'Operator / Dashboard Viewer'),
+        ('mf_manager', 'Mini-Factory Manager'),
+        ('medical_officer', 'Medical Officer (OHC)'),
         ('none', 'No Access Required'),
     ]
     MINI_FACTORY_CHOICES = [
         ('MF1', 'Mini-Factory 1 (MF1)'),
         ('MF2', 'Mini-Factory 2 (MF2)'),
         ('MF3', 'Mini-Factory 3 (MF3)'),
+        ('M/C', 'Machining (M/C)'),
         ('Central', 'Plant Central / Shared'),
         ('ALL', 'All Mini-Factories (Global)'),
     ]

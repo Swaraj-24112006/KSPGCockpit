@@ -1,0 +1,39 @@
+﻿
+> react-example@0.0.0 guard:report
+> node scripts/design-guard.mjs --report
+
+188 files scanned
+
+By rule
+   11888  palette
+    4056  heavy-weight
+    2632  mono-font
+    2426  tiny-text
+    1371  caps-tracking
+    1041  hex-literal
+    1026  hex-class
+     492  big-radius
+     217  heavy-shadow
+     200  gradient-blur
+      86  loud-motion
+      28  ai-icon
+
+By folder (lines with at least one violation)
+    5018  ppsr
+    4860  mps
+    3024  redflag
+    2477  ford
+    2331  kaizen
+    2300  safety
+    1605  dashboard
+     975  checklist
+     543  SuperAdmin
+     521  shared
+     419  cft
+     304  dwm
+     299  sfc
+     273  LandingPage
+     261  App.tsx
+     158  fiveS
+      64  Login
+      31  components

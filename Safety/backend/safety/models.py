@@ -100,6 +100,24 @@ class SafetyObservation(models.Model):
         default='Open'
     )
     coordinatorName = models.CharField(max_length=255, blank=True, default='')
+
+    # Workflow, Drafts, Clarification & Committee Governance
+    createdById = models.CharField(max_length=64, blank=True, default='')
+    createdByUsername = models.CharField(max_length=150, blank=True, default='')
+    isRestricted = models.BooleanField(default=False)
+    reviewStatus = models.CharField(max_length=48, default='Pending Committee Review')
+    submittedAt = models.CharField(max_length=64, blank=True, default='')
+    clarificationRequestNote = models.TextField(blank=True, default='')
+    clarificationRequestedBy = models.CharField(max_length=150, blank=True, default='')
+    clarificationRequestedAt = models.CharField(max_length=64, blank=True, default='')
+    clarificationResponse = models.TextField(blank=True, default='')
+    clarificationEvidence = models.TextField(blank=True, default='')
+    clarificationRespondedAt = models.CharField(max_length=64, blank=True, default='')
+    assignedReviewers = models.JSONField(default=list, blank=True)
+    reopenReason = models.TextField(blank=True, default='')
+    reopenedAt = models.CharField(max_length=64, blank=True, default='')
+    reopenedBy = models.CharField(max_length=150, blank=True, default='')
+
     createdAt = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -146,6 +164,24 @@ class NearMissReport(models.Model):
         default='Open'
     )
     coordinatorName = models.CharField(max_length=255, blank=True, default='')
+
+    # Workflow, Drafts, Clarification & Committee Governance
+    createdById = models.CharField(max_length=64, blank=True, default='')
+    createdByUsername = models.CharField(max_length=150, blank=True, default='')
+    isRestricted = models.BooleanField(default=False)
+    reviewStatus = models.CharField(max_length=48, default='Pending Committee Review')
+    submittedAt = models.CharField(max_length=64, blank=True, default='')
+    clarificationRequestNote = models.TextField(blank=True, default='')
+    clarificationRequestedBy = models.CharField(max_length=150, blank=True, default='')
+    clarificationRequestedAt = models.CharField(max_length=64, blank=True, default='')
+    clarificationResponse = models.TextField(blank=True, default='')
+    clarificationEvidence = models.TextField(blank=True, default='')
+    clarificationRespondedAt = models.CharField(max_length=64, blank=True, default='')
+    assignedReviewers = models.JSONField(default=list, blank=True)
+    reopenReason = models.TextField(blank=True, default='')
+    reopenedAt = models.CharField(max_length=64, blank=True, default='')
+    reopenedBy = models.CharField(max_length=150, blank=True, default='')
+
     createdAt = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -231,6 +267,21 @@ class AccidentReport(models.Model):
     coordinatorNotes = models.TextField(blank=True, default='')
     photoBefore = models.TextField(blank=True, default='')
     photoAfter = models.TextField(blank=True, default='')
+
+    # Medical Visibility, Clarification & Committee Governance
+    createdById = models.CharField(max_length=64, blank=True, default='')
+    createdByUsername = models.CharField(max_length=150, blank=True, default='')
+    isRestricted = models.BooleanField(default=True)
+    reviewStatus = models.CharField(max_length=48, default='Pending Committee Review')
+    medicalClarificationRequested = models.BooleanField(default=False)
+    medicalClarificationNote = models.TextField(blank=True, default='')
+    medicalClarificationResponse = models.TextField(blank=True, default='')
+    medicalClarificationRespondedAt = models.CharField(max_length=64, blank=True, default='')
+    assignedReviewers = models.JSONField(default=list, blank=True)
+    reopenReason = models.TextField(blank=True, default='')
+    reopenedAt = models.CharField(max_length=64, blank=True, default='')
+    reopenedBy = models.CharField(max_length=150, blank=True, default='')
+
     createdAt = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -238,3 +289,97 @@ class AccidentReport(models.Model):
 
     def __str__(self):
         return f"Accident {self.recordNo} - {self.nameOfInjured} ({self.status})"
+
+
+# ==============================================================================
+# COMMITTEE GOVERNANCE, REVIEWS, AUDIT LOGS & NOTIFICATIONS
+# ==============================================================================
+class SafetyCommitteePolicy(models.Model):
+    key = models.CharField(max_length=32, primary_key=True, default='default')
+    quorumCount = models.PositiveIntegerField(default=2)
+    approvalRule = models.CharField(
+        max_length=24,
+        choices=[
+            ('majority', 'Majority'),
+            ('unanimous', 'Unanimous'),
+            ('any_one', 'Any One'),
+        ],
+        default='majority'
+    )
+    decisionVisibility = models.CharField(
+        max_length=24,
+        choices=[
+            ('transparent', 'Transparent'),
+            ('after_vote', 'Hidden Until Own Vote'),
+        ],
+        default='after_vote'
+    )
+    eligibleReviewers = models.JSONField(default=list, blank=True)
+    updatedBy = models.CharField(max_length=150, blank=True, default='')
+    updatedAt = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return f"Committee Policy ({self.approvalRule}, quorum={self.quorumCount})"
+
+
+class SafetyCommitteeReview(models.Model):
+    id = models.CharField(max_length=64, primary_key=True, default=uuid.uuid4)
+    recordType = models.CharField(
+        max_length=24,
+        choices=[('observation', 'observation'), ('nearmiss', 'nearmiss'), ('accident', 'accident')]
+    )
+    recordId = models.CharField(max_length=64, db_index=True)
+    reviewerUsername = models.CharField(max_length=150)
+    reviewerName = models.CharField(max_length=255, blank=True, default='')
+    decision = models.CharField(
+        max_length=32,
+        choices=[
+            ('Approve', 'Approve'),
+            ('Request Clarification', 'Request Clarification'),
+            ('Recommend Changes', 'Recommend Changes'),
+            ('Reject', 'Reject'),
+        ]
+    )
+    remarks = models.TextField(blank=True, default='')
+    decidedAt = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = (('recordType', 'recordId', 'reviewerUsername'),)
+        ordering = ['decidedAt']
+
+    def __str__(self):
+        return f"{self.recordType}:{self.recordId} by {self.reviewerUsername} -> {self.decision}"
+
+
+class SafetyAuditLog(models.Model):
+    id = models.CharField(max_length=64, primary_key=True, default=uuid.uuid4)
+    recordType = models.CharField(max_length=24, blank=True, default='system')
+    recordId = models.CharField(max_length=64, blank=True, default='', db_index=True)
+    action = models.CharField(max_length=64)
+    actorUsername = models.CharField(max_length=150, blank=True, default='')
+    actorRole = models.CharField(max_length=32, blank=True, default='')
+    details = models.JSONField(default=dict, blank=True)
+    timestamp = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-timestamp']
+
+    def __str__(self):
+        return f"[{self.action}] {self.recordType}:{self.recordId} by {self.actorUsername}"
+
+
+class SafetyNotification(models.Model):
+    id = models.CharField(max_length=64, primary_key=True, default=uuid.uuid4)
+    recipientUsername = models.CharField(max_length=150, blank=True, default='', db_index=True)
+    recipientRole = models.CharField(max_length=32, blank=True, default='', db_index=True)
+    recordType = models.CharField(max_length=24, blank=True, default='')
+    recordId = models.CharField(max_length=64, blank=True, default='')
+    message = models.TextField(blank=True, default='')
+    isRead = models.BooleanField(default=False)
+    createdAt = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-createdAt']
+
+    def __str__(self):
+        return f"Notify {self.recipientRole or self.recipientUsername}: {self.message[:40]}"

@@ -1,0 +1,6 @@
+Year,Total_8D_PPSRs_Closed,Active_Problem_Solvers,Avg_Residual_Defect_Pct,Annualized_Cost_Saved_INR,Pune_Chassis_Count,Pune_Welding_Count,Pune_Assembly_Count,Machining_Count,Repeat_Cases_Eliminated,Top_Problem_Solver
+2021,28,14,1.45,3250000,10,8,6,4,9,"Sunita Rao"
+2022,39,18,1.12,4680000,14,11,9,5,14,"Arjun Mehra"
+2023,52,22,0.84,6420000,18,15,12,7,21,"Sunita Rao"
+2024,68,26,0.58,8350000,24,19,16,9,29,"Rajesh Patil"
+2025,84,30,0.42,10850000,30,24,19,11,38,"Sunita Rao"

@@ -15,6 +15,7 @@ load_dotenv(BASE_DIR / '.env')
 
 # Security & Debug
 SECRET_KEY = os.getenv('DJANGO_SECRET_KEY', 'django-insecure-safety-desk-monolith-key-change-in-production')
+AUTH_JWT_SECRET_KEY = os.getenv('AUTH_JWT_SECRET_KEY', SECRET_KEY)
 DEBUG = os.getenv('DJANGO_DEBUG', 'True').lower() in ('true', '1', 't')
 
 allowed_hosts_raw = os.getenv('ALLOWED_HOSTS', '*')
@@ -138,7 +139,8 @@ CORS_ALLOW_HEADERS = [
     'user-agent',
     'x-csrftoken',
     'x-requested-with',
-    'x-persona-role',  # Allows fast intranet role switching during review
+    'x-persona-role',  # Allows superadmin / intranet role switching during review
+    'x-actor-username',  # Allows actor attribution during local intranet testing
 ]
 
 CSRF_TRUSTED_ORIGINS = [

@@ -74,6 +74,13 @@ def kaizen_audit_log(request, kaizen_id):
     GET /api/v1/kaizens/<id>/audit-log/
     View audit trail for a specific Kaizen.
     """
+    from django.shortcuts import get_object_or_404
+    from kaizens.models import Kaizen
+    from kaizens.views import ensure_kaizen_view_permission
+
+    kaizen = get_object_or_404(Kaizen, pk=kaizen_id)
+    ensure_kaizen_view_permission(request.user, kaizen)
+
     queryset = AuditLog.objects.filter(
         kaizen_id=kaizen_id
     ).select_related('user').order_by('-timestamp')

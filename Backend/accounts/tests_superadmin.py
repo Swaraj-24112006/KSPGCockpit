@@ -985,61 +985,72 @@ class Phase8RealShapedUsersProtectionTests(TestCase):
         self.assertIsNone(get_user_module_role(user_with_roles, 'kaizen'))
         self.assertEqual(get_role_category(user_with_roles, 'kaizen'), 'initiator')
 
-    def test_safety_desk_coordinator_and_no_access_roles(self):
+    def test_safety_desk_roles_create_edit_and_assign(self):
         """
-        Verify Safety & Red Flag ('safety_desk') supports strictly 'coordinator' and 'none',
-        and works cleanly in metadata, create user, edit profile (PATCH), and assign-module-role.
+        Verify Safety Desk ('safety_desk') supports the 4 Safety roles
+        (initiator, committee, coordinator, medical_officer, none), works in
+        metadata, create user, edit profile (PATCH), and assign-module-role,
+        and that Safety Coordinator does NOT grant SFC-wide module access.
         """
         self.client.force_authenticate(user=self.superadmin)
 
-        # 1. RBAC metadata lists strictly ['coordinator', 'none'] for safety_desk
+        # 1. RBAC metadata lists all 4 Safety roles + none
         res_meta = self.client.get('/api/v1/auth/superadmin/rbac-metadata/')
         self.assertEqual(res_meta.status_code, 200)
         mod_map = get_field(res_meta.json()['data'], 'module_roles_map', 'moduleRolesMap')
         sd_roles = get_field(mod_map, 'safety_desk', 'safetyDesk')
-        self.assertEqual(sd_roles, ['coordinator', 'none'])
+        self.assertEqual(sd_roles, ['initiator', 'committee', 'coordinator', 'medical_officer', 'none'])
 
-        # 2. Create user with safety_desk_role='coordinator'
-        res_create_coord = self.client.post(
-            '/api/v1/auth/superadmin/users/',
-            data={
-                'username': 'safety_coord_user',
-                'employee_id': 'EMP-SD-01',
-                'password': 'Password@123',
-                'safety_desk_role': 'coordinator',
-            },
-            format='json'
-        )
-        self.assertEqual(res_create_coord.status_code, 201)
-        created_data = res_create_coord.json()['data']
-        mod_roles = get_field(created_data, 'module_roles', 'moduleRoles')
-        self.assertTrue(
-            any(
-                get_field(r, 'module_code', 'moduleCode') == 'safety_desk'
-                and get_field(r, 'role_name', 'roleName') == 'coordinator'
-                for r in mod_roles
+        # 2. Create user for each of the 4 valid Safety roles
+        for idx, role_val in enumerate(['initiator', 'committee', 'coordinator', 'medical_officer']):
+            res_create = self.client.post(
+                '/api/v1/auth/superadmin/users/',
+                data={
+                    'username': f'safety_{role_val}_user',
+                    'employee_id': f'EMP-SD-{idx + 1}',
+                    'password': 'Password@123',
+                    'safety_desk_role': role_val,
+                },
+                format='json'
             )
-        )
+            self.assertEqual(res_create.status_code, 201)
+            created_data = res_create.json()['data']
+            mod_roles = get_field(created_data, 'module_roles', 'moduleRoles')
+            self.assertTrue(
+                any(
+                    get_field(r, 'module_code', 'moduleCode') == 'safety_desk'
+                    and get_field(r, 'role_name', 'roleName') == role_val
+                    for r in mod_roles
+                )
+            )
+            # Safety Coordinator must remain limited to Safety Desk, not grant SFC-wide access
+            if role_val == 'coordinator':
+                other_mods = [
+                    get_field(r, 'module_code', 'moduleCode')
+                    for r in mod_roles
+                    if get_field(r, 'role_name', 'roleName') != 'none'
+                ]
+                self.assertEqual(other_mods, ['safety_desk'])
 
         # 3. Invalid role for safety_desk is rejected with 400
         res_invalid = self.client.post(
             '/api/v1/auth/superadmin/users/',
             data={
                 'username': 'safety_invalid_user',
-                'employee_id': 'EMP-SD-02',
+                'employee_id': 'EMP-SD-BAD',
                 'password': 'Password@123',
-                'safety_desk_role': 'initiator',
+                'safety_desk_role': 'demand_planner',
             },
             format='json'
         )
         self.assertEqual(res_invalid.status_code, 400)
 
-        # 4. Create user with no access ('none') and then update via Edit Profile (PATCH)
+        # 4. Create user with no access ('none') and update via Edit Profile (PATCH)
         res_create_none = self.client.post(
             '/api/v1/auth/superadmin/users/',
             data={
                 'username': 'safety_none_user',
-                'employee_id': 'EMP-SD-03',
+                'employee_id': 'EMP-SD-05',
                 'password': 'Password@123',
                 'safety_desk_role': 'none',
             },
@@ -1048,44 +1059,27 @@ class Phase8RealShapedUsersProtectionTests(TestCase):
         self.assertEqual(res_create_none.status_code, 201)
         none_user_id = res_create_none.json()['data']['id']
 
-        # Edit profile: upgrade from no access -> coordinator
-        res_patch_up = self.client.patch(
-            f'/api/v1/auth/superadmin/users/{none_user_id}/',
-            data={'safety_desk_role': 'coordinator'},
-            format='json'
-        )
-        self.assertEqual(res_patch_up.status_code, 200)
-        up_roles = get_field(res_patch_up.json()['data'], 'module_roles', 'moduleRoles')
-        self.assertTrue(
-            any(
-                get_field(r, 'module_code', 'moduleCode') == 'safety_desk'
-                and get_field(r, 'role_name', 'roleName') == 'coordinator'
-                for r in up_roles
-            ),
-            f"Expected safety_desk=coordinator in PATCH response, got: {up_roles}"
-        )
-
-        # Edit profile: downgrade from coordinator -> none (no access)
-        res_patch_down = self.client.patch(
-            f'/api/v1/auth/superadmin/users/{none_user_id}/',
-            data={'safety_desk_role': 'none'},
-            format='json'
-        )
-        self.assertEqual(res_patch_down.status_code, 200)
-        down_roles = get_field(res_patch_down.json()['data'], 'module_roles', 'moduleRoles')
-        self.assertTrue(
-            any(
-                get_field(r, 'module_code', 'moduleCode') == 'safety_desk'
-                and get_field(r, 'role_name', 'roleName') == 'none'
-                for r in down_roles
-            ),
-            f"Expected safety_desk=none in PATCH response, got: {down_roles}"
-        )
+        for target_role in ['initiator', 'committee', 'medical_officer', 'coordinator', 'none']:
+            res_patch = self.client.patch(
+                f'/api/v1/auth/superadmin/users/{none_user_id}/',
+                data={'safety_desk_role': target_role},
+                format='json'
+            )
+            self.assertEqual(res_patch.status_code, 200)
+            patched_roles = get_field(res_patch.json()['data'], 'module_roles', 'moduleRoles')
+            self.assertTrue(
+                any(
+                    get_field(r, 'module_code', 'moduleCode') == 'safety_desk'
+                    and get_field(r, 'role_name', 'roleName') == target_role
+                    for r in patched_roles
+                ),
+                f"Expected safety_desk={target_role} in PATCH response, got: {patched_roles}"
+            )
 
         # 5. assign-module-role also returns fresh role state immediately
         res_assign = self.client.post(
             f'/api/v1/auth/superadmin/users/{none_user_id}/assign-module-role/',
-            data={'module_code': 'safety_desk', 'role_name': 'coordinator'},
+            data={'module_code': 'safety_desk', 'role_name': 'medical_officer'},
             format='json'
         )
         self.assertEqual(res_assign.status_code, 200)
@@ -1093,7 +1087,7 @@ class Phase8RealShapedUsersProtectionTests(TestCase):
         self.assertTrue(
             any(
                 get_field(r, 'module_code', 'moduleCode') == 'safety_desk'
-                and get_field(r, 'role_name', 'roleName') == 'coordinator'
+                and get_field(r, 'role_name', 'roleName') == 'medical_officer'
                 for r in assign_roles
             )
         )

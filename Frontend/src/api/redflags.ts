@@ -1,1 +1,1 @@
-export * from '../redflag/api/redflags';
+export * from '../modules/redflag/api/redflags';

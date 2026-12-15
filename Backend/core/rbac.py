@@ -246,24 +246,28 @@ class IsAdminOnly(BasePermission):
 class IsOwnerOrCommitteeOrAbove(BasePermission):
     """
     Allows:
-      1. Committee, Coordinator and Admin to update/review any Kaizen.
-      2. Initiators to edit/update their OWN editable drafts (status = 'draft' or 'rework').
+      1. Drafts (`status == 'draft'`): ONLY the owner or Coordinator/Admin/SuperAdmin.
+         Committee reviewers and other operators cannot edit private drafts.
+      2. Non-draft Kaizens: Committee, Coordinator, Admin, SuperAdmin can update/review.
+      3. Initiators can edit/update their OWN editable records (status = 'draft' or 'rework').
     """
     message = "Access denied. You do not have permission to modify this Kaizen."
 
     def has_permission(self, request, view) -> bool:
-        if not request.user or not request.user.is_authenticated:
-            return True  # Fallback handled in view or authentication
-        return True
+        return bool(request.user and request.user.is_authenticated)
 
     def has_object_permission(self, request, view, obj) -> bool:
         if not request.user or not request.user.is_authenticated:
-            return True
+            return False
         category = get_role_category(request.user, module_code='kaizen')
+        if getattr(obj, 'status', None) == 'draft':
+            if category in (ROLE_COORDINATOR, ROLE_ADMIN, ROLE_SUPERADMIN):
+                return True
+            return obj.created_by_id == request.user.id
         if category in (ROLE_COMMITTEE, ROLE_COORDINATOR, ROLE_ADMIN, ROLE_SUPERADMIN):
             return True
         # Initiators can only edit their own draft or rework records
-        return obj.created_by == request.user and getattr(obj, 'is_editable', True)
+        return obj.created_by_id == request.user.id and getattr(obj, 'is_editable', False)
 
 
 # ─── Granular permission strings (for Role.permissions JSONField) ─────────────

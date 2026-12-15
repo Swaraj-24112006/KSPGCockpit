@@ -102,7 +102,15 @@ def _filtered_capacity_queryset(request):
 
     mini_factory = request.query_params.get('mini_factory')
     if mini_factory:
-        qs = qs.filter(fg__mini_factory__iexact=mini_factory.strip())
+        mf_clean = ' '.join(mini_factory.strip().split())
+        if mf_clean.lower() == 'unassigned':
+            qs = qs.filter(Q(fg__mini_factory='') | Q(fg__mini_factory__iexact='unassigned'))
+        else:
+            qs = qs.filter(
+                Q(fg__mini_factory__iexact=mf_clean)
+                | Q(fg__mini_factory__iexact=mf_clean.replace(' ', '_'))
+                | Q(fg__mini_factory__iexact=mf_clean.replace('_', ' '))
+            )
 
     line = request.query_params.get('line')
     if line:
@@ -253,8 +261,8 @@ class LineCapacityMasterDetailView(generics.RetrieveUpdateDestroyAPIView):
 class LineCapacityCSVUploadView(APIView):
     """
     POST /api/capacity/master/upload-csv/
-    Bulk upserts LineCapacityMaster from CSV with columns:
-    Lines, Part no., Description, Output/Hr, Line Efficiency.
+    Bulk upserts LineCapacityMaster from Excel (.xlsx/.xlsm) or CSV with columns:
+    MF, Lines, Part no., Description, Output/Hr, Line Efficiency.
     """
     parser_classes = [MultiPartParser, FormParser, JSONParser]
     permission_classes = [AllowAny] if settings.DEBUG else [IsAuthenticated]
@@ -269,9 +277,9 @@ class LineCapacityCSVUploadView(APIView):
 
         if file_obj is not None:
             file_name = file_obj.name
-            if not file_name.lower().endswith('.csv'):
+            if not file_name.lower().endswith(('.csv', '.xlsx', '.xlsm')):
                 return Response(
-                    {'error': 'Invalid file format. Only .csv files are supported.'},
+                    {'error': 'Invalid file format. Only .csv, .xlsx, and .xlsm files are supported.'},
                     status=status.HTTP_400_BAD_REQUEST,
                 )
             payload = file_obj
@@ -279,7 +287,7 @@ class LineCapacityCSVUploadView(APIView):
             csv_text = request.data.get('csv_content') or request.data.get('csv_text')
             if not csv_text:
                 return Response(
-                    {'error': "No file uploaded. Provide a CSV file in 'file' or text in 'csv_content'."},
+                    {'error': "No file uploaded. Provide an Excel/CSV file in 'file' or text in 'csv_content'."},
                     status=status.HTTP_400_BAD_REQUEST,
                 )
             payload = str(csv_text)
@@ -301,11 +309,11 @@ class LineCapacityCSVUploadView(APIView):
                 AuditLogService.log_capacity_change(
                     reference_id='LINE_CAPACITY_CSV',
                     target_code=file_name,
-                    field_changed='Bulk Line Capacity CSV Upload',
+                    field_changed='Bulk Line Capacity Upload',
                     old_value='Prior Capacity Rates',
                     new_value=f"Imported {result['imported_rows']} FG rate(s) (errors={result.get('error_rows', 0)})",
                     changed_by=_actor_display(request),
-                    reason=f"CSV bulk capacity upload ({file_name}).",
+                    reason=f"Excel/CSV bulk capacity upload ({file_name}).",
                     description='Bulk Line Capacity Upload',
                     label='Production Line Capacity',
                 )
@@ -318,7 +326,7 @@ class LineCapacityCSVExportView(APIView):
     """
     GET /api/capacity/master/export-csv/
     Exports LineCapacityMaster as CSV with columns:
-    Lines, Part no., Description, Output/Hr, Line Efficiency.
+    MF, Lines, Part no., Description, Output/Hr, Line Efficiency.
     """
     permission_classes = [AllowAny] if settings.DEBUG else [IsAuthenticated]
 
@@ -331,6 +339,7 @@ class LineCapacityCSVExportView(APIView):
             yield writer.writerow(LineCapacityService.EXPORT_HEADERS)
             for item in qs.iterator(chunk_size=500):
                 yield writer.writerow([
+                    item.mini_factory,
                     item.line,
                     item.fg_code,
                     item.fg_description,
@@ -348,7 +357,7 @@ class LineCapacityTemplateView(APIView):
     """
     GET /api/capacity/master/template/
     Downloads a CSV template with columns:
-    Lines, Part no., Description, Output/Hr, Line Efficiency.
+    MF, Lines, Part no., Description, Output/Hr, Line Efficiency.
     """
     permission_classes = [AllowAny] if settings.DEBUG else [IsAuthenticated]
 
@@ -362,6 +371,7 @@ class LineCapacityTemplateView(APIView):
             for fg in fg_headers:
                 cap = getattr(fg, 'capacity_master', None)
                 writer.writerow([
+                    fg.mini_factory or 'MF-1',
                     fg.line or 'Line-1',
                     fg.fg_code,
                     fg.fg_description,
@@ -369,8 +379,8 @@ class LineCapacityTemplateView(APIView):
                     float(cap.efficiency) if (cap and cap.efficiency is not None) else '',
                 ])
         else:
-            writer.writerow(['Line-1', '7.06496.03.0', 'Vacuum Pump Panther 2.0L', 120, 80])
-            writer.writerow(['Line-2', '7.09629.01.0', 'FAM B Tandem Vacuum Pump', 95, ''])
+            writer.writerow(['Pumps_Division', 'Line-1', '7.06496.03.0', 'Vacuum Pump Panther 2.0L', 120, 80])
+            writer.writerow(['Pumps_Division', 'Line-2', '7.09629.01.0', 'FAM B Tandem Vacuum Pump', 95, ''])
 
         response = StreamingHttpResponse(iter([output.getvalue()]), content_type='text/csv')
         response['Content-Disposition'] = 'attachment; filename="line_capacity_master_template.csv"'
