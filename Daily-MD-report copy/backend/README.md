@@ -2,7 +2,7 @@
 
 Production-grade Django backend for the **Executive Production Summary II, CRM Weekly Rollover, RMPM Monitoring, 4M Escalation Register, Manpower Attendance Cockpit, and 6-Stage Approval Workflow**.
 
-Designed as a standalone service on port `8006` today and a drop-in Django app (`backend/executive_mis/`) ready to merge into an existing Django monolith tomorrow.
+Designed as a standalone service on port `8008` today and a drop-in Django app (`backend/executive_mis/`) ready to merge into an existing Django monolith tomorrow.
 
 ---
 
@@ -10,13 +10,13 @@ Designed as a standalone service on port `8006` today and a drop-in Django app (
 
 | Component | Address / Port | Notes |
 | --- | --- | --- |
-| Vite dev server (frontend) | `http://localhost:5173` | `vite.config.ts` proxies `/api` → `VITE_API_TARGET` (default `http://127.0.0.1:8006`) |
-| Django backend | `0.0.0.0:8006` | `python manage.py runserver 0.0.0.0:8006` (production: Waitress on `127.0.0.1:8006` behind IIS ARR) |
+| Vite dev server (frontend) | `http://localhost:5173` | `vite.config.ts` proxies `/api` → `VITE_API_TARGET` (default `http://127.0.0.1:8008`) |
+| Django backend | `0.0.0.0:8008` | `python manage.py runserver 0.0.0.0:8008` (production: Waitress on `127.0.0.1:8008` behind IIS ARR) |
 | PostgreSQL | `127.0.0.1:5433` (`.env.example`), default `5432` | DB `daily_md_report`, user/pass `postgres/postgres` locally |
 | MinIO S3 API | `http://127.0.0.1:9000` | Path-style addressing, Signature v4, bucket auto-created |
 | MinIO Console | `http://127.0.0.1:9001` | Internal only — never expose publicly; Django streams downloads |
-| Django Admin | `http://127.0.0.1:8006/admin/` | Full model registry, raw file downloads, rollback & recompute actions |
-| Built SPA (optional) | `http://127.0.0.1:8006/` | `config/urls.py` serves `../dist/` with `index.html` fallback |
+| Django Admin | `http://127.0.0.1:8008/admin/` | Full model registry, raw file downloads, rollback & recompute actions |
+| Built SPA (optional) | `http://127.0.0.1:8008/` | `config/urls.py` serves `../dist/` with `index.html` fallback |
 
 ### Data Flow
 - Raw uploaded Excel/CSV files are versioned in **MinIO** (`{prefix}/periods/{YYYY-MM}/inputs/{slot}/{uuid10}_{filename}`) and never deleted on re-upload.
@@ -83,15 +83,15 @@ cp .env.example .env
 # 5. (Optional) Import existing local Input/ folder (supports Input/Periods/YYYY-MM/ and legacy executive_mis.db)
 .venv/bin/python manage.py import_input_folder --input-dir ../Input --period 2026-12
 
-# 6. Start Django backend on port 8006
-.venv/bin/python manage.py runserver 0.0.0.0:8006
+# 6. Start Django backend on port 8008
+.venv/bin/python manage.py runserver 0.0.0.0:8008
 ```
 
 In a second terminal at the repository root:
 
 ```bash
 npm install
-npm run dev       # http://localhost:5173 (proxies /api -> http://127.0.0.1:8006)
+npm run dev       # http://localhost:5173 (proxies /api -> http://127.0.0.1:8008)
 ```
 
 ### Offline Verification & Tests
@@ -158,6 +158,6 @@ Users can hold multiple groups or individual `upload_*` permissions directly in 
 2. Copy `backend/web.config.example` to `dist/web.config` (enables 30 MB request limit and ARR URL Rewrite rules `Proxy_MIS_API_to_Django`, `Proxy_Django_Admin`, and `React_SPA_Fallback` while preserving `Host`).
 3. Run Django behind Waitress on localhost:
    ```bash
-   waitress-serve --listen=127.0.0.1:8006 config.wsgi:application
+   waitress-serve --listen=127.0.0.1:8008 config.wsgi:application
    ```
 4. Set `DJANGO_DEBUG=False`, a strong `DJANGO_SECRET_KEY`, strict `DJANGO_ALLOWED_HOSTS`, and keep PostgreSQL and MinIO bound internally only.

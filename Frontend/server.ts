@@ -1632,7 +1632,7 @@ async function startServer() {
     });
     app.use(vite.middlewares);
   } else {
-    const dailyMdTarget = process.env.VITE_DAILY_MD_API_TARGET || "http://127.0.0.1:8006";
+    const dailyMdTarget = process.env.VITE_DAILY_MD_API_TARGET || "http://127.0.0.1:8008";
     app.use(
       createProxyMiddleware({
         pathFilter: "/api/daily-md",

@@ -1,5 +1,5 @@
 """
-Standalone Django settings for Daily-MD-report (port 8006).
+Standalone Django settings for Daily-MD-report (port 8008).
 
 Only the `executive_mis` app and the clearly marked `MIS_*` settings block below
 are needed when merging into an existing Django monolith.
