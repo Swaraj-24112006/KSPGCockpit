@@ -103,15 +103,35 @@ export async function ncmRequest<T>(
     return { status: 204, data: undefined as unknown as T };
   }
 
-  const contentType = resp.headers.get('Content-Type') || '';
-  const data = contentType.includes('application/json')
-    ? await resp.json()
-    : await resp.text();
+  const contentType = (resp.headers.get('Content-Type') || '').toLowerCase();
+  const isJson = contentType.includes('application/json');
+  let data: unknown = null;
+
+  if (isJson) {
+    try {
+      data = await resp.json();
+    } catch {
+      throw new NcmApiError(
+        resp.status || 502,
+        'NCM backend returned malformed JSON. Check NCM server logs on port 8007.'
+      );
+    }
+  } else {
+    data = await resp.text();
+  }
 
   if (!resp.ok && !allowErrorStatuses.includes(resp.status)) {
     throw new NcmApiError(
       resp.status,
       extractErrorMessage(data, `Request failed (${resp.status})`),
+      data
+    );
+  }
+
+  if (!isJson) {
+    throw new NcmApiError(
+      502,
+      `NCM endpoint "${path}" returned non-JSON (${contentType || 'unknown'}). Ensure the NCM backend is running on port 8007 and reverse proxy routes /api/v1/ncm to port 8007.`,
       data
     );
   }

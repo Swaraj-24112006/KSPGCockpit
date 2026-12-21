@@ -13,6 +13,9 @@ const MpsModule = lazy(() => import('../modules/mps/MpsModule'));
 const FordModule = lazy(() => import('../modules/ford/FordModule'));
 const DailyMdModule = lazy(() => import('../modules/daily-md/DailyMdModule'));
 const NcmModule = lazy(() => import('../modules/ncm/NcmModule'));
+const NcmRouteError = lazy(() =>
+  import('../modules/ncm/components/NcmRouteError').then((m) => ({ default: m.NcmRouteError }))
+);
 const App = lazy(() => import('../App'));
 
 const Fallback = () => (
@@ -199,8 +202,8 @@ export const router = createHashRouter([
       { path: '/mps', element: wrap(<MpsRoute />) },
       { path: '/ford', element: wrap(<FordRoute />) },
       { path: '/daily-md', element: wrap(<DailyMdRoute />) },
-      { path: '/ncm', element: wrap(<NcmRoute />) },
-      { path: '/ncm/:tab', element: wrap(<NcmRoute />) },
+      { path: '/ncm', element: wrap(<NcmRoute />), errorElement: wrap(<NcmRouteError />) },
+      { path: '/ncm/:tab', element: wrap(<NcmRoute />), errorElement: wrap(<NcmRouteError />) },
       { path: '/sfc', element: <Navigate to="/sfc/global-dashboard" replace /> },
       { path: '/sfc/:module', element: wrap(<App />) },
       { path: '/sfc/:module/:tab', element: wrap(<App />) },

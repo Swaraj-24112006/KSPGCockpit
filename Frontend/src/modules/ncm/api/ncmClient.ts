@@ -24,10 +24,26 @@ import {
 } from '../types';
 import { buildQuery, getCockpitAccessToken, NCM_API_BASE_URL, NcmApiError, ncmRequest } from './ncmRequest';
 
+function unwrapList<T>(data: unknown): T[] {
+  if (Array.isArray(data)) return data as T[];
+  if (data && typeof data === 'object') {
+    const results = (data as { results?: unknown }).results;
+    if (Array.isArray(results)) return results as T[];
+  }
+  return [];
+}
+
 export const ncmClient = {
   // Identity & PIN
   getMe: async (): Promise<NcmMeContext> => {
     const { data } = await ncmRequest<NcmMeContext>('/me/');
+    if (!data || typeof data !== 'object' || typeof data.ncm_role !== 'string') {
+      throw new NcmApiError(
+        502,
+        'Unexpected /me/ response from NCM service. Verify proxy routing for /api/v1/ncm -> port 8007.',
+        data
+      );
+    }
     return data;
   },
 
@@ -56,18 +72,18 @@ export const ncmClient = {
   // Masterdata
   listPlants: async () => {
     const { data } = await ncmRequest<PaginatedResponse<PlantSiteDto>>('/masterdata/plants/?active=true');
-    return data.results;
+    return unwrapList<PlantSiteDto>(data);
   },
 
   listLines: async () => {
     const { data } = await ncmRequest<PaginatedResponse<MinifactoryLineDto>>('/masterdata/lines/?active=true');
-    return data.results;
+    return unwrapList<MinifactoryLineDto>(data);
   },
 
   listMaterials: async (search?: string) => {
     const q = buildQuery({ active: true, search });
     const { data } = await ncmRequest<PaginatedResponse<MaterialMasterItemDto>>(`/masterdata/materials/${q}`);
-    return data.results;
+    return unwrapList<MaterialMasterItemDto>(data);
   },
 
   createMaterial: async (payload: Partial<MaterialMasterItemDto>) => {
@@ -118,7 +134,7 @@ export const ncmClient = {
     const { data } = await ncmRequest<PaginatedResponse<QuarantineLocationDto>>(
       '/masterdata/locations/?active=true'
     );
-    return data.results;
+    return unwrapList<QuarantineLocationDto>(data);
   },
 
   createLocation: async (name: string, code?: string) => {
@@ -133,7 +149,7 @@ export const ncmClient = {
     const { data } = await ncmRequest<PaginatedResponse<CategoryAgeingThresholdDto>>(
       '/masterdata/thresholds/?active=true'
     );
-    return data.results;
+    return unwrapList<CategoryAgeingThresholdDto>(data);
   },
 
   updateThreshold: async (id: number, payload: Partial<CategoryAgeingThresholdDto>) => {
@@ -149,7 +165,7 @@ export const ncmClient = {
       '/masterdata/thresholds/reset/',
       { method: 'POST', body: JSON.stringify({}) }
     );
-    return data;
+    return unwrapList<CategoryAgeingThresholdDto>(data);
   },
 
   // NCR Items & Workflow
@@ -166,7 +182,13 @@ export const ncmClient = {
   ) => {
     const q = buildQuery(params);
     const { data } = await ncmRequest<PaginatedResponse<NcmItemDto>>(`/items/${q}`);
-    return data;
+    const results = unwrapList<NcmItemDto>(data);
+    return {
+      count: typeof data?.count === 'number' ? data.count : results.length,
+      next: data?.next ?? null,
+      previous: data?.previous ?? null,
+      results,
+    };
   },
 
   getItem: async (idOrNcr: number | string) => {
@@ -344,7 +366,7 @@ export const ncmClient = {
 
   listGateEvents: async () => {
     const { data } = await ncmRequest<PaginatedResponse<GateEventDto>>('/gate/events/');
-    return data.results;
+    return unwrapList<GateEventDto>(data);
   },
 
   // Alerts, Dashboard & Polling
@@ -358,7 +380,11 @@ export const ncmClient = {
       next_cursor: string | null;
       has_more: boolean;
     }>(`/notifications/${q}`);
-    return data;
+    return {
+      results: unwrapList<NcmNotificationDto>(data),
+      next_cursor: data?.next_cursor ?? null,
+      has_more: Boolean(data?.has_more),
+    };
   },
 
   markNotificationRead: async (id: number) => {
@@ -389,7 +415,11 @@ export const ncmClient = {
       next_cursor: string | null;
       has_more: boolean;
     }>(`/events/${q}`);
-    return data;
+    return {
+      events: Array.isArray(data?.events) ? data.events : [],
+      next_cursor: data?.next_cursor ?? null,
+      has_more: Boolean(data?.has_more),
+    };
   },
 
   // Reports & Analytics

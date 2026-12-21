@@ -9,6 +9,8 @@ interface DashboardAnalyticsProps {
 
 export const DashboardAnalytics: React.FC<DashboardAnalyticsProps> = ({ analytics }) => {
   if (!analytics) return null;
+  const pareto = Array.isArray(analytics.pareto) ? analytics.pareto : [];
+  const buckets = Array.isArray(analytics.buckets) ? analytics.buckets : [];
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
@@ -18,7 +20,7 @@ export const DashboardAnalytics: React.FC<DashboardAnalyticsProps> = ({ analytic
           Defect pareto breakdown
         </div>
         <div className="space-y-2.5">
-          {analytics.pareto.slice(0, 5).map((p) => (
+          {pareto.slice(0, 5).map((p) => (
             <div key={p.defect_category} className="space-y-1">
               <div className="flex justify-between gap-2 text-xs">
                 <span className="text-ink truncate">{p.defect_category}</span>
@@ -34,7 +36,7 @@ export const DashboardAnalytics: React.FC<DashboardAnalyticsProps> = ({ analytic
               </div>
             </div>
           ))}
-          {analytics.pareto.length === 0 && (
+          {pareto.length === 0 && (
             <p className="text-xs text-ink-muted">No defect data recorded yet.</p>
           )}
         </div>
@@ -46,7 +48,7 @@ export const DashboardAnalytics: React.FC<DashboardAnalyticsProps> = ({ analytic
           Quarantine ageing buckets
         </div>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-          {analytics.buckets.map((b) => (
+          {buckets.map((b) => (
             <div
               key={b.key}
               className="bg-sunken border border-line rounded-md p-3"

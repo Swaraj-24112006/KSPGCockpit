@@ -95,8 +95,8 @@ export const NcmApiProvider: React.FC<{
       ncmClient.listItems({ page_size: 200, ordering: '-created_at' }),
       ncmClient.getDashboardStats(),
     ]);
-    setItems(itemsPage.results);
-    setStats(statsData);
+    setItems(Array.isArray(itemsPage?.results) ? itemsPage.results : []);
+    setStats(statsData && typeof statsData === 'object' ? statsData : null);
   }, []);
 
   const refreshMasterdata = useCallback(async () => {
@@ -108,20 +108,21 @@ export const NcmApiProvider: React.FC<{
         ncmClient.listLocations(),
         ncmClient.listThresholds(),
       ]);
-    setPlants(plantsRes);
-    setLines(linesRes);
-    setMaterials(materialsRes);
-    setLocations(locationsRes);
-    setThresholds(thresholdsRes);
+    setPlants(Array.isArray(plantsRes) ? plantsRes : []);
+    setLines(Array.isArray(linesRes) ? linesRes : []);
+    setMaterials(Array.isArray(materialsRes) ? materialsRes : []);
+    setLocations(Array.isArray(locationsRes) ? locationsRes : []);
+    setThresholds(Array.isArray(thresholdsRes) ? thresholdsRes : []);
   }, []);
 
   const refreshNotifications = useCallback(async () => {
     const page = await ncmClient.listNotifications();
-    setNotifications(page.results);
-    if (page.next_cursor) {
+    const safeResults = Array.isArray(page?.results) ? page.results : [];
+    setNotifications(safeResults);
+    if (page?.next_cursor) {
       notifCursorRef.current = page.next_cursor;
-    } else if (page.results.length > 0) {
-      notifCursorRef.current = page.results[0].created_at;
+    } else if (safeResults.length > 0) {
+      notifCursorRef.current = safeResults[0].created_at;
     }
   }, []);
 
@@ -174,25 +175,28 @@ export const NcmApiProvider: React.FC<{
           ncmClient.listNotifications(notifCursorRef.current),
         ]);
 
-        if (eventsRes.next_cursor) {
+        const safeEvents = Array.isArray(eventsRes?.events) ? eventsRes.events : [];
+        if (eventsRes?.next_cursor) {
           eventCursorRef.current = eventsRes.next_cursor;
         }
-        if (eventsRes.events.length > 0) {
+        if (safeEvents.length > 0) {
           await refreshItemsAndStats();
         }
 
-        if (notifsRes.next_cursor) {
+        const safeNotifs = Array.isArray(notifsRes?.results) ? notifsRes.results : [];
+        if (notifsRes?.next_cursor) {
           notifCursorRef.current = notifsRes.next_cursor;
         }
-        if (notifsRes.results.length > 0) {
+        if (safeNotifs.length > 0) {
           setNotifications((prev) => {
-            const seen = new Set(prev.map((n) => n.id));
-            const fresh = notifsRes.results.filter((n) => !seen.has(n.id));
-            if (fresh.length === 0) return prev;
+            const safePrev = Array.isArray(prev) ? prev : [];
+            const seen = new Set(safePrev.map((n) => n.id));
+            const fresh = safeNotifs.filter((n) => !seen.has(n.id));
+            if (fresh.length === 0) return safePrev;
             if (fresh.some((n) => n.severity === 'Critical')) {
               soundManager.playQcAlertChime();
             }
-            return [...fresh, ...prev];
+            return [...fresh, ...safePrev];
           });
         }
         setLastPolledAt(new Date().toISOString());
@@ -207,17 +211,21 @@ export const NcmApiProvider: React.FC<{
   const markNotificationRead = useCallback(async (id: number) => {
     await ncmClient.markNotificationRead(id);
     setNotifications((prev) =>
-      prev.map((n) => (n.id === id ? { ...n, is_read: true } : n))
+      (Array.isArray(prev) ? prev : []).map((n) =>
+        n.id === id ? { ...n, is_read: true } : n
+      )
     );
   }, []);
 
   const markAllNotificationsRead = useCallback(async () => {
     await ncmClient.markAllNotificationsRead();
-    setNotifications((prev) => prev.map((n) => ({ ...n, is_read: true })));
+    setNotifications((prev) =>
+      (Array.isArray(prev) ? prev : []).map((n) => ({ ...n, is_read: true }))
+    );
   }, []);
 
   const unreadCount = useMemo(
-    () => notifications.filter((n) => !n.is_read).length,
+    () => (Array.isArray(notifications) ? notifications : []).filter((n) => !n.is_read).length,
     [notifications]
   );
 
