@@ -172,6 +172,7 @@ class UserModuleRole(models.Model):
         ('mps', 'MPS Supply Chain & Inventory'),
         ('checklist', 'Checklist Daily Work Management'),
         ('daily_md', 'Daily MD Report & RMPM'),
+        ('ncm', 'NCM Quarantine & Quality Control'),
     ]
     ROLE_CHOICES = [
         ('initiator', 'Initiator / Operator'),
@@ -185,8 +186,19 @@ class UserModuleRole(models.Model):
         ('production', 'Production & Shop Floor'),
         ('management', 'Plant Management'),
         ('operator', 'Operator / Dashboard Viewer'),
+        ('team_leader', 'Team Leader (Shift Entry)'),
+        ('shift_supervisor', 'Shift Supervisor'),
+        ('production_coordinator', 'Production Coordinator'),
         ('mf_manager', 'Mini-Factory Manager'),
+        ('demand_planner', 'Production & Demand Planner'),
+        ('plant_head', 'Plant Head'),
+        ('operation_head', 'Operation Head'),
         ('medical_officer', 'Medical Officer (OHC)'),
+        ('qa_lead', 'NCM QA Lead'),
+        ('line_operator', 'NCM Line Operator'),
+        ('mfg_engineer', 'NCM Manufacturing Engineer'),
+        ('design_engineer', 'NCM Design Engineer'),
+        ('plant_manager', 'NCM Plant Manager'),
         ('none', 'No Access Required'),
     ]
     MINI_FACTORY_CHOICES = [

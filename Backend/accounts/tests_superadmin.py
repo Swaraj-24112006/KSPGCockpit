@@ -1182,5 +1182,78 @@ class Phase8RealShapedUsersProtectionTests(TestCase):
             )
         )
 
+    def test_daily_md_expanded_roles_create_edit_and_assign(self):
+        """
+        Verify expanded 12-view Daily MD Report roles:
+        - Listed in /rbac-metadata/
+        - Assignable via Create, Edit (PATCH), and assign-module-role
+        - Included in summary breakdown without breaking legacy roles
+        """
+        self.client.force_authenticate(user=self.superadmin)
+
+        res_meta = self.client.get('/api/v1/auth/superadmin/rbac-metadata/')
+        self.assertEqual(res_meta.status_code, 200)
+        mod_map = get_field(res_meta.json()['data'], 'module_roles_map', 'moduleRolesMap')
+        dm_roles = get_field(mod_map, 'daily_md', 'dailyMd')
+        expected_roles = [
+            'operator',
+            'team_leader',
+            'shift_supervisor',
+            'production_coordinator',
+            'mf_manager',
+            'demand_planner',
+            'plant_head',
+            'operation_head',
+            'coordinator',
+            'none',
+        ]
+        self.assertEqual(dm_roles, expected_roles)
+
+        for idx, role_val in enumerate([r for r in expected_roles if r != 'none']):
+            res_c = self.client.post(
+                '/api/v1/auth/superadmin/users/',
+                data={
+                    'username': f'dm_{role_val}_user',
+                    'employee_id': f'EMP-DM-{idx + 1:02d}',
+                    'password': 'Password@123',
+                    'daily_md_role': role_val,
+                },
+                format='json',
+            )
+            self.assertEqual(res_c.status_code, 201, res_c.content.decode())
+            mod_roles = get_field(res_c.json()['data'], 'module_roles', 'moduleRoles')
+            self.assertTrue(
+                any(
+                    get_field(r, 'module_code', 'moduleCode') == 'daily_md'
+                    and get_field(r, 'role_name', 'roleName') == role_val
+                    for r in mod_roles
+                )
+            )
+
+        tl_user = CustomUser.objects.get(username='dm_team_leader_user')
+        res_assign = self.client.post(
+            f'/api/v1/auth/superadmin/users/{tl_user.id}/assign-module-role/',
+            data={'module_code': 'daily_md', 'role_name': 'shift_supervisor', 'mini_factory': 'M/C'},
+            format='json',
+        )
+        self.assertEqual(res_assign.status_code, 200)
+        assign_roles = get_field(res_assign.json()['data'], 'module_roles', 'moduleRoles')
+        self.assertTrue(
+            any(
+                get_field(r, 'module_code', 'moduleCode') == 'daily_md'
+                and get_field(r, 'role_name', 'roleName') == 'shift_supervisor'
+                and get_field(r, 'mini_factory', 'miniFactory') == 'M/C'
+                for r in assign_roles
+            )
+        )
+
+        res_sum = self.client.get('/api/v1/auth/superadmin/summary/')
+        self.assertEqual(res_sum.status_code, 200)
+        mod_sum = get_field(res_sum.json()['data'], 'module_roles_summary', 'moduleRolesSummary')
+        dm_sum = get_field(mod_sum, 'daily_md', 'dailyMd')
+        self.assertEqual(get_field(dm_sum, 'shift_supervisor', 'shiftSupervisor'), 2)
+        self.assertEqual(get_field(dm_sum, 'plant_head', 'plantHead'), 1)
+
+
 
 

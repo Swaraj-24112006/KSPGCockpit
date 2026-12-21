@@ -3,6 +3,7 @@ import type React from 'react';
 import {
   MPS_ROLE_DEFINITIONS,
   DAILY_MD_ROLE_DEFINITIONS,
+  NCM_ROLE_DEFINITIONS,
   getModuleFriendlyName,
 } from '../../lib/rbac';
 import { superAdminApi } from './api';
@@ -23,7 +24,9 @@ export function useSuperAdminModuleActions(s: SuperAdminState) {
     setUpdatingChecklistUserId, setChecklistSuccessToast,
     setSelectedUserForDailyMd, setNewDailyMdRole, setNewDailyMdMf, setShowDailyMdModal,
     setUpdatingDailyMdUserId,
-    fetchUsers, fetchMpsUsers, fetchChecklistUsers, fetchDailyMdUsers, fetchSummary,
+    setSelectedUserForNcm, setNewNcmRole, setNewNcmMf, setShowNcmModal,
+    setUpdatingNcmUserId,
+    fetchUsers, fetchMpsUsers, fetchChecklistUsers, fetchDailyMdUsers, fetchNcmUsers, fetchSummary,
   } = s;
 
   const handleAssignModuleRole = async (e: React.FormEvent) => {
@@ -45,6 +48,7 @@ export function useSuperAdminModuleActions(s: SuperAdminState) {
       fetchMpsUsers();
       fetchChecklistUsers();
       fetchDailyMdUsers();
+      fetchNcmUsers();
       fetchSummary();
     } catch (err: any) {
       toast.error(err?.message || 'Failed to assign module role.');
@@ -161,6 +165,41 @@ export function useSuperAdminModuleActions(s: SuperAdminState) {
     }
   };
 
+  const openNcmModal = (user: UserRow) => {
+    setSelectedUserForNcm(user);
+    const ncmEntry = user.module_roles?.find((r) => r.module_code === 'ncm');
+    const existing = ncmEntry?.role_name || 'none';
+    setNewNcmRole(existing !== 'none' ? existing : 'line_operator');
+    setNewNcmMf(ncmEntry?.mini_factory || user.mini_factory || 'MF1');
+    setShowNcmModal(true);
+  };
+
+  const handleAssignNcmRole = async (user: UserRow, roleName: string, miniFactory?: string) => {
+    setUpdatingNcmUserId(user.id);
+    try {
+      const res = await superAdminApi.assignModuleRole(user.id, {
+        module_code: 'ncm',
+        role_name: roleName,
+        mini_factory: miniFactory || user.mini_factory || 'MF1',
+      });
+      setShowNcmModal(false);
+      const roleLabel =
+        NCM_ROLE_DEFINITIONS.find((r) => r.id === roleName)?.label ||
+        (roleName === 'none' ? 'No Access' : roleName);
+      toast.success(`Assigned ${roleLabel} to ${user.full_name || user.username}`);
+      if (selectedUser?.id === user.id && res.data) {
+        setSelectedUser(res.data);
+      }
+      fetchNcmUsers();
+      fetchUsers();
+      fetchSummary();
+    } catch (err: any) {
+      toast.error(err?.message || 'Failed to update NCM role.');
+    } finally {
+      setUpdatingNcmUserId(null);
+    }
+  };
+
   const openRoleModal = (user: UserRow, defaultModule: string = 'kaizen') => {
     setSelectedUser(user);
     const allowed = getAllowedRolesForModule(defaultModule);
@@ -184,6 +223,8 @@ export function useSuperAdminModuleActions(s: SuperAdminState) {
     handleAssignChecklistRole,
     openDailyMdModal,
     handleAssignDailyMdRole,
+    openNcmModal,
+    handleAssignNcmRole,
     openRoleModal,
   };
 }

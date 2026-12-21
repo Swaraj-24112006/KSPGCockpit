@@ -1,0 +1,33 @@
+# Keep Frontend in its own separate repository
+Frontend/
+
+# Environment & Secrets
+.env
+.env*
+!.env.example
+
+# Python / Django
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.Python
+.venv/
+venv/
+env/
+
+# Tests & Coverage
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Databases & Runtime Media
+*.sqlite3
+db.sqlite3*
+staticfiles/
+media/
+
+# Logs & OS files
+*.log
+.DS_Store
+Thumbs.db

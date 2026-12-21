@@ -15,6 +15,8 @@ import { SuperAdminMpsTab } from './SuperAdminMpsTab';
 import { SuperAdminChecklistTab } from './SuperAdminChecklistTab';
 import { SuperAdminDailyMdTab } from './SuperAdminDailyMdTab';
 import { SuperAdminDailyMdRoleModal } from './SuperAdminDailyMdRoleModal';
+import { SuperAdminNcmTab } from './SuperAdminNcmTab';
+import { SuperAdminNcmRoleModal } from './SuperAdminNcmRoleModal';
 import { SuperAdminRolesTab } from './SuperAdminRolesTab';
 import { SuperAdminAuditTab } from './SuperAdminAuditTab';
 import { SuperAdminCreateUserModal } from './SuperAdminCreateUserModal';
@@ -33,6 +35,7 @@ interface SuperAdminDashboardProps {
   onNavigateToChecklist?: () => void;
   onNavigateToFord?: () => void;
   onNavigateToDailyMd?: () => void;
+  onNavigateToNcm?: () => void;
 }
 
 export default function SuperAdminDashboard({
@@ -42,6 +45,7 @@ export default function SuperAdminDashboard({
   onNavigateToMps,
   onNavigateToChecklist,
   onNavigateToDailyMd,
+  onNavigateToNcm,
 }: SuperAdminDashboardProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const s = useSuperAdminState();
@@ -108,6 +112,7 @@ export default function SuperAdminDashboard({
                 openMpsModal={modActions.openMpsModal}
                 openChecklistModal={modActions.openChecklistModal}
                 openDailyMdModal={modActions.openDailyMdModal}
+                openNcmModal={modActions.openNcmModal}
                 openMiniFactoryModal={userActions.openMiniFactoryModal}
                 openRoleModal={modActions.openRoleModal}
                 openEditModal={userActions.openEditModal}
@@ -182,6 +187,28 @@ export default function SuperAdminDashboard({
               onQuickAssign={(u, roleName, mf) => modActions.handleAssignDailyMdRole(u, roleName, mf)}
               onOpenModal={modActions.openDailyMdModal}
               onLaunchDailyMd={onNavigateToDailyMd}
+            />
+          )}
+
+          {s.activeTab === 'ncm' && (
+            <SuperAdminNcmTab
+              summary={s.summary}
+              users={s.ncmUsers}
+              totalCount={s.totalNcmUsersCount}
+              loading={s.loadingNcmUsers}
+              error={s.ncmUsersError}
+              page={s.ncmPage}
+              pageSize={s.ncmPageSize}
+              searchQuery={s.ncmSearchQuery}
+              filterRole={s.filterNcmRole}
+              updatingUserId={s.updatingNcmUserId}
+              onSearchChange={s.setNcmSearchQuery}
+              onFilterRoleChange={s.setFilterNcmRole}
+              onPageChange={s.setNcmPage}
+              onRetry={() => s.fetchNcmUsers()}
+              onQuickAssign={(u, roleName, mf) => modActions.handleAssignNcmRole(u, roleName, mf)}
+              onOpenModal={modActions.openNcmModal}
+              onLaunchNcm={onNavigateToNcm}
             />
           )}
 
@@ -265,6 +292,7 @@ export default function SuperAdminDashboard({
         openMpsModal={modActions.openMpsModal}
         openChecklistModal={modActions.openChecklistModal}
         openDailyMdModal={modActions.openDailyMdModal}
+        openNcmModal={modActions.openNcmModal}
         openRoleModal={modActions.openRoleModal}
         handleResetTempPassword={userActions.handleResetTempPassword}
         openStatusConfirmModal={userActions.openStatusConfirmModal}
@@ -305,6 +333,22 @@ export default function SuperAdminDashboard({
         onConfirm={() => {
           if (s.selectedUserForDailyMd) {
             modActions.handleAssignDailyMdRole(s.selectedUserForDailyMd, s.newDailyMdRole, s.newDailyMdMf);
+          }
+        }}
+      />
+
+      <SuperAdminNcmRoleModal
+        open={s.showNcmModal}
+        user={s.selectedUserForNcm}
+        selectedRole={s.newNcmRole}
+        selectedMf={s.newNcmMf}
+        saving={s.updatingNcmUserId === s.selectedUserForNcm?.id}
+        onSelectRole={s.setNewNcmRole}
+        onSelectMf={s.setNewNcmMf}
+        onClose={() => s.setShowNcmModal(false)}
+        onConfirm={() => {
+          if (s.selectedUserForNcm) {
+            modActions.handleAssignNcmRole(s.selectedUserForNcm, s.newNcmRole, s.newNcmMf);
           }
         }}
       />

@@ -4,6 +4,7 @@ import {
   Package,
   ClipboardCheck,
   BarChart3,
+  ShieldAlert,
   ShieldCheck,
   History,
   ChevronLeft,
@@ -14,7 +15,7 @@ import {
 import { cx } from '../../lib/cx';
 import { Button } from '../../ui';
 
-export type SuperAdminTab = 'users' | 'mps' | 'checklist' | 'daily_md' | 'roles' | 'audit';
+export type SuperAdminTab = 'users' | 'mps' | 'checklist' | 'daily_md' | 'ncm' | 'roles' | 'audit';
 
 interface SuperAdminSidebarProps {
   activeTab: SuperAdminTab;
@@ -36,6 +37,7 @@ const NAV_ITEMS: Array<{
   { id: 'mps', label: 'MPS supply chain', section: 'Module governance', icon: Package },
   { id: 'checklist', label: 'Checklist DWM', section: 'Module governance', icon: ClipboardCheck },
   { id: 'daily_md', label: 'Daily MD report', section: 'Module governance', icon: BarChart3 },
+  { id: 'ncm', label: 'NCM quarantine', section: 'Module governance', icon: ShieldAlert },
   { id: 'audit', label: 'Audit & security trail', section: 'Compliance', icon: History },
 ];
 

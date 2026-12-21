@@ -16,6 +16,7 @@ interface SuperAdminUsersTableProps {
   openMpsModal: (user: UserRow) => void;
   openChecklistModal: (user: UserRow) => void;
   openDailyMdModal: (user: UserRow) => void;
+  openNcmModal: (user: UserRow) => void;
   openMiniFactoryModal: (user: UserRow) => void;
   openRoleModal: (user: UserRow, defaultModule?: string) => void;
   openEditModal: (user: UserRow) => void;
@@ -65,6 +66,7 @@ export function SuperAdminUsersTable(props: SuperAdminUsersTableProps) {
                 openMpsModal={rowProps.openMpsModal}
                 openChecklistModal={rowProps.openChecklistModal}
                 openDailyMdModal={rowProps.openDailyMdModal}
+                openNcmModal={rowProps.openNcmModal}
                 openMiniFactoryModal={rowProps.openMiniFactoryModal}
                 openRoleModal={rowProps.openRoleModal}
                 openEditModal={rowProps.openEditModal}

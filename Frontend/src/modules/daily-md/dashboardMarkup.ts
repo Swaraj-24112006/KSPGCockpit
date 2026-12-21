@@ -1,92 +1,164 @@
 export const DASHBOARD_MARKUP = `
-  <!-- 1. COMPACT ZERO-WASTE TOP COMMAND BAR -->
-  <header class="topbar">
-    <div class="topbar-row1">
-      <div class="brand-box">
-        <span class="brand-badge">EXECUTIVE</span>
-        <div>
-          <div class="brand-title">Executive Production Summary II &amp; RMPM</div>
-          <div class="brand-sub" id="hdr-sub-meta">Loading Production Plan, Demand, Actuals &amp; RMPM...</div>
+  <!-- 1. UNIFIED LEFT-HAND SIDEBAR APP SHELL -->
+  <div class="app-shell" id="app-shell">
+    <div class="sidebar-backdrop" onclick="closeMobileSidebar()"></div>
+
+    <aside class="app-sidebar" id="app-sidebar">
+      <div class="sidebar-header">
+        <div class="brand-box">
+          <span class="brand-badge" id="hdr-role-badge">EXECUTIVE</span>
+          <div style="min-width:0;">
+            <div class="brand-title">Production MIS</div>
+            <div class="brand-sub">Executive Summary II &amp; RMPM</div>
+          </div>
+        </div>
+        <button type="button" class="sidebar-toggle-btn" onclick="toggleSidebar()" title="Collapse Sidebar" aria-label="Collapse Sidebar">‹</button>
+      </div>
+
+      <div class="sidebar-user-card" id="user-identity-pill" style="display:none;">
+        <div class="sidebar-user-top">
+          <span class="sidebar-user-name" id="hdr-user-name">--</span>
+        </div>
+        <div class="sidebar-user-meta">
+          <span class="user-scope-tag" id="hdr-user-scope">--</span>
         </div>
       </div>
 
-      <div class="controls-bar">
-        <div class="period-nav-box" title="Navigate to any Year &amp; Month Database">
-          <label for="sel-db-year">Year:</label>
-          <select id="sel-db-year" onchange="onDbYearChange(this.value)"></select>
-          <label for="sel-db-month" style="margin-left:3px;">Month:</label>
-          <select id="sel-db-month" onchange="onDbPeriodChange(this.value)"></select>
+      <div class="sidebar-scroll">
+        <div class="sidebar-group">
+          <div class="sidebar-group-lbl">Navigation</div>
+          <nav class="nav-tabs" id="main-nav-tabs" aria-label="Main navigation">
+            <button type="button" class="tab-btn active" data-tab="daily-exec" onclick="switchTab('daily-exec', this)">1. Daily Executive Update</button>
+            <button type="button" class="tab-btn" data-tab="exec2" onclick="switchTab('exec2', this)">2. Executive Summary II</button>
+            <button type="button" class="tab-btn" data-tab="parts" onclick="switchTab('parts', this)">3. Product Plan vs Actual</button>
+            <button type="button" class="tab-btn" data-tab="4m" onclick="switchTab('4m', this)">4. 4M &amp; Escalation Register</button>
+            <button type="button" class="tab-btn" data-tab="rmpm" onclick="switchTab('rmpm', this)">5. RMPM Monitoring</button>
+            <div class="inline-subtabs" id="rmpm-inline-subtabs">
+              <button type="button" class="subtab-btn active" id="btn-sub-crit" onclick="switchRMPMSubtab('crit', this)">4A. Critical RMPM</button>
+              <button type="button" class="subtab-btn" id="btn-sub-other" onclick="switchRMPMSubtab('other', this)">4B. Other, Solean &amp; Hyundai</button>
+            </div>
+            <button type="button" class="tab-btn" data-tab="crm" onclick="switchTab('crm', this)">6. CRM Weekly Rollover</button>
+            <button type="button" class="tab-btn" data-tab="manpower" onclick="switchTab('manpower', this)">7. Manpower &amp; Absenteeism</button>
+            <button type="button" class="tab-btn" data-tab="missing-price" id="btn-tab-missing-price" onclick="switchTab('missing-price', this)">8. Missing Price Exception</button>
+            <button type="button" class="tab-btn" data-tab="team-leader" onclick="switchTab('team-leader', this)">9. Team Leader Shift Entry</button>
+            <button type="button" class="tab-btn" data-tab="workflow" id="btn-tab-workflow" onclick="switchTab('workflow', this)">10. Approval &amp; Escalation Hub</button>
+            <button type="button" class="tab-btn" data-tab="users" id="btn-tab-users" onclick="switchTab('users', this)">11. Users &amp; Roles</button>
+            <button type="button" class="tab-btn" data-tab="data-hub" id="btn-tab-data-hub" onclick="switchTab('data-hub', this)">12. Data Entry &amp; Uploads</button>
+          </nav>
         </div>
 
-        <div class="date-selector-box">
-          <label for="sel-top-date">Date:</label>
-          <select id="sel-top-date" onchange="onTopDateChange(this.value)"></select>
+        <div class="sidebar-divider"></div>
+
+        <div class="sidebar-group">
+          <div class="sidebar-group-lbl">Data &amp; Tools</div>
+          <div class="sidebar-actions-stack">
+            <button type="button" class="tool-btn folder-btn exec-only-ctrl" id="btn-top-input-folder" onclick="openInputFolderModal()" title="Upload Input Folder &amp; Navigate Monthly Databases">Input Folder &amp; Monthly DB</button>
+            <button type="button" class="tool-btn snap-btn exec-only-ctrl ppt-snap-ctrl" onclick="downloadActiveSnapshot()" title="Download High-Res Executive PNG for MD">MD Snapshot</button>
+            <div class="sidebar-actions-grid">
+              <button type="button" class="tool-btn exec-only-ctrl" id="btn-kpi-toggle" onclick="toggleKPIRibbon()">Show KPIs</button>
+              <button type="button" class="tool-btn exec-only-ctrl" onclick="resetFilters()" title="Reset Filters">Reset</button>
+              <button type="button" class="tool-btn drill-btn exec-only-ctrl" onclick="drillDownAction()" title="Drill Down">↓ Drill Down</button>
+              <button type="button" class="tool-btn drill-btn exec-only-ctrl" onclick="drillUpAction()" title="Drill Up">↑ Drill Up</button>
+              <button type="button" class="tool-btn exec-only-ctrl" onclick="collapseExpandAllPanels(true)" title="Collapse All">Collapse ▲</button>
+              <button type="button" class="tool-btn exec-only-ctrl" onclick="collapseExpandAllPanels(false)" title="Expand All">Expand ▼</button>
+              <button type="button" class="tool-btn exec-only-ctrl" id="btn-hl" onclick="toggleRedHighlighter()" title="Red Row Highlighter">Highlight</button>
+              <button type="button" class="tool-btn" id="btn-theme" onclick="toggleTheme()" title="Toggle Theme">Theme</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <div class="app-main">
+      <header class="app-content-bar">
+        <div class="app-content-bar-left">
+          <button type="button" class="sidebar-toggle-btn" onclick="toggleSidebar()" title="Toggle Navigation Sidebar" aria-label="Toggle Navigation Sidebar">☰</button>
+          <div style="min-width:0;">
+            <div class="active-view-title" id="active-view-title">Daily Executive Update</div>
+            <div class="brand-sub" id="hdr-sub-meta">Loading Production Plan, Demand, Actuals &amp; RMPM...</div>
+          </div>
+        </div>
+        <div class="app-content-bar-right">
+          <button type="button" class="tool-btn exec-only-ctrl" onclick="toggleTheme()" title="Toggle Light / Dark Mode">◐ Theme</button>
+          <button type="button" class="tool-btn snap-btn exec-only-ctrl ppt-snap-ctrl" onclick="downloadActiveSnapshot()" title="Download High-Res Executive PNG for MD">MD Snapshot</button>
+        </div>
+      </header>
+
+      <!-- PERSISTENT TOP FILTERS & PERIOD BAR (visible across all views without opening sidebar) -->
+      <div class="top-filters-bar exec-only-ctrl" id="top-filters-bar">
+        <div class="tfb-item">
+          <label class="ctrl-lbl" for="sel-db-year">Year</label>
+          <select id="sel-db-year" class="slicer" style="min-width:68px;" onchange="onDbYearChange(this.value)"></select>
+        </div>
+        <div class="tfb-item">
+          <label class="ctrl-lbl" for="sel-db-month">Month</label>
+          <select id="sel-db-month" class="slicer" style="min-width:118px;" onchange="onDbPeriodChange(this.value)"></select>
+        </div>
+        <div class="tfb-item">
+          <label class="ctrl-lbl" for="sel-top-date">Report Date</label>
+          <select id="sel-top-date" class="slicer" style="min-width:146px;" onchange="onTopDateChange(this.value)"></select>
         </div>
 
-        <span class="ctrl-lbl">MF:</span>
-        <select id="sel-mf" class="slicer" onchange="onFilterChange()">
-          <option value="ALL">All MF</option>
-        </select>
+        <div class="tfb-range-group" id="date-range-box">
+          <div class="tfb-item">
+            <label for="inp-range-start">Start</label>
+            <input type="date" id="inp-range-start" class="date-range-input" onchange="onDateRangeChange()" />
+          </div>
+          <div class="tfb-item">
+            <label for="inp-range-end">End</label>
+            <input type="date" id="inp-range-end" class="date-range-input" onchange="onDateRangeChange()" />
+          </div>
+          <div class="tfb-presets">
+            <button type="button" class="range-preset-btn active" id="btn-rng-mtd" onclick="setDateRangePreset('MTD')">MTD</button>
+            <button type="button" class="range-preset-btn" id="btn-rng-l7d" onclick="setDateRangePreset('L7D')">L7D</button>
+            <button type="button" class="range-preset-btn" id="btn-rng-l14d" onclick="setDateRangePreset('L14D')">L14D</button>
+            <button type="button" class="range-preset-btn" id="btn-rng-all" onclick="setDateRangePreset('ALL')">All</button>
+          </div>
+          <span class="tfb-range-badge" id="date-range-badge">MTD</span>
+        </div>
 
-        <span class="ctrl-lbl">Line:</span>
-        <select id="sel-line" class="slicer" onchange="onFilterChange()">
-          <option value="ALL">All Lines</option>
-        </select>
-
-        <span class="ctrl-lbl">Plan:</span>
-        <select id="sel-plan-mode" class="slicer" onchange="onFilterChange()">
-          <option value="BOTH">Both (Prod + Prorata)</option>
-          <option value="PROD">Production Plan</option>
-          <option value="PRORATA">Prorata Plan</option>
-        </select>
-
-        <span class="ctrl-lbl">Target Src:</span>
-        <select id="sel-target-src" class="slicer" onchange="onFilterChange()" title="Reference sheet for Production Plan vs Actual (Production Plan.xlsx)">
-          <option value="SHEET" selected>Prod Plan Sheet</option>
-          <option value="AUTO">Auto (Prod Plan)</option>
-          <option value="CRM">CRM Rollover Only</option>
-        </select>
-
-        <span class="ctrl-lbl">Scale:</span>
-        <select id="sel-scale" class="slicer" onchange="onFilterChange()">
-          <option value="M">mINR</option>
-          <option value="L">₹ Lakhs</option>
-          <option value="CR">₹ Cr</option>
-          <option value="RAW">Exact</option>
-        </select>
-
-        <button class="tool-btn folder-btn" onclick="openInputFolderModal()" title="Upload Input Folder &amp; Navigate Monthly Databases">📂 Input Folder &amp; Monthly DB</button>
-        <button class="tool-btn snap-btn" onclick="downloadActiveSnapshot()" title="Download High-Res Executive PNG for MD">📸 MD Snapshot</button>
-        <button class="tool-btn" id="btn-kpi-toggle" onclick="toggleKPIRibbon()">👁️ KPIs</button>
-        <button class="tool-btn drill-btn" onclick="drillDownAction()" title="Drill Down">⬇ Down</button>
-        <button class="tool-btn drill-btn" onclick="drillUpAction()" title="Drill Up">⬆ Up</button>
-        <button class="tool-btn" onclick="collapseExpandAllPanels(true)" title="Collapse All">▲</button>
-        <button class="tool-btn" onclick="collapseExpandAllPanels(false)" title="Expand All">▼</button>
-        <button class="tool-btn" id="btn-hl" onclick="toggleRedHighlighter()" title="Red Row Highlighter">🖍️</button>
-        <button class="tool-btn" id="btn-theme" onclick="toggleTheme()" title="Toggle Theme">🌙</button>
-        <button class="tool-btn" onclick="resetFilters()" title="Reset Filters">↺</button>
+        <div class="tfb-item">
+          <label class="ctrl-lbl" for="sel-mf">Mini Factory</label>
+          <select id="sel-mf" class="slicer" style="min-width:86px;" onchange="onFilterChange()">
+            <option value="ALL">All MF</option>
+          </select>
+        </div>
+        <div class="tfb-item">
+          <label class="ctrl-lbl" for="sel-line">Line</label>
+          <select id="sel-line" class="slicer" style="min-width:104px;" onchange="onFilterChange()">
+            <option value="ALL">All Lines</option>
+          </select>
+        </div>
+        <div class="tfb-item">
+          <label class="ctrl-lbl" for="sel-plan-mode">Plan Mode</label>
+          <select id="sel-plan-mode" class="slicer" style="min-width:128px;" onchange="onFilterChange()">
+            <option value="BOTH">Both (Prod + Prorata)</option>
+            <option value="PROD">Production Plan</option>
+            <option value="PRORATA">Prorata Plan</option>
+          </select>
+        </div>
+        <div class="tfb-item">
+          <label class="ctrl-lbl" for="sel-target-src">Target Src</label>
+          <select id="sel-target-src" class="slicer" style="min-width:116px;" onchange="onFilterChange()" title="Reference sheet for Production Plan vs Actual (Production Plan.xlsx)">
+            <option value="SHEET" selected>Prod Plan Sheet</option>
+            <option value="AUTO">Auto (Prod Plan)</option>
+            <option value="CRM">CRM Rollover Only</option>
+          </select>
+        </div>
+        <div class="tfb-item">
+          <label class="ctrl-lbl" for="sel-scale">Scale</label>
+          <select id="sel-scale" class="slicer" style="min-width:74px;" onchange="onFilterChange()">
+            <option value="M">mINR</option>
+            <option value="L">₹ Lakhs</option>
+            <option value="CR">₹ Cr</option>
+            <option value="RAW">Exact</option>
+          </select>
+        </div>
+        <div class="tfb-actions">
+          <button type="button" class="btn-xs" onclick="resetFilters()" title="Reset all filters to default (Yesterday)">↺ Reset</button>
+        </div>
       </div>
-    </div>
 
-    <div class="topbar-row2">
-      <div class="nav-tabs">
-        <button class="tab-btn active" style="border-left:3px solid var(--orange);" onclick="switchTab('daily-exec', this)">1. Daily Executive Update</button>
-        <button class="tab-btn" onclick="switchTab('exec2', this)">2. Executive Summary II (Qty &amp; Value)</button>
-        <button class="tab-btn" onclick="switchTab('parts', this)">3. Product Plan vs Actual</button>
-        <button class="tab-btn" onclick="switchTab('4m', this)">4. 4M &amp; Escalation Register</button>
-        <button class="tab-btn rmpm-tab" onclick="switchTab('rmpm', this)">5. RMPM Monitoring</button>
-        <button class="tab-btn" style="border-left:3px solid var(--green);" onclick="switchTab('crm', this)">6. CRM Weekly Rollover Plan</button>
-        <button class="tab-btn" style="border-left:3px solid var(--cyan);" onclick="switchTab('manpower', this)">7. Manpower &amp; Absenteeism</button>
-        <button class="tab-btn" id="btn-tab-missing-price" style="border-left:3px solid var(--red);" onclick="switchTab('missing-price', this)">8. Missing Price Exception</button>
-      </div>
-
-      <div class="inline-subtabs" id="rmpm-inline-subtabs">
-        <span class="ctrl-lbl" style="color:var(--purple);">RMPM View:</span>
-        <button class="subtab-btn active" id="btn-sub-crit" onclick="switchRMPMSubtab('crit', this)">4A. Critical RMPM (Week Drill-Down)</button>
-        <button class="subtab-btn" id="btn-sub-other" onclick="switchRMPMSubtab('other', this)">4B. Other RMPM, Solean &amp; Hyundai</button>
-      </div>
-    </div>
-  </header>
 
   <!-- 2. 6-CARD EXECUTIVE KPI RIBBON -->
   <section class="kpi-ribbon hidden-kpi" id="kpi-ribbon-box">
@@ -153,6 +225,7 @@ export const DASHBOARD_MARKUP = `
               <option value="DEMAND_PRORATA">Prorata Plan (Demand.xlsx)</option>
               <option value="PROD_PLAN">Production Plan (MF1+MF2+MF3)</option>
             </select>
+            <button type="button" class="btn-popout btn-graph-pop" onclick="openChartPopout('chart-prod-combo', 'Production Trend — Plan vs Actual')">⤢ Popout Graph</button>
           </div>
         </div>
         <div class="panel-body">
@@ -228,6 +301,12 @@ export const DASHBOARD_MARKUP = `
             <span class="panel-title">Mini Factory 4M Deviation, Root Cause, Escalation &amp; Recoverability Remarks</span>
           </div>
           <div class="panel-tools">
+            <span class="ctrl-lbl">Status:</span>
+            <select id="sel-exec2-4m-status" class="slicer" onchange="set4MStatusFilter(this.value)" title="Filter 4M Issues by Open / Closed / All">
+              <option value="OPEN" selected>Open Issues</option>
+              <option value="CLOSED">Closed Issues</option>
+              <option value="ALL">All (Open + Closed)</option>
+            </select>
             <button class="btn-popout" onclick="openTablePopout('tbl-exec-4m-strip', 'Mini Factory 4M Deviation, Escalation & Recoverability')">⤢ Popout</button>
             <button class="btn-xs drill-btn" onclick="drillDownAction()">⬇ Drill Down to Products</button>
           </div>
@@ -273,6 +352,21 @@ export const DASHBOARD_MARKUP = `
             <button class="btn-xs" id="flt-all" onclick="setPartStatusFilter('ALL', this)">All Products</button>
             <button class="btn-xs" id="flt-gap" onclick="setPartStatusFilter('GAP', this)">Lagging (Delta &lt; 0)</button>
             <button class="btn-xs" id="flt-4m" onclick="setPartStatusFilter('LOGGED', this)">Has 4M Issue</button>
+            <select id="sel-part-delta-sort" class="slicer" onchange="onPartDeltaSortChange(this.value)" title="Select Delta Metric for Sorting">
+              <option value="delta_day_v:desc">Sort: Day Delta Val (High→Low)</option>
+              <option value="delta_day_v:asc">Sort: Day Delta Val (Low→High)</option>
+              <option value="delta_day_q:desc">Sort: Day Delta Qty (High→Low)</option>
+              <option value="delta_day_q:asc">Sort: Day Delta Qty (Low→High)</option>
+              <option value="delta_cumm_v:desc">Sort: Cumm Delta Val (High→Low)</option>
+              <option value="delta_cumm_q:asc">Sort: Cumm Delta Qty (Low→High)</option>
+            </select>
+            <select id="sel-part-topn" class="slicer" onchange="onPartTopNChange(this.value)" title="Select Top N Delta Rows">
+              <option value="ALL">All Rows</option>
+              <option value="5">Top 5 Delta</option>
+              <option value="8">Top 8 Delta</option>
+              <option value="10">Top 10 Delta</option>
+              <option value="15">Top 15 Delta</option>
+            </select>
             <div style="position:relative;display:inline-block;">
               <button class="btn-xs" id="btn-parts-col-picker" onclick="togglePartsColPicker(event)" title="Show / Hide Columns">⚙️ Columns ▾</button>
               <div id="parts-col-picker-menu" style="display:none;position:fixed;z-index:999;background:var(--bg-panel);border:1.5px solid var(--blue);border-radius:6px;padding:8px 10px;box-shadow:0 12px 30px rgba(0,0,0,0.35);min-width:210px;max-height:340px;overflow-y:auto;"></div>
@@ -303,6 +397,9 @@ export const DASHBOARD_MARKUP = `
               <span class="collapse-icon">▾</span>
               <span class="panel-title">4M Root Cause Split (Man / Machine / Material / Method)</span>
             </div>
+            <div class="panel-tools">
+              <button type="button" class="btn-popout btn-graph-pop" onclick="openChartPopout('chart-4m-split', '4M Root Cause Split')">⤢ Graph</button>
+            </div>
           </div>
           <div class="panel-body">
             <div id="chart-4m-split" style="height:155px;"></div>
@@ -314,6 +411,9 @@ export const DASHBOARD_MARKUP = `
             <div class="panel-title-wrap" onclick="togglePanel('pnl-combined-mf-delta')">
               <span class="collapse-icon">▾</span>
               <span class="panel-title">Combined MiniFactories Cumulative Delta (Qty &amp; Value)</span>
+            </div>
+            <div class="panel-tools">
+              <button type="button" class="btn-popout btn-graph-pop" onclick="openChartPopout('chart-combined-mf-delta', 'Combined MiniFactories Cumulative Delta')">⤢ Graph</button>
             </div>
           </div>
           <div class="panel-body">
@@ -329,6 +429,7 @@ export const DASHBOARD_MARKUP = `
             <span class="panel-title">All Logged 4M Deviation &amp; Escalation Entries</span>
           </div>
           <div class="panel-tools">
+            <span id="m4-overdue-summary" class="m4-overdue-summary"></span>
             <button class="btn-xs drill-btn" onclick="drillUpAction()">⬆ Drill Up</button>
             <select id="sel-4m-filter" class="slicer" onchange="renderAll()">
               <option value="ALL">All 4M Categories</option>
@@ -504,10 +605,10 @@ export const DASHBOARD_MARKUP = `
         <div class="panel-header">
           <div class="panel-title-wrap" onclick="togglePanel('pnl-crm-main')">
             <span class="collapse-icon">▾</span>
-            <span class="panel-title">CRM Weekly Rollover Plan (Week 1 = CRM CB Plan; Week 2+ = Base Plan + Prior Week Delta Carryover)</span>
+            <span class="panel-title">CRM Weekly Rollover Plan (Week 1 = CRM Base Plan; Week 2+ = Base Plan + Prior Week Delta Carryover)</span>
           </div>
           <div class="panel-tools">
-            <button class="tool-btn snap-btn" id="btn-run-crm-rollover" onclick="runCrmRolloverToDb()" title="Compute CRM Weekly Rollover and store output directly in this month's database">⚡ Save CRM Rollover to DB</button>
+            <button class="tool-btn snap-btn" id="btn-run-crm-rollover" onclick="runCrmRolloverToDb()" title="Compute CRM Weekly Rollover and store output directly in this month's Monthly Database (no Excel file download)">⚡ Save CRM Rollover to DB</button>
             <span class="ctrl-lbl">Line:</span>
             <select id="sel-crm-line" class="slicer" onchange="renderCRMTab()">
               <option value="ALL">All Lines</option>
@@ -518,6 +619,7 @@ export const DASHBOARD_MARKUP = `
           </div>
         </div>
         <div class="panel-body">
+          <div id="crm-auto-status" style="display:none;margin-bottom:8px;padding:7px 10px;border-radius:7px;font-size:11px;font-weight:600;border:1px solid var(--border);background:var(--bg-subtle);color:var(--text-primary);"></div>
           <div class="table-wrap" style="max-height:72vh;">
             <table class="data-grid" id="tbl-crm-rollover">
               <thead id="th-crm-rollover"></thead>
@@ -535,7 +637,7 @@ export const DASHBOARD_MARKUP = `
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
           <span class="brand-badge" style="background:linear-gradient(135deg,#ea580c,#d97706);">DAILY EXECUTIVE UPDATE</span>
           <span style="font-size:10.5px;font-weight:700;color:var(--text-muted);" id="deu-sub-info">
-            Plan: Production Plan.xlsx • Weekly Rollover: Monthly Database • Actual: Mb51.xlsx • Click any Date bar/row to drill down to Materials
+            Plan: Production Plan.xlsx • Weekly Rollover: Stored in Monthly Database • Actual: Mb51.xlsx • Click any Date bar/row to drill down to Materials
           </span>
         </div>
 
@@ -548,13 +650,18 @@ export const DASHBOARD_MARKUP = `
           <button class="btn-xs" id="btn-crm-sync-orig" onclick="setCRMSyncMode('ORIGINAL')" title="Original CRM Weekly Rollover Plan">CRM Original</button>
           <button class="btn-xs active" id="btn-crm-sync-prod" onclick="setCRMSyncMode('PROD_SYNC')" title="Default: Sync completed/active week with Production Plan &amp; rollover delta into next week without exceeding monthly plan">Prod-Synced Rollover</button>
 
+          <span class="ctrl-lbl" style="margin-left:6px;">Window:</span>
+          <button class="btn-xs active" id="btn-deu-win-mtd" onclick="setDEUPeriodMode('MTD')">MTD</button>
+          <button class="btn-xs" id="btn-deu-win-l7d" onclick="setDEUPeriodMode('L7D')" title="Show Last 7 Days up to Selected Date">Last 7 Days (L7D)</button>
+          <button class="btn-popout" onclick="openL7DPopout()" title="Open Last 7 Days (L7D) Summary Pop-Up Window">⤢ L7D Popout</button>
+
           <span class="ctrl-lbl" style="margin-left:6px;">Display:</span>
           <button class="btn-xs active" id="btn-deu-both" onclick="setDEUViewMode('BOTH')">Both</button>
           <button class="btn-xs" id="btn-deu-graph" onclick="setDEUViewMode('GRAPH')">Graph</button>
           <button class="btn-xs" id="btn-deu-table" onclick="setDEUViewMode('TABLE')">Tabular</button>
 
-          <button class="tool-btn snap-btn" style="margin-left:6px;" onclick="downloadDailyExecSnapshotImage()" title="Download High-Res PNG Snapshot (No KPI)">📸 Daily Exec Snapshot</button>
-          <button class="tool-btn snap-btn" style="margin-left:4px;background:linear-gradient(135deg,#0f766e,#059669);border-color:#065f46;" onclick="generateExecutivePresentation()" title="Generate Executive PowerPoint Presentation">📊 Create Presentation</button>
+          <button class="tool-btn snap-btn ppt-snap-ctrl" style="margin-left:6px;" onclick="downloadDailyExecSnapshotImage()" title="Download High-Res PNG Snapshot (No KPI)">📸 Daily Exec Snapshot</button>
+          <button class="tool-btn snap-btn ppt-snap-ctrl" style="margin-left:4px;background:linear-gradient(135deg,#0f766e,#059669);border-color:#065f46;" onclick="generateExecutivePresentation()" title="Generate Executive PowerPoint Presentation">📊 Create Presentation</button>
         </div>
       </div>
 
@@ -564,8 +671,9 @@ export const DASHBOARD_MARKUP = `
             <div class="deu-card-hdr">
               <div style="display:flex;align-items:center;"><span class="deu-num-badge">1A</span><span>Plant Level — Cumulative Plan, Actual &amp; Delta</span></div>
               <div class="panel-tools">
+                <button class="btn-popout btn-graph-pop" onclick="openChartPopout('chart-deu-plant', '1A. Plant Level — Cumulative Plan, Actual & Delta')">⤢ Graph</button>
                 <button class="btn-popout" onclick="openDateMaterialPopout()" title="Drill Down on Selected Date wrt Material">🔍 Date → Material</button>
-                <button class="btn-popout" onclick="openTablePopout('tbl-deu-plant', '1. Plant Level — Date-Wise Plan vs Actual')">⤢ Popout</button>
+                <button class="btn-popout" onclick="openTablePopout('tbl-deu-plant', '1. Plant Level — Date-Wise Plan vs Actual')">⤢ Table</button>
                 <button class="btn-xs" onclick="exportTableCSV('tbl-deu-plant', 'Daily_Exec_Plant_Level.csv')">CSV</button>
               </div>
             </div>
@@ -576,6 +684,7 @@ export const DASHBOARD_MARKUP = `
             <div class="deu-card-hdr">
               <div style="display:flex;align-items:center;"><span class="deu-num-badge" style="background:#0284c7;">1B</span><span>Plant Level — Daily Plan vs Actual</span></div>
               <div class="panel-tools">
+                <button class="btn-popout btn-graph-pop" onclick="openChartPopout('chart-deu-plant-daily', '1B. Plant Level — Daily Plan vs Actual')">⤢ Graph</button>
                 <button class="btn-popout" onclick="openDateMaterialPopout()" title="Drill Down on Selected Date wrt Material">🔍 Date → Material</button>
               </div>
             </div>
@@ -603,7 +712,8 @@ export const DASHBOARD_MARKUP = `
           <div class="deu-card-hdr">
             <div style="display:flex;align-items:center;"><span class="deu-num-badge">2</span>Week-Wise CRM Rollover Gantt (Base + Rollover vs Actual)</div>
             <div class="panel-tools">
-              <button class="btn-popout" onclick="openTablePopout('tbl-deu-week', '2. Week-Wise CRM Rollover Plan vs Actual')">⤢ Popout</button>
+              <button class="btn-popout btn-graph-pop" onclick="openChartPopout('chart-deu-week', '2. Week-Wise CRM Rollover Gantt')">⤢ Graph</button>
+              <button class="btn-popout" onclick="openTablePopout('tbl-deu-week', '2. Week-Wise CRM Rollover Plan vs Actual')">⤢ Table</button>
               <button class="btn-xs" onclick="exportTableCSV('tbl-deu-week', 'Daily_Exec_Week_Wise_Rollover.csv')">CSV</button>
             </div>
           </div>
@@ -637,6 +747,7 @@ export const DASHBOARD_MARKUP = `
           <div class="deu-card-hdr">
             <div style="display:flex;align-items:center;gap:6px;"><span class="deu-num-badge" style="background:#1d4ed8;">M1</span><span>MF1 — Date-Wise Plan vs Actual</span><span class="pill blue" id="badge-deu-M1">--</span></div>
             <div class="panel-tools">
+              <button class="btn-popout btn-graph-pop" onclick="openChartPopout('chart-deu-mf-M1', 'MF1 (M1) — Date-Wise Plan vs Actual')">⤢ Graph</button>
               <button class="btn-popout" onclick="openMFProductPopout('M1', 'MF1 (M1)')" title="Drill Down to Product Level in Popout">⤢ Products</button>
               <button class="btn-xs" onclick="exportTableCSV('tbl-deu-mf-M1', 'MF1_DateWise.csv')">CSV</button>
             </div>
@@ -655,6 +766,7 @@ export const DASHBOARD_MARKUP = `
           <div class="deu-card-hdr">
             <div style="display:flex;align-items:center;gap:6px;"><span class="deu-num-badge" style="background:#059669;">M2</span><span>MF2 — Date-Wise Plan vs Actual</span><span class="pill green" id="badge-deu-M2">--</span></div>
             <div class="panel-tools">
+              <button class="btn-popout btn-graph-pop" onclick="openChartPopout('chart-deu-mf-M2', 'MF2 (M2) — Date-Wise Plan vs Actual')">⤢ Graph</button>
               <button class="btn-popout" onclick="openMFProductPopout('M2', 'MF2 (M2)')" title="Drill Down to Product Level in Popout">⤢ Products</button>
               <button class="btn-xs" onclick="exportTableCSV('tbl-deu-mf-M2', 'MF2_DateWise.csv')">CSV</button>
             </div>
@@ -673,6 +785,7 @@ export const DASHBOARD_MARKUP = `
           <div class="deu-card-hdr">
             <div style="display:flex;align-items:center;gap:6px;"><span class="deu-num-badge" style="background:#7c3aed;">M3</span><span>MF3 — Date-Wise Plan vs Actual</span><span class="pill purple" id="badge-deu-M3">--</span></div>
             <div class="panel-tools">
+              <button class="btn-popout btn-graph-pop" onclick="openChartPopout('chart-deu-mf-M3', 'MF3 (M3) — Date-Wise Plan vs Actual')">⤢ Graph</button>
               <button class="btn-popout" onclick="openMFProductPopout('M3', 'MF3 (M3)')" title="Drill Down to Product Level in Popout">⤢ Products</button>
               <button class="btn-xs" onclick="exportTableCSV('tbl-deu-mf-M3', 'MF3_DateWise.csv')">CSV</button>
             </div>
@@ -691,6 +804,7 @@ export const DASHBOARD_MARKUP = `
           <div class="deu-card-hdr">
             <div style="display:flex;align-items:center;gap:6px;"><span class="deu-num-badge" style="background:#d97706;">M/C</span><span>Machining — Date-Wise Plan vs Actual (Nos)</span><span class="pill amber" id="badge-deu-MC">--</span></div>
             <div class="panel-tools">
+              <button class="btn-popout btn-graph-pop" onclick="openChartPopout('chart-deu-mf-MC', 'Machining (M/C) — Date-Wise Plan vs Actual')">⤢ Graph</button>
               <button class="btn-popout" onclick="openMFProductPopout('M/C', 'Machining (M/C)')" title="Drill Down to Product Level in Popout">⤢ Products</button>
               <button class="btn-xs" onclick="exportTableCSV('tbl-deu-mf-MC', 'Machining_DateWise.csv')">CSV</button>
             </div>
@@ -713,6 +827,12 @@ export const DASHBOARD_MARKUP = `
             <span class="panel-title">Mini Factory 4M Deviation, Root Cause, Escalation &amp; Recoverability Remarks</span>
           </div>
           <div class="panel-tools">
+            <span class="ctrl-lbl">Status:</span>
+            <select id="sel-deu-4m-status" class="slicer" onchange="set4MStatusFilter(this.value)" title="Filter 4M Issues by Open / Closed / All">
+              <option value="OPEN" selected>Open Issues</option>
+              <option value="CLOSED">Closed Issues</option>
+              <option value="ALL">All (Open + Closed)</option>
+            </select>
             <button class="btn-popout" onclick="openTablePopout('tbl-deu-4m-strip', 'Mini Factory 4M Deviation, Escalation & Recoverability')">⤢ Popout</button>
             <button class="btn-xs" onclick="exportTableCSV('tbl-deu-4m-strip', 'Daily_Exec_4M_Deviations.csv')">CSV</button>
             <button class="btn-xs drill-btn" onclick="drillDownAction()">⬇ Drill Down to Products</button>
@@ -939,11 +1059,17 @@ export const DASHBOARD_MARKUP = `
         <div class="panel-body" id="mp-cumm-graph-body">
           <div class="deu-hero-grid" style="padding:6px;">
             <div class="deu-card">
-              <div class="deu-card-hdr"><span>Cumulative Plan vs Cumulative Actual &amp; Delta</span></div>
+              <div class="deu-card-hdr">
+                <span>Cumulative Plan vs Cumulative Actual &amp; Delta</span>
+                <button class="btn-popout btn-graph-pop" onclick="openChartPopout('chart-mp-trend', 'Manpower — Cumulative Plan vs Actual & Delta')">⤢ Graph</button>
+              </div>
               <div class="deu-chart-area" style="height:245px;" id="chart-mp-trend"></div>
             </div>
             <div class="deu-card">
-              <div class="deu-card-hdr"><span>Shift-Wise Vulnerability &amp; Day-of-Week Pattern</span></div>
+              <div class="deu-card-hdr">
+                <span>Shift-Wise Vulnerability &amp; Day-of-Week Pattern</span>
+                <button class="btn-popout btn-graph-pop" onclick="openChartPopout('chart-mp-pattern', 'Manpower — Shift-Wise Vulnerability & Pattern')">⤢ Graph</button>
+              </div>
               <div class="deu-chart-area" style="height:245px;overflow:auto;padding:8px 10px;" id="chart-mp-pattern"></div>
             </div>
           </div>
@@ -1029,13 +1155,509 @@ export const DASHBOARD_MARKUP = `
       </div>
     </div>
 
+    <!-- ================= TAB 9: TEAM LEADER SHIFT ENTRY VIEW ================= -->
+    <div id="view-team-leader" class="view-pane">
+      <div class="deu-toolbar">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <span class="brand-badge" style="background:linear-gradient(135deg,#6d28d9,#8b5cf6);">TEAM LEADER SHIFT ENTRY</span>
+          <span style="font-size:10.5px;font-weight:700;color:var(--text-muted);" id="tl-sub-info">
+            Enter actual shift production output against the Production Planner's shift-level target
+          </span>
+        </div>
+
+        <div class="panel-tools">
+          <span class="ctrl-lbl">Date:</span>
+          <select id="sel-tl-date" class="slicer" onchange="onTLFilterChange()"></select>
+
+          <span class="ctrl-lbl">Mini Factory:</span>
+          <select id="sel-tl-mf" class="slicer" onchange="onTLFilterChange()">
+            <option value="ALL">All Mini Factories</option>
+            <option value="MF1">MF1</option>
+            <option value="MF2">MF2</option>
+            <option value="MF3">MF3</option>
+            <option value="Machining">Machining</option>
+          </select>
+
+          <span class="ctrl-lbl">Shift:</span>
+          <div class="shift-pill-group" id="tl-shift-pills">
+            <button class="shift-pill-btn active" id="btn-tl-shift-A" onclick="setTLShift('A')">Shift A</button>
+            <button class="shift-pill-btn" id="btn-tl-shift-B" onclick="setTLShift('B')">Shift B</button>
+            <button class="shift-pill-btn" id="btn-tl-shift-C" onclick="setTLShift('C')">Shift C</button>
+          </div>
+
+          <input type="text" id="inp-tl-name" class="search-inp" style="width:130px;" placeholder="Team Leader Name..." oninput="onTLNameInput(this.value)" />
+          <input type="text" id="inp-tl-search" class="search-inp" style="width:120px;" placeholder="Search Part..." oninput="renderTeamLeaderTab()" />
+          <button class="btn-save" style="padding:4px 12px;font-size:10.5px;" onclick="saveTeamLeaderShiftActuals()">💾 Save Shift Actuals</button>
+          <button class="btn-xs" onclick="exportTableCSV('tbl-tl-entry', 'Team_Leader_Shift_Production.csv')">CSV</button>
+        </div>
+      </div>
+
+      <div id="tl-status-msg" class="role-status-banner"></div>
+
+      <!-- 5-CARD SHIFT ACHIEVEMENT KPI STRIP -->
+      <div class="role-kpi-strip cols-5">
+        <div class="kpi-card">
+          <div class="kpi-head"><span>Selected Shift Plan</span><span class="pill purple" id="tl-kpi-shift-pill">Shift A</span></div>
+          <div class="kpi-main" id="tl-kpi-plan">0</div>
+          <div class="kpi-sub"><span>Date / MF:</span><strong id="tl-kpi-scope">--</strong></div>
+        </div>
+        <div class="kpi-card green">
+          <div class="kpi-head"><span>Shift Actual Produced</span><span class="pill green">Team Leader</span></div>
+          <div class="kpi-main" id="tl-kpi-actual">0</div>
+          <div class="kpi-sub"><span>Entries Logged:</span><strong id="tl-kpi-logged">0 / 0</strong></div>
+        </div>
+        <div class="kpi-card amber">
+          <div class="kpi-head"><span>Shift Variance (Act - Plan)</span><span class="pill amber" id="tl-kpi-var-pill">Delta</span></div>
+          <div class="kpi-main" id="tl-kpi-var">0</div>
+          <div class="kpi-sub"><span>Status:</span><strong id="tl-kpi-var-lbl">--</strong></div>
+        </div>
+        <div class="kpi-card cyan">
+          <div class="kpi-head"><span>Shift Achievement %</span><span class="pill cyan">PVA %</span></div>
+          <div class="kpi-main" id="tl-kpi-ach">0.0%</div>
+          <div class="kpi-sub"><span>Target:</span><strong>&ge; 100.0%</strong></div>
+        </div>
+        <div class="kpi-card red">
+          <div class="kpi-head"><span>Scrap &amp; Downtime</span><span class="pill red">Loss</span></div>
+          <div class="kpi-main" id="tl-kpi-loss">0 pcs</div>
+          <div class="kpi-sub"><span>Total Downtime:</span><strong id="tl-kpi-dt">0 mins</strong></div>
+        </div>
+      </div>
+
+      <!-- TEAM LEADER SHIFT ENTRY TABLE -->
+      <div class="panel" id="pnl-tl-entry">
+        <div class="panel-header">
+          <div class="panel-title-wrap" onclick="togglePanel('pnl-tl-entry')">
+            <span class="collapse-icon">▾</span>
+            <span class="panel-title" id="tl-entry-title">Shift Production Entry — Enter Produced Quantity for Selected Shift</span>
+          </div>
+          <div class="panel-tools">
+            <button class="btn-log" onclick="openTLCommon4MModal()" title="Log a Mini Factory / Shift-wide 4M Issue (same as 4M &amp; Escalation)">+ Add Common 4M Issue</button>
+            <button class="btn-xs" onclick="fillTLActualsFromPlan()" title="Pre-fill empty Actual fields with Planned Qty for quick entry">⚡ Prefill Empty from Plan</button>
+            <button class="btn-popout" onclick="openTablePopout('tbl-tl-entry', 'Team Leader Shift Production Entry')">⤢ Popout</button>
+          </div>
+        </div>
+        <div class="panel-body">
+          <div class="table-wrap" style="max-height:46vh;">
+            <table class="data-grid" id="tbl-tl-entry">
+              <thead>
+                <tr>
+                  <th>Mini Factory</th>
+                  <th>Line</th>
+                  <th>Product Number</th>
+                  <th>Product Name</th>
+                  <th class="num">Shift Plan</th>
+                  <th class="num">Actual Produced</th>
+                  <th class="num">Variance</th>
+                  <th class="num">Shift Ach %</th>
+                  <th class="num">Scrap / Rej</th>
+                  <th class="num">Downtime (min)</th>
+                  <th>Remarks</th>
+                  <th class="center">4M Issue</th>
+                  <th class="center">Workflow Stage</th>
+                </tr>
+              </thead>
+              <tbody id="tb-tl-entry"></tbody>
+              <tfoot id="tf-tl-entry"></tfoot>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- SHIFT 4M ISSUES LOGGED (TEAM LEADER VIEW) -->
+      <div class="panel" id="pnl-tl-4m">
+        <div class="panel-header">
+          <div class="panel-title-wrap" onclick="togglePanel('pnl-tl-4m')">
+            <span class="collapse-icon">▾</span>
+            <span class="panel-title" id="tl-4m-title">Logged 4M Issues &amp; Escalation Remarks (Selected Mini Factory / Shift)</span>
+          </div>
+          <div class="panel-tools">
+            <button class="btn-log" onclick="openTLCommon4MModal()">+ Log 4M Issue</button>
+          </div>
+        </div>
+        <div class="panel-body">
+          <div class="table-wrap" style="max-height:26vh;">
+            <table class="data-grid" id="tbl-tl-4m">
+              <thead>
+                <tr>
+                  <th>MF / Shift</th>
+                  <th>Product</th>
+                  <th class="center">4M</th>
+                  <th>Root Cause / Issue</th>
+                  <th>Action Taken</th>
+                  <th class="center">Recoverable</th>
+                  <th class="center">Escalation</th>
+                  <th class="center">Workflow Stage</th>
+                  <th>Reviewer Remarks</th>
+                  <th class="center">Edit</th>
+                </tr>
+              </thead>
+              <tbody id="tb-tl-4m"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3-SHIFT CONSOLIDATED DAY ROLLUP vs MB51 RECONCILIATION -->
+      <div class="panel" id="pnl-tl-rollup">
+        <div class="panel-header">
+          <div class="panel-title-wrap" onclick="togglePanel('pnl-tl-rollup')">
+            <span class="collapse-icon">▾</span>
+            <span class="panel-title" id="tl-rollup-title">Full-Day 3-Shift Consolidated Summary (Shift A + Shift B + Shift C vs SAP MB51 Day Actual)</span>
+          </div>
+          <div class="panel-tools">
+            <button class="btn-popout" onclick="openTablePopout('tbl-tl-rollup', 'Full-Day 3-Shift Consolidated Summary')">⤢ Popout</button>
+            <button class="btn-xs" onclick="exportTableCSV('tbl-tl-rollup', '3Shift_Consolidated_Summary.csv')">CSV</button>
+          </div>
+        </div>
+        <div class="panel-body">
+          <div class="table-wrap" style="max-height:36vh;">
+            <table class="data-grid" id="tbl-tl-rollup">
+              <thead>
+                <tr>
+                  <th>Mini Factory</th>
+                  <th>Product Number</th>
+                  <th>Product Name</th>
+                  <th class="num">Shift A (Act/Plan)</th>
+                  <th class="num">Shift B (Act/Plan)</th>
+                  <th class="num">Shift C (Act/Plan)</th>
+                  <th class="num">Day Plan Total</th>
+                  <th class="num">TL Day Actual</th>
+                  <th class="num">Day Ach %</th>
+                  <th class="num">SAP MB51 Actual</th>
+                </tr>
+              </thead>
+              <tbody id="tb-tl-rollup"></tbody>
+              <tfoot id="tf-tl-rollup"></tfoot>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================= TAB 11: 6-STAGE APPROVAL & ESCALATION HUB ================= -->
+    <div id="view-workflow" class="view-pane">
+      <div class="deu-toolbar">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <span class="brand-badge" style="background:linear-gradient(135deg,#d97706,#ea580c);">APPROVAL &amp; ESCALATION HUB</span>
+          <span style="font-size:10.5px;font-weight:700;color:var(--text-muted);" id="wf-role-guide">
+            Flow: Team Leader (MF/Shift) → Shift Supervisor (Plant Shift) → Production Coordinator (MF Accept/Reject) → MF Manager (4M/Escalation/Recoverability) → Plant Head → Operation Head
+          </span>
+        </div>
+
+        <div class="panel-tools">
+          <button class="btn-xs active" id="btn-wf-mine" onclick="setWorkflowFilterMode('MINE')">Actionable by My Role</button>
+          <button class="btn-xs" id="btn-wf-all" onclick="setWorkflowFilterMode('ALL')">All Stages</button>
+
+          <span class="ctrl-lbl">MF:</span>
+          <select id="sel-wf-mf" class="slicer" onchange="renderWorkflowTab()">
+            <option value="ALL">All MF</option>
+            <option value="MF1">MF1</option>
+            <option value="MF2">MF2</option>
+            <option value="MF3">MF3</option>
+            <option value="Machining">Machining</option>
+          </select>
+
+          <span class="ctrl-lbl">Shift:</span>
+          <select id="sel-wf-shift" class="slicer" onchange="renderWorkflowTab()">
+            <option value="ALL">All Shifts</option>
+            <option value="A">Shift A</option>
+            <option value="B">Shift B</option>
+            <option value="C">Shift C</option>
+          </select>
+        </div>
+      </div>
+
+      <div id="wf-status-msg" class="role-status-banner"></div>
+
+      <!-- 6-STAGE PIPELINE STEPPER -->
+      <div class="wf-stepper" id="wf-pipeline-stepper"></div>
+
+      <!-- A. SHIFT PRODUCTION ENTRIES VERIFICATION & ACCEPT/REJECT QUEUE -->
+      <div class="panel" id="pnl-wf-shifts">
+        <div class="panel-header">
+          <div class="panel-title-wrap" onclick="togglePanel('pnl-wf-shifts')">
+            <span class="collapse-icon">▾</span>
+            <span class="panel-title" id="wf-shifts-title">A. Shift Production Entries — Verification, Coordinator Accept/Reject &amp; Escalation Queue</span>
+          </div>
+          <div class="panel-tools">
+            <button class="btn-xs" onclick="exportTableCSV('tbl-wf-shifts', 'Workflow_Shift_Approvals.csv')">CSV</button>
+          </div>
+        </div>
+        <div class="panel-body">
+          <div class="table-wrap" style="max-height:38vh;">
+            <table class="data-grid" id="tbl-wf-shifts">
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>MF / Shift</th>
+                  <th>Product</th>
+                  <th class="num">Plan</th>
+                  <th class="num">Actual</th>
+                  <th class="num">Variance</th>
+                  <th>TL Remarks</th>
+                  <th class="center">Current Stage</th>
+                  <th>Approval Trail</th>
+                  <th>Your Review Remark</th>
+                  <th class="center">Action</th>
+                </tr>
+              </thead>
+              <tbody id="tb-wf-shifts"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- B. 4M DEVIATIONS, ROOT CAUSE, ESCALATION & RECOVERABILITY QUEUE -->
+      <div class="panel" id="pnl-wf-4m">
+        <div class="panel-header">
+          <div class="panel-title-wrap" onclick="togglePanel('pnl-wf-4m')">
+            <span class="collapse-icon">▾</span>
+            <span class="panel-title" id="wf-4m-title">B. 4M Deviations — Coordinator Accept/Reject &amp; Mini Factory Manager 4M Root Cause / Escalation / Recoverability Sign-Off</span>
+          </div>
+          <div class="panel-tools">
+            <button class="btn-xs" onclick="exportTableCSV('tbl-wf-4m', 'Workflow_4M_Approvals.csv')">CSV</button>
+          </div>
+        </div>
+        <div class="panel-body">
+          <div class="table-wrap" style="max-height:42vh;">
+            <table class="data-grid" id="tbl-wf-4m">
+              <thead>
+                <tr>
+                  <th>MF / Shift</th>
+                  <th>Product</th>
+                  <th class="center">4M</th>
+                  <th>Issues (Root Cause)</th>
+                  <th>Action / Recovery Plan</th>
+                  <th class="center">Recoverable</th>
+                  <th class="center">Escalation</th>
+                  <th class="center">Current Stage</th>
+                  <th>Reviewer Trail</th>
+                  <th>Your Remark</th>
+                  <th class="center">Decision / Sign-Off</th>
+                </tr>
+              </thead>
+              <tbody id="tb-wf-4m"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- C. AUDIT TRAIL -->
+      <div class="panel" id="pnl-wf-audit">
+        <div class="panel-header">
+          <div class="panel-title-wrap" onclick="togglePanel('pnl-wf-audit')">
+            <span class="collapse-icon">▾</span>
+            <span class="panel-title">C. Escalation &amp; Approval Audit Trail</span>
+          </div>
+        </div>
+        <div class="panel-body">
+          <div class="table-wrap" style="max-height:26vh;">
+            <table class="data-grid" id="tbl-wf-audit">
+              <thead>
+                <tr>
+                  <th>Timestamp</th>
+                  <th>Type</th>
+                  <th>MF / Shift</th>
+                  <th>Product</th>
+                  <th>Action</th>
+                  <th>Stage Transition</th>
+                  <th>By (Role)</th>
+                  <th>Remark</th>
+                </tr>
+              </thead>
+              <tbody id="tb-wf-audit"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================= TAB 12: USERS & ROLE CREDENTIALS (OP HEAD / PLANT HEAD) ================= -->
+    <div id="view-users" class="view-pane">
+      <div class="deu-toolbar">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <span class="brand-badge" style="background:linear-gradient(135deg,#059669,#047857);">USER &amp; ROLE ACCESS MANAGEMENT</span>
+          <span style="font-size:10.5px;font-weight:700;color:var(--text-muted);">
+            Manage dedicated credentials for MF Team Leaders (per MF &amp; Shift), Plant Shift Supervisors, MF Production Coordinators, MF Managers, Plant Head &amp; Operation Head
+          </span>
+        </div>
+        <div class="panel-tools">
+          <button class="btn-xs" onclick="loadUsersDirectory()">🔄 Refresh Directory</button>
+        </div>
+      </div>
+
+      <div id="usr-status-msg" class="role-status-banner"></div>
+
+      <div class="panel" id="pnl-usr-create">
+        <div class="panel-header">
+          <div class="panel-title-wrap" onclick="togglePanel('pnl-usr-create')">
+            <span class="collapse-icon">▾</span>
+            <span class="panel-title">Create New Plant / Mini Factory User Account</span>
+          </div>
+        </div>
+        <div class="panel-body" style="padding:10px 12px;">
+          <div class="pl-add-grid">
+            <div>
+              <label class="f-lbl">Username *</label>
+              <input type="text" id="usr-new-uname" class="f-inp" placeholder="e.g. tl_mf1_a" />
+            </div>
+            <div>
+              <label class="f-lbl">Full Name *</label>
+              <input type="text" id="usr-new-name" class="f-inp" placeholder="Employee Name" />
+            </div>
+            <div>
+              <label class="f-lbl">Role *</label>
+              <select id="usr-new-role" class="f-inp" onchange="onNewUserRoleChange()">
+                <option value="TEAM_LEADER">1. Team Leader (MF + Shift Only)</option>
+                <option value="SHIFT_SUPERVISOR">2. Shift Supervisor (All Plant Shift)</option>
+                <option value="PRODUCTION_PLANNER">3. Production Planner (Master/Monthly/Plan)</option>
+                <option value="PRODUCTION_COORDINATOR">4. Production Coordinator (MF)</option>
+                <option value="MF_MANAGER">5. Mini Factory Manager (MF)</option>
+                <option value="PLANT_HEAD">6. Plant Head (All Plant &amp; Bulk Upload)</option>
+                <option value="OPERATION_HEAD">7. Operation Head (Executive View)</option>
+                <option value="DATA_ADMIN">8. Data Admin (Full Authority)</option>
+              </select>
+            </div>
+            <div>
+              <label class="f-lbl">Assigned Mini Factory</label>
+              <select id="usr-new-mf" class="f-inp">
+                <option value="MF1">MF1</option>
+                <option value="MF2">MF2</option>
+                <option value="MF3">MF3</option>
+                <option value="Machining">Machining</option>
+                <option value="ALL">ALL (Plant-Wide)</option>
+              </select>
+            </div>
+            <div>
+              <label class="f-lbl">Assigned Shift</label>
+              <select id="usr-new-shift" class="f-inp">
+                <option value="A">Shift A</option>
+                <option value="B">Shift B</option>
+                <option value="C">Shift C</option>
+                <option value="ALL">ALL Shifts</option>
+              </select>
+            </div>
+            <div>
+              <label class="f-lbl">Initial Password (Optional)</label>
+              <input type="password" id="usr-new-pass" class="f-inp" placeholder="Optional (not required for login)" autocomplete="new-password" />
+            </div>
+          </div>
+          <div style="display:flex;justify-content:flex-end;margin-top:8px;">
+            <button class="btn-save" onclick="createUserFromPanel()">+ Create User Account</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel" id="pnl-usr-list">
+        <div class="panel-header">
+          <div class="panel-title-wrap" onclick="togglePanel('pnl-usr-list')">
+            <span class="collapse-icon">▾</span>
+            <span class="panel-title">Active Role Accounts Directory</span>
+          </div>
+          <div class="panel-tools">
+            <input type="text" id="inp-usr-search" class="search-inp" placeholder="Search user / role / MF..." oninput="renderUsersTable()" />
+          </div>
+        </div>
+        <div class="panel-body">
+          <div class="table-wrap" style="max-height:52vh;">
+            <table class="data-grid" id="tbl-users">
+              <thead>
+                <tr>
+                  <th>Username</th>
+                  <th>Full Name</th>
+                  <th>Role</th>
+                  <th class="center">Mini Factory</th>
+                  <th class="center">Shift</th>
+                  <th class="center">Status</th>
+                  <th>Reset Password</th>
+                  <th class="center">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="tb-users"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 13: ROLE-BASED DATA ENTRY & UPLOADS HUB -->
+    <div id="view-data-hub" class="view-pane">
+      <div class="dh-header-bar">
+        <div>
+          <div class="dh-title">Data Entry &amp; Excel Upload Hub</div>
+          <div class="dh-sub" id="dh-sub-meta">Direct front-end data entry, Excel upload &amp; template download categorized by frequency (Master / Monthly / Daily)</div>
+        </div>
+        <div class="dh-header-actions">
+          <span class="dh-role-chip" id="dh-role-chip">--</span>
+          <button type="button" class="dh-btn dh-btn-primary" id="dh-btn-bulk-folder" onclick="openInputFolderModal()" style="display:none;">Upload Entire Input Folder</button>
+        </div>
+      </div>
+
+      <div class="dh-cat-tabs" role="tablist" aria-label="Dataset frequency categories">
+        <button type="button" class="dh-cat-btn active" data-cat="MASTER" onclick="setDataHubCategory('MASTER', this)">Master Data <span class="dh-cat-cnt" id="dh-cnt-master">1</span></button>
+        <button type="button" class="dh-cat-btn" data-cat="MONTHLY" onclick="setDataHubCategory('MONTHLY', this)">Monthly Data (Editable) <span class="dh-cat-cnt" id="dh-cnt-monthly">7</span></button>
+        <button type="button" class="dh-cat-btn" data-cat="DAILY" onclick="setDataHubCategory('DAILY', this)">Daily Data <span class="dh-cat-cnt" id="dh-cnt-daily">7</span></button>
+      </div>
+
+      <div class="dh-monthly-note" id="dh-monthly-note" style="display:none;">
+        Monthly figures can be edited or updated anytime whenever changes occur. Every save updates the workbook immediately and refreshes the dashboard calculations.
+      </div>
+
+      <div class="dh-dataset-grid" id="dh-dataset-grid"></div>
+
+      <div class="panel dh-workspace" id="dh-workspace">
+        <div class="panel-hdr dh-ws-hdr">
+          <div class="dh-ws-title-wrap">
+            <span class="dh-ws-code" id="dh-ws-code">--</span>
+            <div>
+              <div class="dh-ws-title" id="dh-ws-title">Select a dataset above</div>
+              <div class="dh-ws-meta" id="dh-ws-meta">--</div>
+            </div>
+          </div>
+          <div class="dh-ws-actions">
+            <span class="dh-access-badge" id="dh-ws-access">--</span>
+            <button type="button" class="dh-btn" id="dh-btn-template" onclick="downloadDataHubTemplate()">Download Template (.xlsx)</button>
+            <button type="button" class="dh-btn" id="dh-btn-upload" onclick="triggerDataHubUpload()">Upload Excel (.xlsx)</button>
+            <input type="file" id="inp-dh-upload" accept=".xlsx,.xls,.xlsm,.csv" style="display:none;" onchange="handleDataHubFileUpload(this.files)" />
+            <button type="button" class="dh-btn" id="dh-btn-add-row" onclick="addDataHubEmptyRow()">+ Add Row</button>
+            <button type="button" class="dh-btn dh-btn-primary" id="dh-btn-save" onclick="saveDataHubDataset()">Save Changes</button>
+          </div>
+        </div>
+
+        <div class="panel-body open dh-ws-body">
+          <div id="dh-status-banner" class="role-status-banner"></div>
+
+          <div class="dh-toolbar-row">
+            <div class="dh-sheet-tabs" id="dh-sheet-tabs"></div>
+            <div class="dh-filter-wrap">
+              <input type="text" id="dh-search-inp" class="f-inp dh-search-inp" placeholder="Search part, description, date, employee..." oninput="renderDataHubTable()" />
+              <input type="date" id="dh-date-filter" class="f-inp dh-date-filter" style="display:none;" onchange="renderDataHubTable()" title="Filter rows by date" />
+              <button type="button" class="dh-btn dh-btn-sm" id="dh-btn-clear-filter" onclick="clearDataHubFilters()" style="display:none;">Clear</button>
+            </div>
+          </div>
+
+          <div class="dh-quick-add" id="dh-quick-add" style="display:none;"></div>
+
+          <div class="dh-table-scroll" id="dh-table-wrap">
+            <table class="dh-table" id="dh-table">
+              <thead id="dh-thead"></thead>
+              <tbody id="dh-tbody"></tbody>
+            </table>
+          </div>
+          <div class="dh-table-footer" id="dh-table-footer"></div>
+        </div>
+      </div>
+    </div>
+
   </main>
 
   <!-- FOOTER NOTE -->
   <footer class="footer-note">
-    <span><strong>Rule:</strong> Coverage &lt; 3 days must be included in Daily Monitoring; remove after coverage &gt; 6 days. Plant Stock from MB52.xlsx; Actual Receipts from MB51 (101 &amp; 102).</span>
+    <span><strong>Rule:</strong> Coverage &lt; 3 days must be included in Daily Monitoring; remove after coverage &gt; 6 days. Plant Stock from MB52.xlsx; Actual Receipts from MB51 (101 &amp; 102). All data loaded from the central MIS database.</span>
     <span>Executive Production &amp; RMPM Monitoring Presentation</span>
   </footer>
+    </div><!-- /.app-main -->
+  </div><!-- /.app-shell -->
 
   <!-- THEME-MATCHED FLOATING CALLOUT FACILITY -->
   <button class="callout-fab" id="btn-callout-fab" onclick="toggleCalloutDrawer()" title="Add or View Callout Notes Anywhere on Dashboard">
@@ -1073,26 +1695,78 @@ export const DASHBOARD_MARKUP = `
     </div>
   </div>
 
-  <!-- FULL-SCREEN TABLE POPOUT MODAL -->
+  <!-- FULL-SCREEN TABLE & GRAPH POPOUT MODAL (WITH SYNCED GLOBAL FILTERS) -->
   <div class="popout-backdrop" id="modal-popout" onclick="if(event.target===this) closeTablePopout()">
     <div class="popout-window">
       <div class="popout-hdr">
-        <div class="popout-title" id="popout-win-title">Table Popout View</div>
+        <div class="popout-title" id="popout-win-title">Popout View</div>
         <div class="panel-tools">
-          <span class="ctrl-lbl">MF:</span>
+          <span class="ctrl-lbl">Metric:</span>
+          <button class="btn-xs active" id="btn-pop-val" onclick="setPopoutUnit('VAL')">Value (INR)</button>
+          <button class="btn-xs" id="btn-pop-qty" onclick="setPopoutUnit('QTY')">Quantity (Nos)</button>
+          <input type="text" id="inp-popout-search" class="search-inp" style="width:170px;margin-left:6px;" placeholder="Search inside popout..." oninput="filterPopoutTable()" />
+          <button class="btn-xs" id="btn-popout-csv">Export CSV</button>
+          <button class="btn-xs ppt-snap-ctrl" id="btn-popout-png" style="display:none;" onclick="exportPopoutChartPng()">📸 Export PNG</button>
+          <button class="btn-xs" style="background:var(--red);color:#fff;border-color:var(--red);" onclick="closeTablePopout()">✕ Close (Esc)</button>
+        </div>
+      </div>
+      <div class="popout-filter-strip" id="popout-filter-strip">
+        <div class="tfb-item">
+          <label for="sel-pop-date">Report Date</label>
+          <select id="sel-pop-date" class="slicer" style="min-width:140px;" onchange="onPopoutDateChange(this.value)"></select>
+        </div>
+        <div class="tfb-range-group">
+          <div class="tfb-item">
+            <label for="inp-pop-start">Start</label>
+            <input type="date" id="inp-pop-start" class="date-range-input" onchange="onPopoutRangeChange()" />
+          </div>
+          <div class="tfb-item">
+            <label for="inp-pop-end">End</label>
+            <input type="date" id="inp-pop-end" class="date-range-input" onchange="onPopoutRangeChange()" />
+          </div>
+          <div class="tfb-presets">
+            <button type="button" class="range-preset-btn" id="btn-pop-rng-mtd" onclick="onPopoutPreset('MTD')">MTD</button>
+            <button type="button" class="range-preset-btn" id="btn-pop-rng-l7d" onclick="onPopoutPreset('L7D')">L7D</button>
+            <button type="button" class="range-preset-btn" id="btn-pop-rng-l14d" onclick="onPopoutPreset('L14D')">L14D</button>
+            <button type="button" class="range-preset-btn" id="btn-pop-rng-all" onclick="onPopoutPreset('ALL')">All</button>
+          </div>
+        </div>
+        <div class="tfb-item">
+          <label for="sel-pop-mf">Mini Factory</label>
           <select id="sel-pop-mf" class="slicer" onchange="onPopoutScopeFilterChange()">
             <option value="ALL">All MF</option>
           </select>
-          <span class="ctrl-lbl">Line:</span>
+        </div>
+        <div class="tfb-item">
+          <label for="sel-pop-line">Line</label>
           <select id="sel-pop-line" class="slicer" onchange="onPopoutScopeFilterChange()">
             <option value="ALL">All Lines</option>
           </select>
-          <span class="ctrl-lbl" style="margin-left:4px;">Metric:</span>
-          <button class="btn-xs active" id="btn-pop-val" onclick="setPopoutUnit('VAL')">Value (INR)</button>
-          <button class="btn-xs" id="btn-pop-qty" onclick="setPopoutUnit('QTY')">Quantity (Nos)</button>
-          <input type="text" id="inp-popout-search" class="search-inp" style="width:180px;margin-left:6px;" placeholder="Search inside popout..." oninput="filterPopoutTable()" />
-          <button class="btn-xs" id="btn-popout-csv">Export CSV</button>
-          <button class="btn-xs" style="background:var(--red);color:#fff;border-color:var(--red);" onclick="closeTablePopout()">✕ Close (Esc)</button>
+        </div>
+        <div class="tfb-item">
+          <label for="sel-pop-plan-mode">Plan Mode</label>
+          <select id="sel-pop-plan-mode" class="slicer" onchange="onPopoutGlobalFilterChange()">
+            <option value="BOTH">Both (Prod + Prorata)</option>
+            <option value="PROD">Production Plan</option>
+            <option value="PRORATA">Prorata Plan</option>
+          </select>
+        </div>
+        <div class="tfb-item">
+          <label for="sel-pop-target-src">Target Src</label>
+          <select id="sel-pop-target-src" class="slicer" onchange="onPopoutGlobalFilterChange()">
+            <option value="SHEET">Prod Plan Sheet</option>
+            <option value="AUTO">Auto (Prod Plan)</option>
+            <option value="CRM">CRM Rollover Only</option>
+          </select>
+        </div>
+        <div class="tfb-item">
+          <label for="sel-pop-scale">Scale</label>
+          <select id="sel-pop-scale" class="slicer" onchange="onPopoutGlobalFilterChange()">
+            <option value="M">mINR</option>
+            <option value="L">₹ Lakhs</option>
+            <option value="CR">₹ Cr</option>
+            <option value="RAW">Exact</option>
+          </select>
         </div>
       </div>
       <div class="popout-body" id="popout-win-body"></div>
@@ -1107,9 +1781,12 @@ export const DASHBOARD_MARKUP = `
         <button class="btn-xs" onclick="close4MModal()">✕ Close</button>
       </div>
       <div class="modal-body">
+        <div class="full" id="m-4m-status-msg" style="display:none;padding:7px 10px;border-radius:6px;font-size:11px;font-weight:700;"></div>
         <input type="hidden" id="m-entry-id" />
         <input type="hidden" id="m-key" />
         <input type="hidden" id="m-level" />
+        <input type="hidden" id="m-shift" />
+        <input type="hidden" id="m-entry-date" />
         <div>
           <label class="f-lbl">Mini Factory</label>
           <input type="text" id="m-mf" class="f-inp" readonly />
@@ -1184,12 +1861,17 @@ export const DASHBOARD_MARKUP = `
             <option value="Closed">Closed</option>
           </select>
         </div>
+        <div class="full" id="m-mfm-remark-wrap" style="display:none;">
+          <label class="f-lbl">Mini Factory Manager Escalation / Recoverability Remark</label>
+          <textarea id="m-mfm-remark" class="f-inp" placeholder="Add Mini Factory Manager final root-cause / recoverability / escalation remark before forwarding to Plant Head..."></textarea>
+        </div>
       </div>
       <div class="modal-ftr">
         <button class="btn-del" id="btn-del-4m" style="display:none;" onclick="delete4MModal()">🗑 Delete Entry</button>
         <div style="margin-left:auto;display:flex;gap:6px;">
           <button class="btn-xs" onclick="close4MModal()">Cancel</button>
-          <button class="btn-save" onclick="save4MModal()">Save 4M Action</button>
+          <button class="btn-save" id="btn-save-4m-mfm" style="display:none;background:var(--blue);" onclick="save4MModal(true)">✓ Finalize &amp; Escalate to Plant Head</button>
+          <button class="btn-save" id="btn-save-4m" onclick="save4MModal(false)">Save 4M Action</button>
         </div>
       </div>
     </div>
@@ -1203,7 +1885,7 @@ export const DASHBOARD_MARKUP = `
           <div class="ifm-hdr-icon">📑</div>
           <div>
             <div class="ifm-hdr-title">Input Folder &amp; Monthly Database Manager</div>
-            <div class="ifm-hdr-sub" id="ifm-hdr-sub-lbl">Active Period: Dec 2026</div>
+            <div class="ifm-hdr-sub" id="ifm-hdr-sub-lbl">Active Period: Dec 2026 — Required Excel inputs &amp; outputs stored per month in Monthly Database</div>
           </div>
         </div>
         <button class="btn-xs" onclick="closeInputFolderModal()" title="Close">✕</button>
@@ -1214,7 +1896,7 @@ export const DASHBOARD_MARKUP = `
         <div class="ifm-period-bar">
           <div class="ifm-period-top">
             <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-              <span style="font-size:10.5px;font-weight:800;color:var(--blue);text-transform:uppercase;">📅 Monthly Databases by Year:</span> <!-- design-guard-allow -->
+              <span style="font-size:10.5px;font-weight:800;color:var(--blue);">📅 Monthly Databases by Year:</span>
               <select id="ifm-year-filter" class="slicer" onchange="renderModalPeriodChips()"></select>
             </div>
             <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
@@ -1255,23 +1937,24 @@ export const DASHBOARD_MARKUP = `
               <div class="ifm-folder-banner-title">📁 COMMON INPUT FOLDER (<span id="ifm-active-period-badge">DEC 2026</span>)</div>
               <div style="font-size:10.5px;color:var(--text-muted);margin-top:2px;">Upload an entire monthly folder below — only files matching required input names are uploaded; unrelated files in the folder are ignored automatically.</div>
             </div>
-            <button class="ifm-btn-reload" onclick="reloadActivePeriodData()">🔄 Reload Data</button>
+            <button class="ifm-btn-reload" onclick="reloadActivePeriodData()">🔄 Reload from Folder &amp; DB</button>
           </div>
+          <div class="ifm-path-box" id="input-folder-path-lbl">Dec 2026 Active Period Store</div>
         </div>
 
         <!-- TWO SIDE-BY-SIDE DASHED DROPZONES (SCREENSHOT 1) -->
-        <div class="ifm-drop-grid">
-          <div class="ifm-dropzone ifm-drop-green" onclick="triggerFolderUploadPicker()" title="Select a folder containing your monthly Excel files and Manpower Data subfolders">
+        <div class="ifm-drop-grid" id="ifm-drop-grid">
+          <div class="ifm-dropzone ifm-drop-green" id="ifm-folder-dropzone" onclick="triggerFolderUploadPicker()" title="Select a folder containing your monthly Excel files and Manpower Data subfolders">
             <div class="ifm-drop-icon">📂</div>
             <div class="ifm-drop-title">Upload Entire Input Folder</div>
             <div class="ifm-drop-desc">Pick one folder containing your Excel inputs (and Manpower Data subfolders). Only files whose names match requirements will be uploaded.</div>
             <input type="file" id="inp-upload-folder" webkitdirectory directory multiple style="display:none;" onchange="handleFolderOrFileUpload(this.files, true)" />
           </div>
 
-          <div class="ifm-dropzone ifm-drop-indigo" onclick="triggerFilesUploadPicker()" title="Select one or more matching Excel workbooks">
+          <div class="ifm-dropzone ifm-drop-indigo" id="ifm-files-dropzone" onclick="triggerFilesUploadPicker()" title="Select one or more matching Excel workbooks">
             <div class="ifm-drop-icon">⬆️</div>
             <div class="ifm-drop-title">Upload Individual / Multiple Files</div>
-            <div class="ifm-drop-desc">Select one or more .xlsx files (Calendar, CRM, Demand, Master, Mb51, MB52, Price, Production Plan, RMPM, Manpower).</div>
+            <div class="ifm-drop-desc">Select one or more .xlsx files authorized for your role.</div>
             <input type="file" id="inp-upload-files" multiple accept=".xlsx,.xls,.xlsm,.csv" style="display:none;" onchange="handleFolderOrFileUpload(this.files, false)" />
           </div>
         </div>
@@ -1287,10 +1970,10 @@ export const DASHBOARD_MARKUP = `
           <div class="ifm-files-grid" id="ifm-standard-files-grid"></div>
         </div>
 
-        <!-- LIVE DATABASE RECORDS -->
+        <!-- LIVE PERSISTENT DATABASE STORES (SCREENSHOT 1 BOTTOM CARDS) -->
         <div>
           <div class="ifm-sec-hdr">
-            <span>STORED RECORDS FOR <span id="ifm-db-period-lbl">DEC 2026</span> (AUTO-SAVED)</span>
+            <span>LIVE PERSISTENT DATABASE STORES FOR <span id="ifm-db-period-lbl">DEC 2026</span> (AUTO-SAVED, NO XLSX ROLLOVER FILE GENERATED)</span>
           </div>
           <div class="ifm-db-grid" id="ifm-db-stores-grid"></div>
         </div>

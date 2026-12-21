@@ -12,6 +12,7 @@ const ChecklistModule = lazy(() => import('../modules/checklist/ChecklistModule'
 const MpsModule = lazy(() => import('../modules/mps/MpsModule'));
 const FordModule = lazy(() => import('../modules/ford/FordModule'));
 const DailyMdModule = lazy(() => import('../modules/daily-md/DailyMdModule'));
+const NcmModule = lazy(() => import('../modules/ncm/NcmModule'));
 const App = lazy(() => import('../App'));
 
 const Fallback = () => (
@@ -47,6 +48,7 @@ function LandingRoute() {
       onLaunchMPS={() => navigate('/mps')}
       onLaunchFord={() => navigate('/ford')}
       onLaunchDailyMd={() => navigate('/daily-md')}
+      onLaunchNcm={() => navigate('/ncm')}
       onLogout={handleLogout}
       onNavigateToSuperadmin={() => navigate('/admin')}
     />
@@ -70,6 +72,7 @@ function AdminRoute() {
         onNavigateToChecklist={() => navigate('/checklist')}
         onNavigateToFord={() => navigate('/ford')}
         onNavigateToDailyMd={() => navigate('/daily-md')}
+        onNavigateToNcm={() => navigate('/ncm')}
       />
     </ModuleGuard>
   );
@@ -164,6 +167,24 @@ function DailyMdRoute() {
   );
 }
 
+function NcmRoute() {
+  const navigate = useNavigate();
+  const handleLogout = async () => {
+    await authLogout();
+    navigate('/login', { replace: true });
+  };
+  return (
+    <ModuleGuard module="ncm" label="NCM Quarantine & Quality Control">
+      <NcmModule
+        currentUser={getUser()}
+        onBackToLanding={() => navigate('/')}
+        onLogout={handleLogout}
+        onNavigateToSuperadmin={() => navigate('/admin')}
+      />
+    </ModuleGuard>
+  );
+}
+
 const wrap = (el: ReactNode) => <Suspense fallback={<Fallback />}>{el}</Suspense>;
 
 export const router = createHashRouter([
@@ -178,6 +199,8 @@ export const router = createHashRouter([
       { path: '/mps', element: wrap(<MpsRoute />) },
       { path: '/ford', element: wrap(<FordRoute />) },
       { path: '/daily-md', element: wrap(<DailyMdRoute />) },
+      { path: '/ncm', element: wrap(<NcmRoute />) },
+      { path: '/ncm/:tab', element: wrap(<NcmRoute />) },
       { path: '/sfc', element: <Navigate to="/sfc/global-dashboard" replace /> },
       { path: '/sfc/:module', element: wrap(<App />) },
       { path: '/sfc/:module/:tab', element: wrap(<App />) },

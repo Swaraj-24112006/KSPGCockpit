@@ -62,15 +62,27 @@ export function HelpDialog({
             </dd>
           </div>
           <div>
-            <dt className="font-semibold text-ink">MPS Supply Chain</dt>
+            <dt className="font-semibold text-ink">MPS Supply Chain (SCM)</dt>
             <dd className="text-ink-muted">
-              Weekly MRP planning, BOM schedules, vendor deliveries, stock snapshots, and production loss reviews.
+              Weekly MRP planning, BOM schedules, vendor deliveries, stock snapshots, and production loss reviews under the SCM tab.
             </dd>
           </div>
           <div>
             <dt className="font-semibold text-ink">Ford FG Traceability</dt>
             <dd className="text-ink-muted">
               Four-station finished-goods barcode and Mother QR packaging, dispatch, sister-plant marriage, and QA recalls.
+            </dd>
+          </div>
+          <div>
+            <dt className="font-semibold text-ink">NCM Quarantine Control</dt>
+            <dd className="text-ink-muted">
+              Non-conforming material quarantine scanning, SLA ageing dwell tracking, CFT disposition review, cryptographic QA sign-off, and exit gate interlock.
+            </dd>
+          </div>
+          <div>
+            <dt className="font-semibold text-ink">Daily MD Report &amp; Executive MIS (SCM)</dt>
+            <dd className="text-ink-muted">
+              12-view plant executive reporting, Data Hub uploads, Team Leader shift actuals, 6-stage workflow approvals, 4M deviations, RMPM, CRM rollover, and manpower tracking under the SCM tab.
             </dd>
           </div>
         </dl>

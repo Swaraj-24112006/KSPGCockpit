@@ -9,6 +9,7 @@ import {
   KeyRound,
   Package,
   Pencil,
+  ShieldAlert,
   Trash2,
 } from 'lucide-react';
 import type { AuthUser } from '../../lib/auth';
@@ -22,6 +23,7 @@ interface SuperAdminUserRowActionsProps {
   openMpsModal: (user: UserRow) => void;
   openChecklistModal: (user: UserRow) => void;
   openDailyMdModal: (user: UserRow) => void;
+  openNcmModal: (user: UserRow) => void;
   openMiniFactoryModal: (user: UserRow) => void;
   openRoleModal: (user: UserRow, defaultModule?: string) => void;
   openEditModal: (user: UserRow) => void;
@@ -37,6 +39,7 @@ export function SuperAdminUserRowActions({
   openMpsModal,
   openChecklistModal,
   openDailyMdModal,
+  openNcmModal,
   openMiniFactoryModal,
   openRoleModal,
   openEditModal,
@@ -91,6 +94,17 @@ export function SuperAdminUserRowActions({
           onClick={(e) => {
             e.stopPropagation();
             openDailyMdModal(u);
+          }}
+        />
+        <Button
+          variant="ghost"
+          size="sm"
+          icon={ShieldAlert}
+          aria-label="Assign NCM Quarantine role"
+          title="Assign NCM Quarantine role"
+          onClick={(e) => {
+            e.stopPropagation();
+            openNcmModal(u);
           }}
         />
         <Button

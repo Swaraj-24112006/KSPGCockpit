@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  IMPORTANT DEPLOYMENT ORDERING REQUIREMENT:
+  This KSPG NCM rewrite rule MUST be placed BEFORE the generic "^api/v1/(.*)"
+  SFC rule on port 8000 in the Cockpit IIS web.config, otherwise the generic
+  SFC rule will match first and swallow all NCM traffic!
+-->
+<configuration>
+  <system.webServer>
+    <rewrite>
+      <rules>
+        <rule name="KSPG_NCM_API_Proxy" stopProcessing="true">
+          <match url="^api/v1/ncm/(.*)" />
+          <serverVariables>
+            <set name="HTTP_X_FORWARDED_PROTO" value="https" />
+          </serverVariables>
+          <action type="Rewrite" url="http://127.0.0.1:8007/api/v1/ncm/{R:1}" />
+        </rule>
+      </rules>
+    </rewrite>
+  </system.webServer>
+</configuration>

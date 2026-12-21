@@ -51,6 +51,9 @@ export default function DailyMdModule({
       role: dailyMdRole,
       miniFactory: dailyMdMf,
       rootElement: root,
+      username: currentUser?.username || '',
+      fullName: currentUser?.full_name || currentUser?.username || '',
+      isSuperadmin,
     }).then((dispose) => {
       if (active) {
         cleanup = dispose;
@@ -64,7 +67,7 @@ export default function DailyMdModule({
       cleanup?.();
       root.innerHTML = '';
     };
-  }, [permitted, dailyMdRole, dailyMdMf]);
+  }, [permitted, dailyMdRole, dailyMdMf, isSuperadmin, currentUser?.username, currentUser?.full_name]);
 
   if (!permitted) {
     return (
@@ -78,12 +81,26 @@ export default function DailyMdModule({
   }
 
   const roleBadge = getDailyMdRoleBadge(dailyMdRole);
+  const badgeTone =
+    dailyMdRole === 'coordinator' ||
+    dailyMdRole === 'plant_head' ||
+    dailyMdRole === 'operation_head' ||
+    dailyMdRole === 'superadmin'
+      ? 'info'
+      : dailyMdRole === 'demand_planner' || dailyMdRole === 'shift_supervisor'
+        ? 'warn'
+        : 'ok';
+  const showMfBadge =
+    (dailyMdRole === 'mf_manager' ||
+      dailyMdRole === 'team_leader' ||
+      dailyMdRole === 'production_coordinator') &&
+    Boolean(dailyMdMf && dailyMdMf !== 'ALL');
 
   return (
-    <div className="min-h-screen flex flex-col bg-canvas text-ink">
+    <div className="h-screen flex flex-col bg-canvas text-ink overflow-hidden">
       <header
         data-theme="control-room"
-        className="h-12 border-b border-line bg-canvas text-ink px-4 sm:px-6 flex items-center justify-between gap-3 sticky top-0 z-50 shrink-0"
+        className="h-12 border-b border-line bg-canvas text-ink px-4 sm:px-6 flex items-center justify-between gap-3 shrink-0 z-50"
       >
         <div className="flex items-center gap-2 min-w-0">
           <Button variant="ghost" size="sm" icon={Compass} onClick={onBackToLanding}>
@@ -92,10 +109,10 @@ export default function DailyMdModule({
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
-          <Badge tone={dailyMdRole === 'coordinator' || dailyMdRole === 'superadmin' ? 'info' : 'ok'}>
+          <Badge tone={badgeTone}>
             {roleBadge.label}
           </Badge>
-          {dailyMdRole === 'mf_manager' && dailyMdMf && (
+          {showMfBadge && (
             <Badge tone="neutral">{dailyMdMf} scope</Badge>
           )}
           {onNavigateToSuperadmin && isSuperadmin && (

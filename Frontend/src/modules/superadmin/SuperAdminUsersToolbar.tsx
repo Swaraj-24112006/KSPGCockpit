@@ -142,6 +142,7 @@ export function SuperAdminUsersToolbar({
             <option value="safety_desk">Safety desk</option>
             <option value="redflag">Red Flag portal</option>
             <option value="daily_md">Daily MD report</option>
+            <option value="ncm">NCM quarantine control</option>
           </Select>
 
           {hasFilters && (

@@ -155,6 +155,7 @@ export function useSuperAdminUserActions(s: SuperAdminState, currentUser: AuthUs
     if (createForm.safety_desk_role && createForm.safety_desk_role !== 'none') payload.safety_desk_role = createForm.safety_desk_role;
     if (createForm.redflag_role && createForm.redflag_role !== 'none') payload.redflag_role = createForm.redflag_role;
     if (createForm.daily_md_role && createForm.daily_md_role !== 'none') payload.daily_md_role = createForm.daily_md_role;
+    if (createForm.ncm_role && createForm.ncm_role !== 'none') payload.ncm_role = createForm.ncm_role;
 
     setSavingCreate(true);
     try {
@@ -250,6 +251,7 @@ export function useSuperAdminUserActions(s: SuperAdminState, currentUser: AuthUs
       safety_desk_role: getModuleRoleForUser(fullUser, 'safety_desk'),
       redflag_role: getModuleRoleForUser(fullUser, 'redflag'),
       daily_md_role: getModuleRoleForUser(fullUser, 'daily_md'),
+      ncm_role: getModuleRoleForUser(fullUser, 'ncm'),
     };
     setEditForm(initial);
     setInitialEditForm(initial);
@@ -274,7 +276,7 @@ export function useSuperAdminUserActions(s: SuperAdminState, currentUser: AuthUs
       }
     }
 
-    const roleKeys = ['kaizen_role', 'ppsr_role', 'mps_role', 'checklist_role', 'safety_desk_role', 'redflag_role', 'daily_md_role'] as const;
+    const roleKeys = ['kaizen_role', 'ppsr_role', 'mps_role', 'checklist_role', 'safety_desk_role', 'redflag_role', 'daily_md_role', 'ncm_role'] as const;
     for (const rKey of roleKeys) {
       if (editForm[rKey] !== initialEditForm[rKey]) {
         changedFields[rKey] = editForm[rKey];

@@ -201,7 +201,19 @@ MODULE_ROLES_MAP = {
     'tpm': ['initiator', 'committee', 'coordinator', 'admin', 'none'],
     'mps': ['demand_planner', 'supply_planner', 'production', 'management', 'none'],
     'checklist': ['coordinator', 'operator', 'none'],
-    'daily_md': ['operator', 'mf_manager', 'demand_planner', 'coordinator', 'none'],
+    'daily_md': [
+        'operator',
+        'team_leader',
+        'shift_supervisor',
+        'production_coordinator',
+        'mf_manager',
+        'demand_planner',
+        'plant_head',
+        'operation_head',
+        'coordinator',
+        'none',
+    ],
+    'ncm': ['qa_lead', 'line_operator', 'mfg_engineer', 'design_engineer', 'plant_manager', 'none'],
 }
 
 
@@ -309,9 +321,21 @@ class SuperAdminSummaryView(APIView):
             },
             'daily_md': {
                 'operator': UserModuleRole.objects.filter(module_code='daily_md', role_name='operator').count(),
+                'team_leader': UserModuleRole.objects.filter(module_code='daily_md', role_name='team_leader').count(),
+                'shift_supervisor': UserModuleRole.objects.filter(module_code='daily_md', role_name='shift_supervisor').count(),
+                'production_coordinator': UserModuleRole.objects.filter(module_code='daily_md', role_name='production_coordinator').count(),
                 'mf_manager': UserModuleRole.objects.filter(module_code='daily_md', role_name='mf_manager').count(),
                 'demand_planner': UserModuleRole.objects.filter(module_code='daily_md', role_name='demand_planner').count(),
+                'plant_head': UserModuleRole.objects.filter(module_code='daily_md', role_name='plant_head').count(),
+                'operation_head': UserModuleRole.objects.filter(module_code='daily_md', role_name='operation_head').count(),
                 'coordinator': UserModuleRole.objects.filter(module_code='daily_md', role_name='coordinator').count(),
+            },
+            'ncm': {
+                'qa_lead': UserModuleRole.objects.filter(module_code='ncm', role_name='qa_lead').count(),
+                'line_operator': UserModuleRole.objects.filter(module_code='ncm', role_name='line_operator').count(),
+                'mfg_engineer': UserModuleRole.objects.filter(module_code='ncm', role_name='mfg_engineer').count(),
+                'design_engineer': UserModuleRole.objects.filter(module_code='ncm', role_name='design_engineer').count(),
+                'plant_manager': UserModuleRole.objects.filter(module_code='ncm', role_name='plant_manager').count(),
             },
         }
 
@@ -648,6 +672,7 @@ class SuperAdminUserViewSet(viewsets.ModelViewSet):
                     'mps': 'MPS',
                     'checklist': 'Checklist',
                     'daily_md': 'Daily MD Report',
+                    'ncm': 'NCM Quarantine Control',
                 }
                 module_access_lines = []
                 for mod, r_name in module_roles_to_set.items():
@@ -943,7 +968,7 @@ class SuperAdminUserViewSet(viewsets.ModelViewSet):
                                 dirty_user_fields.append('role')
 
             # Other module roles:
-            for mod in ('ppsr', 'fives', 'safety_desk', 'redflag', 'tpm', 'mps', 'checklist', 'daily_md'):
+            for mod in ('ppsr', 'fives', 'safety_desk', 'redflag', 'tpm', 'mps', 'checklist', 'daily_md', 'ncm'):
                 key = f"{mod}_role"
                 if key in data:
                     r_val = clean_param(data.get(key)).lower()

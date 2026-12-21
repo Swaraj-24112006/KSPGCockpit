@@ -67,11 +67,14 @@ def issue_tokens_for_user(user):
     rf_mr = user.module_roles.filter(module_code='redflag').first()
     sd_mr = user.module_roles.filter(module_code='safety_desk').first()
     dm_mr = user.module_roles.filter(module_code='daily_md').first()
+    ncm_mr = user.module_roles.filter(module_code='ncm').first()
 
     claims = {
         'username': user.username,
         'email': user.email or '',
         'role': user.role.name if user.role else '',
+        'role_category': user.role_category or '',
+        'plant_id': (user.plant or '').strip() or 'plant-1',
         'mini_factory': user.mini_factory or '',
         'mps_role': mps_mr.role_name if mps_mr else '',
         'checklist_role': chk_mr.role_name if chk_mr else '',
@@ -79,6 +82,9 @@ def issue_tokens_for_user(user):
         'safety_desk_role': sd_mr.role_name if sd_mr else '',
         'daily_md_role': dm_mr.role_name if dm_mr else '',
         'daily_md_mf': (dm_mr.mini_factory if dm_mr else '') or (user.mini_factory or ''),
+        'ncm_role': ncm_mr.role_name if ncm_mr else '',
+        'ncm_mf': (ncm_mr.mini_factory if ncm_mr else '') or (user.mini_factory or ''),
+        'is_superadmin': user.is_superadmin,
         'is_superuser': user.is_superuser,
         'is_staff': user.is_staff,
     }
@@ -105,10 +111,13 @@ class CustomTokenRefreshSerializer(TokenRefreshSerializer):
                     rf_mr = user.module_roles.filter(module_code='redflag').first()
                     sd_mr = user.module_roles.filter(module_code='safety_desk').first()
                     dm_mr = user.module_roles.filter(module_code='daily_md').first()
+                    ncm_mr = user.module_roles.filter(module_code='ncm').first()
                     claims = {
                         'username': user.username,
                         'email': user.email or '',
                         'role': user.role.name if user.role else '',
+                        'role_category': user.role_category or '',
+                        'plant_id': (user.plant or '').strip() or 'plant-1',
                         'mini_factory': user.mini_factory or '',
                         'mps_role': mps_mr.role_name if mps_mr else '',
                         'checklist_role': chk_mr.role_name if chk_mr else '',
@@ -116,6 +125,9 @@ class CustomTokenRefreshSerializer(TokenRefreshSerializer):
                         'safety_desk_role': sd_mr.role_name if sd_mr else '',
                         'daily_md_role': dm_mr.role_name if dm_mr else '',
                         'daily_md_mf': (dm_mr.mini_factory if dm_mr else '') or (user.mini_factory or ''),
+                        'ncm_role': ncm_mr.role_name if ncm_mr else '',
+                        'ncm_mf': (ncm_mr.mini_factory if ncm_mr else '') or (user.mini_factory or ''),
+                        'is_superadmin': user.is_superadmin,
                         'is_superuser': user.is_superuser,
                         'is_staff': user.is_staff,
                     }

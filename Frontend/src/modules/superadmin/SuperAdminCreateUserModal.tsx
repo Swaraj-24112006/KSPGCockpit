@@ -259,9 +259,28 @@ export function SuperAdminCreateUserModal({
               >
                 <option value="none">No access / Not set</option>
                 <option value="operator">Dashboard viewer (Operator)</option>
-                <option value="mf_manager">Mini-Factory manager</option>
-                <option value="demand_planner">Demand planner</option>
-                <option value="coordinator">Coordinator (full access)</option>
+                <option value="team_leader">Team leader (Shift entry)</option>
+                <option value="shift_supervisor">Shift supervisor (Stage 2)</option>
+                <option value="production_coordinator">Production coordinator (Stage 3)</option>
+                <option value="mf_manager">Mini-Factory manager (Stage 4)</option>
+                <option value="demand_planner">Production &amp; demand planner</option>
+                <option value="plant_head">Plant head (Stage 5)</option>
+                <option value="operation_head">Operation head (Stage 6)</option>
+                <option value="coordinator">Data admin / Coordinator (full access)</option>
+              </Select>
+            </Field>
+
+            <Field label="NCM quarantine role">
+              <Select
+                value={createForm.ncm_role}
+                onChange={(e) => setCreateForm({ ...createForm, ncm_role: e.target.value })}
+              >
+                <option value="none">No access / Not set</option>
+                <option value="line_operator">Line Operator</option>
+                <option value="mfg_engineer">Manufacturing Engineer</option>
+                <option value="design_engineer">Design Engineer</option>
+                <option value="qa_lead">QA Lead Engineer</option>
+                <option value="plant_manager">Plant Manager</option>
               </Select>
             </Field>
           </div>

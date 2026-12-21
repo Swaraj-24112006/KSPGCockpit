@@ -7,11 +7,12 @@ import {
   getUserChecklistRole,
   getUserDailyMdRole,
   getUserMpsRole,
+  getUserNcmRole,
   hasModuleAccess,
   type AppModule,
 } from '../lib/rbac';
 
-export type GuardedModule = AppModule | 'checklist' | 'mps' | 'daily_md' | 'admin';
+export type GuardedModule = AppModule | 'checklist' | 'mps' | 'daily_md' | 'ncm' | 'admin';
 
 export default function ModuleGuard({
   module,
@@ -36,6 +37,9 @@ export default function ModuleGuard({
   } else if (module === 'daily_md') {
     const isSuper = Boolean(user?.is_superadmin || user?.role_category === 'superadmin');
     allowed = isSuper || (hasModuleAccess(user, 'daily_md') && getUserDailyMdRole(user) !== 'none');
+  } else if (module === 'ncm') {
+    const isSuper = Boolean(user?.is_superadmin || user?.role_category === 'superadmin');
+    allowed = isSuper || (hasModuleAccess(user, 'ncm') && getUserNcmRole(user) !== 'none');
   } else if (module !== 'global-dashboard') {
     allowed = !user || hasModuleAccess(user, module);
   }
@@ -50,7 +54,9 @@ export default function ModuleGuard({
             ? 'MPS Supply Chain & Inventory'
             : module === 'daily_md'
               ? 'Daily MD Report & Executive MIS'
-              : getModuleFriendlyName(module);
+              : module === 'ncm'
+                ? 'NCM Quarantine & Quality Control'
+                : getModuleFriendlyName(module);
 
     const goHome = () => navigate('/', { replace: true });
     return (

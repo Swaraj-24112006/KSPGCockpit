@@ -2,6 +2,7 @@ import {
   MPS_ROLE_DEFINITIONS,
   CHECKLIST_ROLE_DEFINITIONS,
   DAILY_MD_ROLE_DEFINITIONS,
+  NCM_ROLE_DEFINITIONS,
   getSafetyDeskRoleBadge,
   getRedFlagRoleBadge,
 } from '../../lib/rbac';
@@ -21,7 +22,21 @@ export function resolveAllowedRolesForModule(rbacMetadata: RbacMetadata | null, 
   }
   if (moduleCode === 'mps') return ['demand_planner', 'supply_planner', 'production', 'management', 'none'];
   if (moduleCode === 'checklist') return ['coordinator', 'operator', 'none'];
-  if (moduleCode === 'daily_md') return ['operator', 'mf_manager', 'demand_planner', 'coordinator', 'none'];
+  if (moduleCode === 'daily_md') {
+    return [
+      'operator',
+      'team_leader',
+      'shift_supervisor',
+      'production_coordinator',
+      'mf_manager',
+      'demand_planner',
+      'plant_head',
+      'operation_head',
+      'coordinator',
+      'none',
+    ];
+  }
+  if (moduleCode === 'ncm') return ['qa_lead', 'line_operator', 'mfg_engineer', 'design_engineer', 'plant_manager', 'none'];
   if (moduleCode === 'safety_desk') return ['initiator', 'committee', 'coordinator', 'medical_officer', 'none'];
   if (moduleCode === 'redflag') return ['initiator', 'action_owner', 'quality_reviewer', 'coordinator', 'none'];
   return ['initiator', 'committee', 'coordinator', 'admin', 'none'];
@@ -36,7 +51,7 @@ export function resolveAvailableModules(rbacMetadata: RbacMetadata | null): stri
   if (map) {
     return Object.keys(map).map((m) => m.replace(/([A-Z])/g, '_$1').toLowerCase());
   }
-  return ['kaizen', 'ppsr', 'fives', 'safety_desk', 'redflag', 'tpm', 'mps', 'checklist', 'daily_md'];
+  return ['kaizen', 'ppsr', 'fives', 'safety_desk', 'redflag', 'tpm', 'mps', 'checklist', 'daily_md', 'ncm'];
 }
 
 export function getRoleDisplayName(moduleCode: string, roleName: string): string {
@@ -53,6 +68,10 @@ export function getRoleDisplayName(moduleCode: string, roleName: string): string
   }
   if (moduleCode === 'daily_md') {
     const def = DAILY_MD_ROLE_DEFINITIONS.find((r) => r.id === roleName);
+    if (def) return def.label;
+  }
+  if (moduleCode === 'ncm') {
+    const def = NCM_ROLE_DEFINITIONS.find((r) => r.id === roleName);
     if (def) return def.label;
   }
   if (moduleCode === 'safety_desk') {
@@ -92,9 +111,16 @@ export function getRoleBadgeTone(moduleCode: string, roleName: string): BadgeTon
     return roleName === 'coordinator' ? 'info' : 'ok';
   }
   if (moduleCode === 'daily_md') {
-    if (roleName === 'coordinator') return 'info';
-    if (roleName === 'demand_planner') return 'warn';
-    if (roleName === 'mf_manager') return 'ok';
+    if (roleName === 'coordinator' || roleName === 'plant_head' || roleName === 'operation_head') return 'info';
+    if (roleName === 'demand_planner' || roleName === 'shift_supervisor') return 'warn';
+    if (roleName === 'mf_manager' || roleName === 'production_coordinator' || roleName === 'team_leader') return 'ok';
+    return 'neutral';
+  }
+  if (moduleCode === 'ncm') {
+    if (roleName === 'plant_manager') return 'danger';
+    if (roleName === 'qa_lead') return 'info';
+    if (roleName === 'mfg_engineer') return 'ok';
+    if (roleName === 'design_engineer') return 'warn';
     return 'neutral';
   }
   if (moduleCode === 'safety_desk') {

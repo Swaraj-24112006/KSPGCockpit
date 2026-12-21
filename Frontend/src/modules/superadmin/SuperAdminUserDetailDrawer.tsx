@@ -8,6 +8,7 @@ import {
   KeyRound,
   Package,
   Pencil,
+  ShieldAlert,
   Trash2,
 } from 'lucide-react';
 import type { AuthUser } from '../../lib/auth';
@@ -27,6 +28,7 @@ interface SuperAdminUserDetailDrawerProps {
   openMpsModal: (user: UserRow) => void;
   openChecklistModal: (user: UserRow) => void;
   openDailyMdModal: (user: UserRow) => void;
+  openNcmModal: (user: UserRow) => void;
   openRoleModal: (user: UserRow, defaultModule?: string) => void;
   handleResetTempPassword: (user: UserRow) => void;
   openStatusConfirmModal: (user: UserRow) => void;
@@ -44,6 +46,7 @@ export function SuperAdminUserDetailDrawer({
   openMpsModal,
   openChecklistModal,
   openDailyMdModal,
+  openNcmModal,
   openRoleModal,
   handleResetTempPassword,
   openStatusConfirmModal,
@@ -214,13 +217,23 @@ export function SuperAdminUserDetailDrawer({
               variant="secondary"
               size="sm"
               icon={BarChart3}
-              className="sm:col-span-2"
               onClick={() => {
                 setShowDetailDrawer(false);
                 openDailyMdModal(selectedUser);
               }}
             >
               Assign Daily MD Report role
+            </Button>
+            <Button
+              variant="secondary"
+              size="sm"
+              icon={ShieldAlert}
+              onClick={() => {
+                setShowDetailDrawer(false);
+                openNcmModal(selectedUser);
+              }}
+            >
+              Assign NCM Quarantine role
             </Button>
           </div>
 

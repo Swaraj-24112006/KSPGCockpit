@@ -70,10 +70,10 @@ export function SuperAdminDailyMdRoleModal({
           </Card>
 
           <Banner tone="info">
-            Mini-Factory Managers can only view and edit Daily MD data for their selected Mini-Factory scope.
+            Team Leaders, Production Coordinators, and Mini-Factory Managers are scoped to the selected Mini-Factory.
           </Banner>
 
-          <div className="space-y-2">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             {DAILY_MD_ROLE_DEFINITIONS.map((def) => {
               const active = selectedRole === def.id;
               const tone = getRoleBadgeTone('daily_md', def.id);
@@ -83,11 +83,11 @@ export function SuperAdminDailyMdRoleModal({
                   type="button"
                   onClick={() => onSelectRole(def.id)}
                   className={cx(
-                    'w-full text-left rounded-lg border px-3.5 py-2.5 flex items-center justify-between gap-3 cursor-pointer transition-colors',
+                    'w-full text-left rounded-lg border px-3 py-2 flex items-start justify-between gap-2 cursor-pointer transition-colors',
                     active ? 'border-brand bg-brand-tint/40' : 'border-line bg-surface hover:bg-sunken'
                   )}
                 >
-                  <div>
+                  <div className="min-w-0">
                     <div className="text-sm font-semibold text-ink">{def.label}</div>
                     <div className="text-xs text-ink-muted mt-0.5">{def.description}</div>
                   </div>
@@ -95,30 +95,30 @@ export function SuperAdminDailyMdRoleModal({
                 </button>
               );
             })}
-
-            <button
-              type="button"
-              onClick={() => onSelectRole('none')}
-              className={cx(
-                'w-full text-left rounded-lg border px-3.5 py-2.5 flex items-center justify-between gap-3 cursor-pointer transition-colors',
-                selectedRole === 'none' ? 'border-danger bg-danger-tint/40' : 'border-line bg-surface hover:bg-sunken'
-              )}
-            >
-              <div>
-                <div className="text-sm font-semibold text-ink">Revoke access (No access)</div>
-                <div className="text-xs text-ink-muted mt-0.5">
-                  Remove user access to the Daily MD Report workspace.
-                </div>
-              </div>
-              <Badge tone={selectedRole === 'none' ? 'danger' : 'neutral'}>
-                {selectedRole === 'none' ? 'Selected' : 'Select'}
-              </Badge>
-            </button>
           </div>
+
+          <button
+            type="button"
+            onClick={() => onSelectRole('none')}
+            className={cx(
+              'w-full text-left rounded-lg border px-3.5 py-2.5 flex items-center justify-between gap-3 cursor-pointer transition-colors',
+              selectedRole === 'none' ? 'border-danger bg-danger-tint/40' : 'border-line bg-surface hover:bg-sunken'
+            )}
+          >
+            <div>
+              <div className="text-sm font-semibold text-ink">Revoke access (No access)</div>
+              <div className="text-xs text-ink-muted mt-0.5">
+                Remove user access to the Daily MD Report workspace.
+              </div>
+            </div>
+            <Badge tone={selectedRole === 'none' ? 'danger' : 'neutral'}>
+              {selectedRole === 'none' ? 'Selected' : 'Select'}
+            </Badge>
+          </button>
 
           <Field
             label="Mini-Factory working scope"
-            hint="Applies strictly when assigned the Mini-Factory Manager role."
+            hint="Applies to Mini-Factory scoped roles (Team Leader, Production Coordinator, and Mini-Factory Manager)."
           >
             <Select value={selectedMf} onChange={(e) => onSelectMf(e.target.value)}>
               <option value="MF1">MF1 — Mini-Factory 1</option>

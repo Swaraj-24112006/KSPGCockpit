@@ -32,6 +32,13 @@ export default defineConfig(() => {
       host: true,
       allowedHosts: true as const,
       proxy: {
+        // Proxy NCM Backend API (port 8007) — MUST be before generic /api/v1
+        '/api/v1/ncm': {
+          target: process.env.VITE_NCM_API_TARGET || 'http://127.0.0.1:8007',
+          changeOrigin: true,
+          secure: false,
+          cookieDomainRewrite: 'localhost',
+        },
         // Proxy Checklist/DWM Backend API (port 8002) — MUST be before generic /api/v1
         '/api/v1/checklist': {
           target: 'http://127.0.0.1:8002',

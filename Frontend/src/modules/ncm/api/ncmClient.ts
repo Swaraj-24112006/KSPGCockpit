@@ -1,0 +1,442 @@
+import {
+  AnalyticsSummaryDto,
+  BatchResponseDto,
+  CategoryAgeingThresholdDto,
+  ChangeEventDto,
+  DashboardStatsDto,
+  DefectCategory,
+  DispositionType,
+  ExitScanResponseDto,
+  GateEventDto,
+  MaterialBulkImportReportDto,
+  MaterialMasterItemDto,
+  MinifactoryLineDto,
+  NcmItemDto,
+  NcmMeContext,
+  NcmNotificationDto,
+  PaginatedResponse,
+  PdfArtifactResponseDto,
+  PlantSiteDto,
+  ProductCategory,
+  QuarantineLocationDto,
+  SeverityLevel,
+  SignoffVerifyDto,
+} from '../types';
+import { buildQuery, getCockpitAccessToken, NCM_API_BASE_URL, NcmApiError, ncmRequest } from './ncmRequest';
+
+export const ncmClient = {
+  // Identity & PIN
+  getMe: async (): Promise<NcmMeContext> => {
+    const { data } = await ncmRequest<NcmMeContext>('/me/');
+    return data;
+  },
+
+  setOrChangePin: async (newPin: string, currentPin?: string) => {
+    const method = currentPin ? 'PUT' : 'POST';
+    const { data } = await ncmRequest<{ configured: boolean; created: boolean; updated_at: string }>(
+      '/pin/',
+      {
+        method,
+        body: JSON.stringify(
+          currentPin ? { current_pin: currentPin, new_pin: newPin } : { new_pin: newPin }
+        ),
+      }
+    );
+    return data;
+  },
+
+  verifyPin: async (pin: string) => {
+    const { data } = await ncmRequest<{ verified: boolean }>('/pin/verify/', {
+      method: 'POST',
+      body: JSON.stringify({ pin }),
+    });
+    return data;
+  },
+
+  // Masterdata
+  listPlants: async () => {
+    const { data } = await ncmRequest<PaginatedResponse<PlantSiteDto>>('/masterdata/plants/?active=true');
+    return data.results;
+  },
+
+  listLines: async () => {
+    const { data } = await ncmRequest<PaginatedResponse<MinifactoryLineDto>>('/masterdata/lines/?active=true');
+    return data.results;
+  },
+
+  listMaterials: async (search?: string) => {
+    const q = buildQuery({ active: true, search });
+    const { data } = await ncmRequest<PaginatedResponse<MaterialMasterItemDto>>(`/masterdata/materials/${q}`);
+    return data.results;
+  },
+
+  createMaterial: async (payload: Partial<MaterialMasterItemDto>) => {
+    const { data } = await ncmRequest<MaterialMasterItemDto>('/masterdata/materials/', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+    return data;
+  },
+
+  updateMaterial: async (id: number, payload: Partial<MaterialMasterItemDto>) => {
+    const { data } = await ncmRequest<MaterialMasterItemDto>(`/masterdata/materials/${id}/`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    });
+    return data;
+  },
+
+  deleteMaterial: async (id: number) => {
+    await ncmRequest<void>(`/masterdata/materials/${id}/`, { method: 'DELETE' });
+  },
+
+  bulkImportMaterials: async (
+    fileOrCsv: File | string,
+    updateExisting = false
+  ): Promise<MaterialBulkImportReportDto> => {
+    if (typeof fileOrCsv === 'string') {
+      const { data } = await ncmRequest<MaterialBulkImportReportDto>(
+        '/masterdata/materials/bulk-import/',
+        {
+          method: 'POST',
+          body: JSON.stringify({ csv_content: fileOrCsv, update_existing: updateExisting }),
+        }
+      );
+      return data;
+    }
+    const form = new FormData();
+    form.append('file', fileOrCsv);
+    form.append('update_existing', String(updateExisting));
+    const { data } = await ncmRequest<MaterialBulkImportReportDto>(
+      '/masterdata/materials/bulk-import/',
+      { method: 'POST', body: form }
+    );
+    return data;
+  },
+
+  listLocations: async () => {
+    const { data } = await ncmRequest<PaginatedResponse<QuarantineLocationDto>>(
+      '/masterdata/locations/?active=true'
+    );
+    return data.results;
+  },
+
+  createLocation: async (name: string, code?: string) => {
+    const { data } = await ncmRequest<QuarantineLocationDto>('/masterdata/locations/', {
+      method: 'POST',
+      body: JSON.stringify({ name, code: code || '' }),
+    });
+    return data;
+  },
+
+  listThresholds: async () => {
+    const { data } = await ncmRequest<PaginatedResponse<CategoryAgeingThresholdDto>>(
+      '/masterdata/thresholds/?active=true'
+    );
+    return data.results;
+  },
+
+  updateThreshold: async (id: number, payload: Partial<CategoryAgeingThresholdDto>) => {
+    const { data } = await ncmRequest<CategoryAgeingThresholdDto>(
+      `/masterdata/thresholds/${id}/`,
+      { method: 'PATCH', body: JSON.stringify(payload) }
+    );
+    return data;
+  },
+
+  resetThresholds: async (): Promise<CategoryAgeingThresholdDto[]> => {
+    const { data } = await ncmRequest<CategoryAgeingThresholdDto[]>(
+      '/masterdata/thresholds/reset/',
+      { method: 'POST', body: JSON.stringify({}) }
+    );
+    return data;
+  },
+
+  // NCR Items & Workflow
+  listItems: async (
+    params: {
+      status?: string;
+      severity?: string;
+      line_id?: string;
+      product_category?: string;
+      search?: string;
+      ordering?: string;
+      page_size?: number;
+    } = {}
+  ) => {
+    const q = buildQuery(params);
+    const { data } = await ncmRequest<PaginatedResponse<NcmItemDto>>(`/items/${q}`);
+    return data;
+  },
+
+  getItem: async (idOrNcr: number | string) => {
+    const { data } = await ncmRequest<NcmItemDto>(`/items/${encodeURIComponent(String(idOrNcr))}/`);
+    return data;
+  },
+
+  inwardScan: async (payload: {
+    qr_code?: string;
+    serial_number?: string;
+    part_number?: string;
+    part_name?: string;
+    product_category?: ProductCategory;
+    lot_batch?: string;
+    line_id?: string;
+    quarantine_location?: string;
+    defect_category?: DefectCategory;
+    defect_description?: string;
+    severity?: SeverityLevel;
+    unit_value_usd?: number | string;
+  }) => {
+    const { data } = await ncmRequest<NcmItemDto>('/items/inward-scan/', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+    return data;
+  },
+
+  recordInspection: async (
+    idOrNcr: number | string,
+    payload: {
+      version: number;
+      visual_defect_confirmed: boolean;
+      measured_variance: string;
+      containment_action: string;
+      notes: string;
+      defect_category: DefectCategory;
+      severity: SeverityLevel;
+    }
+  ) => {
+    const { data } = await ncmRequest<NcmItemDto>(
+      `/items/${encodeURIComponent(String(idOrNcr))}/inspection/`,
+      { method: 'POST', body: JSON.stringify(payload) }
+    );
+    return data;
+  },
+
+  addCftMessage: async (
+    idOrNcr: number | string,
+    payload: {
+      version: number;
+      message: string;
+      proposed_disposition?: DispositionType | '';
+    }
+  ) => {
+    const { data } = await ncmRequest<NcmItemDto>(
+      `/items/${encodeURIComponent(String(idOrNcr))}/cft-messages/`,
+      { method: 'POST', body: JSON.stringify(payload) }
+    );
+    return data;
+  },
+
+  saveDisposition: async (
+    idOrNcr: number | string,
+    payload: {
+      version: number;
+      type: DispositionType;
+      target_destination: string;
+      routing_instructions: string;
+      estimated_hours: number | string;
+      estimated_cost: number | string;
+      requires_capa_8d: boolean;
+      deviation_permit_number?: string;
+    }
+  ) => {
+    const { data } = await ncmRequest<NcmItemDto>(
+      `/items/${encodeURIComponent(String(idOrNcr))}/disposition/`,
+      { method: 'PUT', body: JSON.stringify(payload) }
+    );
+    return data;
+  },
+
+  signOff: async (
+    idOrNcr: number | string,
+    payload: {
+      version: number;
+      comments: string;
+      pin: string;
+      capa_case?: string;
+      signature: string;
+    }
+  ) => {
+    const { data } = await ncmRequest<NcmItemDto>(
+      `/items/${encodeURIComponent(String(idOrNcr))}/signoff/`,
+      { method: 'POST', body: JSON.stringify(payload) }
+    );
+    return data;
+  },
+
+  verifySignOff: async (idOrNcr: number | string) => {
+    const { data } = await ncmRequest<SignoffVerifyDto>(
+      `/items/${encodeURIComponent(String(idOrNcr))}/signoff/verify/`
+    );
+    return data;
+  },
+
+  escalateItem: async (idOrNcr: number | string) => {
+    const { data } = await ncmRequest<NcmItemDto>(
+      `/items/${encodeURIComponent(String(idOrNcr))}/escalate/`,
+      { method: 'POST', body: JSON.stringify({}) }
+    );
+    return data;
+  },
+
+  // Bulk operations
+  bulkInspection: async (payload: {
+    ids: (string | number)[];
+    measured_variance?: string;
+    notes?: string;
+    severity?: SeverityLevel;
+    defect_category?: DefectCategory;
+  }) => {
+    const { data } = await ncmRequest<BatchResponseDto>('/items/bulk/inspection/', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+    return data;
+  },
+
+  bulkDisposition: async (payload: {
+    ids: (string | number)[];
+    type: DispositionType;
+    target_destination: string;
+    routing_instructions?: string;
+    requires_capa_8d?: boolean;
+  }) => {
+    const { data } = await ncmRequest<BatchResponseDto>('/items/bulk/disposition/', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+    return data;
+  },
+
+  bulkSignOff: async (payload: {
+    ids: (string | number)[];
+    comments: string;
+    pin: string;
+    capa_case?: string;
+    signature: string;
+  }) => {
+    const { data } = await ncmRequest<BatchResponseDto>('/items/bulk/signoff/', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+    return data;
+  },
+
+  bulkExit: async (payload: { ids: (string | number)[]; notes?: string }) => {
+    const { data } = await ncmRequest<BatchResponseDto>('/items/bulk/exit/', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+    return data;
+  },
+
+  // Exit Gate
+  exitScan: async (identifier: string, notes?: string) => {
+    const { status, data } = await ncmRequest<ExitScanResponseDto>('/gate/exit-scan/', {
+      method: 'POST',
+      body: JSON.stringify({ identifier, notes: notes || '' }),
+      allowErrorStatuses: [403, 404],
+    });
+    return { status, data };
+  },
+
+  listGateEvents: async () => {
+    const { data } = await ncmRequest<PaginatedResponse<GateEventDto>>('/gate/events/');
+    return data.results;
+  },
+
+  // Alerts, Dashboard & Polling
+  listNotifications: async (since?: string | null, unreadOnly?: boolean) => {
+    const q = buildQuery({
+      since: since || undefined,
+      unread: unreadOnly ? 'true' : undefined,
+    });
+    const { data } = await ncmRequest<{
+      results: NcmNotificationDto[];
+      next_cursor: string | null;
+      has_more: boolean;
+    }>(`/notifications/${q}`);
+    return data;
+  },
+
+  markNotificationRead: async (id: number) => {
+    const { data } = await ncmRequest<{ id: number; is_read: boolean; read_at: string }>(
+      `/notifications/${id}/read/`,
+      { method: 'POST' }
+    );
+    return data;
+  },
+
+  markAllNotificationsRead: async () => {
+    const { data } = await ncmRequest<{ marked_count: number }>(
+      '/notifications/read-all/',
+      { method: 'POST' }
+    );
+    return data;
+  },
+
+  getDashboardStats: async () => {
+    const { data } = await ncmRequest<DashboardStatsDto>('/dashboard/stats/');
+    return data;
+  },
+
+  listEvents: async (since?: string | null) => {
+    const q = buildQuery({ since: since || undefined });
+    const { data } = await ncmRequest<{
+      events: ChangeEventDto[];
+      next_cursor: string | null;
+      has_more: boolean;
+    }>(`/events/${q}`);
+    return data;
+  },
+
+  // Reports & Analytics
+  getReportPdf: async (idOrNcr: number | string) => {
+    const { data } = await ncmRequest<PdfArtifactResponseDto>(
+      `/items/${encodeURIComponent(String(idOrNcr))}/report.pdf`
+    );
+    return data;
+  },
+
+  getHoldTagPdf: async (idOrNcr: number | string) => {
+    const { data } = await ncmRequest<PdfArtifactResponseDto>(
+      `/items/${encodeURIComponent(String(idOrNcr))}/hold-tag.pdf`
+    );
+    return data;
+  },
+
+  downloadAuditCsv: async (
+    params: Record<string, string | boolean | undefined> = {}
+  ): Promise<void> => {
+    const q = buildQuery(params);
+    const token = getCockpitAccessToken();
+    const headers = new Headers();
+    if (token) headers.set('Authorization', `Bearer ${token}`);
+    const resp = await fetch(`${NCM_API_BASE_URL}/export/audit.csv${q}`, {
+      headers,
+      credentials: 'include',
+    });
+    if (resp.status === 401) {
+      window.dispatchEvent(new CustomEvent('kspg:unauthorized'));
+    }
+    if (!resp.ok) {
+      throw new NcmApiError(resp.status, `CSV export failed (${resp.status})`);
+    }
+    const blob = await resp.blob();
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `KSPG_NCM_Audit_Register_${new Date().toISOString().split('T')[0]}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  },
+
+  getAnalyticsSummary: async () => {
+    const { data } = await ncmRequest<AnalyticsSummaryDto>('/analytics/summary/');
+    return data;
+  },
+};

@@ -1,5 +1,6 @@
 import express from "express";
 import path from "path";
+import { createProxyMiddleware } from "http-proxy-middleware";
 import { createServer as createViteServer } from "vite";
 import { GoogleGenAI, Type } from "@google/genai";
 import dotenv from "dotenv";
@@ -1075,8 +1076,16 @@ function getNextSerialNo(): string {
 const app = express();
 const PORT = 3000;
 
-app.use(express.json({ limit: "50mb" }));
-app.use(express.urlencoded({ extended: true, limit: "50mb" }));
+const jsonParser = express.json({ limit: "50mb" });
+const urlencodedParser = express.urlencoded({ extended: true, limit: "50mb" });
+app.use((req, res, next) => {
+  if (req.path.startsWith("/api/v1") || req.path.startsWith("/api/daily-md")) return next();
+  return jsonParser(req, res, next);
+});
+app.use((req, res, next) => {
+  if (req.path.startsWith("/api/v1") || req.path.startsWith("/api/daily-md")) return next();
+  return urlencodedParser(req, res, next);
+});
 
 // API: Get all Kaizens
 app.get("/api/kaizens", (req, res) => {
@@ -1623,6 +1632,23 @@ async function startServer() {
     });
     app.use(vite.middlewares);
   } else {
+    const dailyMdTarget = process.env.VITE_DAILY_MD_API_TARGET || "http://127.0.0.1:8006";
+    app.use(
+      createProxyMiddleware({
+        pathFilter: "/api/daily-md",
+        target: dailyMdTarget,
+        pathRewrite: { "^/api/daily-md": "/api" },
+        changeOrigin: true,
+      })
+    );
+    const ncmTarget = process.env.VITE_NCM_API_TARGET || "http://127.0.0.1:8007";
+    app.use(
+      createProxyMiddleware({
+        pathFilter: "/api/v1/ncm",
+        target: ncmTarget,
+        changeOrigin: true,
+      })
+    );
     const distPath = path.join(process.cwd(), "dist");
     app.use(express.static(distPath));
     app.get("*", (req, res) => {

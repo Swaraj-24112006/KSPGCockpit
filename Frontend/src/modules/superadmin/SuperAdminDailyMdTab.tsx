@@ -47,9 +47,17 @@ export function SuperAdminDailyMdTab({
   const modSummary = summary?.module_roles_summary || (summary as any)?.moduleRolesSummary || {};
   const dmCounts = modSummary?.daily_md || {};
   const opCount = dmCounts.operator ?? 0;
+  const tlCount = dmCounts.team_leader ?? 0;
+  const supCount = dmCounts.shift_supervisor ?? 0;
+  const pcCount = dmCounts.production_coordinator ?? 0;
   const mfMgrCount = dmCounts.mf_manager ?? 0;
   const dpCount = dmCounts.demand_planner ?? 0;
+  const phCount = dmCounts.plant_head ?? 0;
+  const ohCount = dmCounts.operation_head ?? 0;
   const coordCount = dmCounts.coordinator ?? 0;
+  const floorCount = opCount + tlCount + supCount;
+  const mfOpsCount = pcCount + mfMgrCount;
+  const execAdminCount = phCount + ohCount + coordCount;
 
   return (
     <div className="space-y-4">
@@ -64,7 +72,7 @@ export function SuperAdminDailyMdTab({
                 Daily MD Report &amp; Executive MIS role governance
               </h2>
               <p className="text-xs text-ink-muted">
-                Manage read-only viewers, Mini-Factory managers, demand planners, and coordinators.
+                Manage viewers, shift workflow roles, Mini-Factory ops, planners, leadership heads, and data admins.
               </p>
             </div>
           </div>
@@ -76,19 +84,19 @@ export function SuperAdminDailyMdTab({
           )}
         </div>
 
-        <Banner tone="info" title="Daily MD access model">
+        <Banner tone="info" title="Daily MD 12-view & 6-stage workflow access model">
           <ul className="list-disc pl-4 space-y-0.5 text-xs mt-1">
             <li>
-              <strong>Dashboard Viewer (Operator):</strong> Read-only dashboard and report navigation.
+              <strong>Shopfloor &amp; Viewers:</strong> Dashboard Viewer (read-only), Team Leader (Stage 1 shift actuals), and Shift Supervisor (Stage 2 verification).
             </li>
             <li>
-              <strong>Mini-Factory Manager:</strong> Scoped to assigned Mini-Factory for reports, 4M deviations, and manpower logs.
+              <strong>Mini-Factory Operations:</strong> Production Coordinator (Stage 3 approval &amp; MF manpower upload) and Mini-Factory Manager (Stage 4 escalation).
             </li>
             <li>
-              <strong>Demand Planner:</strong> Upload and maintain production plans, CRM, Demand, and Calendar sheets.
+              <strong>Production &amp; Demand Planner:</strong> Full Data Hub scheduling, monthly database setup, and CRM rollover runs.
             </li>
             <li>
-              <strong>Coordinator:</strong> Full administrative access across all Mini-Factories and system operations.
+              <strong>Leadership &amp; Data Admin:</strong> Plant Head (Stage 5 &amp; exports), Operation Head (Stage 6 sign-off), and Data Admin / Coordinator (full plant &amp; user governance).
             </li>
           </ul>
         </Banner>
@@ -97,37 +105,37 @@ export function SuperAdminDailyMdTab({
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3">
         <Card stripe="neutral" className="flex flex-col justify-between gap-2">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-sm font-semibold text-ink">Dashboard viewer</span>
-            <Badge tone="neutral">Read only</Badge>
+            <span className="text-sm font-semibold text-ink">Viewers &amp; shift floor</span>
+            <Badge tone="neutral">Stage 1–2</Badge>
           </div>
           <p className="text-xs text-ink-muted leading-relaxed">
-            View Daily MD metrics, filter views, and inspect production summaries without write access.
+            Viewers ({opCount}), Team Leaders ({tlCount}), and Shift Supervisors ({supCount}).
           </p>
           <div className="text-xs text-ink-muted tabular-nums">
-            <span className="text-xl font-semibold text-ink mr-1">{opCount}</span> active assignments
+            <span className="text-xl font-semibold text-ink mr-1">{floorCount}</span> active assignments
           </div>
         </Card>
 
         <Card stripe="ok" className="flex flex-col justify-between gap-2">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-sm font-semibold text-ink">Mini-Factory manager</span>
+            <span className="text-sm font-semibold text-ink">Mini-Factory ops</span>
             <Badge tone="ok">MF scoped</Badge>
           </div>
           <p className="text-xs text-ink-muted leading-relaxed">
-            View and update Daily MD reports, 4M entries, and manpower strictly for assigned Mini-Factory.
+            Production Coordinators ({pcCount}) and Mini-Factory Managers ({mfMgrCount}).
           </p>
           <div className="text-xs text-ink-muted tabular-nums">
-            <span className="text-xl font-semibold text-ok-ink mr-1">{mfMgrCount}</span> active assignments
+            <span className="text-xl font-semibold text-ok-ink mr-1">{mfOpsCount}</span> active assignments
           </div>
         </Card>
 
         <Card stripe="warn" className="flex flex-col justify-between gap-2">
           <div className="flex items-center justify-between gap-2">
             <span className="text-sm font-semibold text-ink">Demand planner</span>
-            <Badge tone="warn">Plan upload</Badge>
+            <Badge tone="warn">Data Hub</Badge>
           </div>
           <p className="text-xs text-ink-muted leading-relaxed">
-            Upload and maintain production plans, CRM schedules, and rollover rebuilds.
+            Maintain Data Hub datasets, monthly databases, and CRM rollover runs.
           </p>
           <div className="text-xs text-ink-muted tabular-nums">
             <span className="text-xl font-semibold text-warn-ink mr-1">{dpCount}</span> active assignments
@@ -136,14 +144,14 @@ export function SuperAdminDailyMdTab({
 
         <Card stripe="brand" className="flex flex-col justify-between gap-2">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-sm font-semibold text-ink">Coordinator</span>
-            <Badge tone="info">Full access</Badge>
+            <span className="text-sm font-semibold text-ink">Leadership &amp; admin</span>
+            <Badge tone="info">Stage 5–6</Badge>
           </div>
           <p className="text-xs text-ink-muted leading-relaxed">
-            Full cross-plant governance across all Mini-Factories, uploads, 4M logs, and periods.
+            Plant Heads ({phCount}), Operation Heads ({ohCount}), and Data Admins ({coordCount}).
           </p>
           <div className="text-xs text-ink-muted tabular-nums">
-            <span className="text-xl font-semibold text-brand-ink mr-1">{coordCount}</span> active assignments
+            <span className="text-xl font-semibold text-brand-ink mr-1">{execAdminCount}</span> active assignments
           </div>
         </Card>
       </div>
@@ -184,9 +192,14 @@ export function SuperAdminDailyMdTab({
             >
               <option value="ALL">All users</option>
               <option value="operator">Dashboard viewer (Operator)</option>
+              <option value="team_leader">Team leader</option>
+              <option value="shift_supervisor">Shift supervisor</option>
+              <option value="production_coordinator">Production coordinator</option>
               <option value="mf_manager">Mini-Factory manager</option>
-              <option value="demand_planner">Demand planner</option>
-              <option value="coordinator">Coordinator (full access)</option>
+              <option value="demand_planner">Production &amp; demand planner</option>
+              <option value="plant_head">Plant head</option>
+              <option value="operation_head">Operation head</option>
+              <option value="coordinator">Data admin / Coordinator</option>
               <option value="none">No access (unassigned)</option>
             </Select>
 
@@ -293,9 +306,14 @@ export function SuperAdminDailyMdTab({
                         >
                           <option value="none">No access</option>
                           <option value="operator">Dashboard viewer (Operator)</option>
+                          <option value="team_leader">Team leader</option>
+                          <option value="shift_supervisor">Shift supervisor</option>
+                          <option value="production_coordinator">Production coordinator</option>
                           <option value="mf_manager">Mini-Factory manager</option>
-                          <option value="demand_planner">Demand planner</option>
-                          <option value="coordinator">Coordinator (full access)</option>
+                          <option value="demand_planner">Production &amp; demand planner</option>
+                          <option value="plant_head">Plant head</option>
+                          <option value="operation_head">Operation head</option>
+                          <option value="coordinator">Data admin / Coordinator</option>
                         </Select>
                       )}
                     </Td>

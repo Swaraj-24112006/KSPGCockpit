@@ -817,7 +817,17 @@ export function getUserRedFlagRole(user: AuthUser | null | undefined): RedFlagMo
 
 
 
-export type DailyMdRole = 'operator' | 'mf_manager' | 'demand_planner' | 'coordinator' | 'none';
+export type DailyMdRole =
+  | 'operator'
+  | 'team_leader'
+  | 'shift_supervisor'
+  | 'production_coordinator'
+  | 'mf_manager'
+  | 'demand_planner'
+  | 'plant_head'
+  | 'operation_head'
+  | 'coordinator'
+  | 'none';
 
 export interface DailyMdRoleDefinition {
   id: DailyMdRole;
@@ -831,25 +841,55 @@ export const DAILY_MD_ROLE_DEFINITIONS: DailyMdRoleDefinition[] = [
     id: 'operator',
     label: 'Dashboard Viewer (Operator)',
     shortLabel: 'Viewer',
-    description: 'Read-only access to view Daily MD dashboards, KPIs, and filter reports.',
+    description: 'Read-only access to Daily MD dashboards, KPIs, and filter reports.',
+  },
+  {
+    id: 'team_leader',
+    label: 'Team Leader',
+    shortLabel: 'Team Leader',
+    description: 'Stage 1 shift actuals entry and shopfloor 4M issue logging for assigned Mini-Factory.',
+  },
+  {
+    id: 'shift_supervisor',
+    label: 'Shift Supervisor',
+    shortLabel: 'Shift Supervisor',
+    description: 'Stage 2 verification or return of Team Leader shift entries and 4M tracking.',
+  },
+  {
+    id: 'production_coordinator',
+    label: 'Production Coordinator',
+    shortLabel: 'Prod. Coordinator',
+    description: 'Stage 3 workflow approval, MF manpower upload in Data Hub, and MF-scoped execution.',
   },
   {
     id: 'mf_manager',
     label: 'Mini-Factory Manager',
     shortLabel: 'MF Manager',
-    description: 'View and manage Daily MD reports, 4M deviations, and manpower strictly for assigned Mini-Factory.',
+    description: 'Stage 4 escalation and MF-scoped management of 4M deviations, manpower, and parts.',
   },
   {
     id: 'demand_planner',
-    label: 'Demand Planner',
-    shortLabel: 'Demand Planner',
-    description: 'Upload and maintain production plans, CRM/Demand/Calendar sheets, and run CRM rollover.',
+    label: 'Production & Demand Planner',
+    shortLabel: 'Planner',
+    description: 'Upload and maintain Data Hub datasets, monthly databases, and CRM rollover runs.',
+  },
+  {
+    id: 'plant_head',
+    label: 'Plant Head',
+    shortLabel: 'Plant Head',
+    description: 'Stage 5 plant-wide workflow sign-off, callout leadership notes, Data Hub, and exports.',
+  },
+  {
+    id: 'operation_head',
+    label: 'Operation Head',
+    shortLabel: 'Operation Head',
+    description: 'Final Stage 6 executive sign-off across plant production and KPI reporting.',
   },
   {
     id: 'coordinator',
-    label: 'Daily MD Coordinator',
-    shortLabel: 'Coordinator',
-    description: 'Full administrative access across all Mini-Factories, uploads, rollovers, and corrections.',
+    label: 'Data Admin / Coordinator',
+    shortLabel: 'Data Admin',
+    description: 'Full administrative governance across all 12 views, Data Hub, workflow, and plant users.',
   },
 ];
 
@@ -904,6 +944,90 @@ export function getUserDailyMdMiniFactory(user: AuthUser | null | undefined): st
   return user.mini_factory || 'MF1';
 }
 
+export type NcmRole =
+  | 'qa_lead'
+  | 'line_operator'
+  | 'mfg_engineer'
+  | 'design_engineer'
+  | 'plant_manager'
+  | 'none';
+
+export interface NcmRoleDefinition {
+  id: Exclude<NcmRole, 'none'>;
+  label: string;
+  shortLabel: string;
+  description: string;
+}
+
+export const NCM_ROLE_DEFINITIONS: NcmRoleDefinition[] = [
+  {
+    id: 'line_operator',
+    label: 'Line Operator',
+    shortLabel: 'Operator',
+    description: 'Scan inward non-conforming materials and execute exit gate dispatch checks.',
+  },
+  {
+    id: 'mfg_engineer',
+    label: 'Manufacturing Engineer',
+    shortLabel: 'Mfg Engineer',
+    description: 'Record inspection measurements, join CFT reviews, and propose routing dispositions.',
+  },
+  {
+    id: 'design_engineer',
+    label: 'Design Engineer',
+    shortLabel: 'Design',
+    description: 'Contribute technical root-cause analysis and deviation assessments in CFT threads.',
+  },
+  {
+    id: 'qa_lead',
+    label: 'QA Lead Engineer',
+    shortLabel: 'QA Lead',
+    description: 'Authorize inspections, save final dispositions, sign off with PIN & PNG signature, and tune SLA thresholds.',
+  },
+  {
+    id: 'plant_manager',
+    label: 'Plant Manager',
+    shortLabel: 'Plant Manager',
+    description: 'Full plant oversight across master data, CFT dispositions, SLA escalations, and audit reporting.',
+  },
+];
+
+export function getNcmRoleBadge(role: NcmRole | 'superadmin' | string = 'none'): {
+  label: string;
+  shortLabel: string;
+  description: string;
+} {
+  if (role === 'superadmin') {
+    return {
+      label: 'SuperAdmin Root',
+      shortLabel: 'SuperAdmin',
+      description: 'Global unrestricted access across NCM Quarantine & Quality Control.',
+    };
+  }
+  const match = NCM_ROLE_DEFINITIONS.find((r) => r.id === role);
+  if (match) return match;
+  return {
+    label: 'No Access',
+    shortLabel: 'No Access',
+    description: 'No access assigned to NCM Quarantine & Quality Control.',
+  };
+}
+
+export function getUserNcmRole(user: AuthUser | null | undefined): NcmRole | 'superadmin' {
+  if (!user) return 'none';
+  if (user.is_superadmin || user.role_category === 'superadmin' || (user as any).isSuperadmin) {
+    return 'superadmin';
+  }
+  const rolesList: any[] = user.module_roles || (user as any).moduleRoles || [];
+  if (Array.isArray(rolesList)) {
+    const found = rolesList.find((r: any) => (r.module_code || r.moduleCode || '').toLowerCase() === 'ncm');
+    if (found) {
+      return (found.role_name || found.roleName || 'none') as NcmRole;
+    }
+  }
+  return 'none';
+}
+
 /**
  * Check if the user has authorization to access a given module.
  * Returns false if the user has 'none' (No Access) or is not assigned to the module.
@@ -931,6 +1055,9 @@ export function hasModuleAccess(
   }
   if (moduleCode === 'daily_md' || moduleCode === 'daily-md') {
     return getUserDailyMdRole(user) !== 'none';
+  }
+  if (moduleCode === 'ncm') {
+    return getUserNcmRole(user) !== 'none';
   }
   if (moduleCode === 'cft-awards') {
     const kaizenRole = getUserModuleRole(user, 'kaizen');
@@ -968,6 +1095,8 @@ export function getModuleFriendlyName(moduleCode: string): string {
     case 'daily_md':
     case 'daily-md':
       return 'Daily MD Report & Executive MIS';
+    case 'ncm':
+      return 'NCM Quarantine & Quality Control';
     case 'cft-awards':
       return 'CFT Monthly Best Awards';
     case 'sfc':
