@@ -8,6 +8,7 @@ interface ModuleAssignFormState {
   module_code: string;
   role_name: string;
   mini_factory: string;
+  shift: string;
 }
 
 interface SuperAdminScopeModalsProps {
@@ -178,13 +179,26 @@ export function SuperAdminScopeModals({
                 value={moduleAssignForm.mini_factory}
                 onChange={(e) => setModuleAssignForm({ ...moduleAssignForm, mini_factory: e.target.value })}
               >
-                {(rbacMetadata?.mini_factories || (rbacMetadata as any)?.miniFactories || ['MF1', 'MF2', 'MF3', 'Central', 'ALL']).map((mf: string) => (
+                {(rbacMetadata?.mini_factories || (rbacMetadata as any)?.miniFactories || ['MF1', 'MF2', 'MF3', 'M/C', 'Central', 'ALL']).map((mf: string) => (
                   <option key={mf} value={mf}>
                     {mf}
                   </option>
                 ))}
               </Select>
             </Field>
+
+            {moduleAssignForm.module_code === 'daily_md' && ['shift_supervisor', 'team_leader'].includes(moduleAssignForm.role_name) && (
+              <Field label="Shift scope">
+                <Select
+                  value={moduleAssignForm.shift === 'ALL' ? 'A' : moduleAssignForm.shift}
+                  onChange={(e) => setModuleAssignForm({ ...moduleAssignForm, shift: e.target.value })}
+                >
+                  <option value="A">Shift A</option>
+                  <option value="B">Shift B</option>
+                  <option value="C">Shift C</option>
+                </Select>
+              </Field>
+            )}
 
             <Banner tone="info">
               Selecting &ldquo;No access (revoke role)&rdquo; revokes permissions for this module immediately.

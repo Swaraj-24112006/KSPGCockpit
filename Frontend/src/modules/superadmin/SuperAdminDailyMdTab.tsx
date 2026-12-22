@@ -20,7 +20,7 @@ interface SuperAdminDailyMdTabProps {
   onFilterRoleChange: (v: string) => void;
   onPageChange: React.Dispatch<React.SetStateAction<number>>;
   onRetry: () => void;
-  onQuickAssign: (user: UserRow, roleName: string, miniFactory?: string) => void;
+  onQuickAssign: (user: UserRow, roleName: string, miniFactory?: string, shift?: string) => void;
   onOpenModal: (user: UserRow) => void;
   onLaunchDailyMd?: () => void;
 }
@@ -46,18 +46,17 @@ export function SuperAdminDailyMdTab({
 }: SuperAdminDailyMdTabProps) {
   const modSummary = summary?.module_roles_summary || (summary as any)?.moduleRolesSummary || {};
   const dmCounts = modSummary?.daily_md || {};
-  const opCount = dmCounts.operator ?? 0;
-  const tlCount = dmCounts.team_leader ?? 0;
-  const supCount = dmCounts.shift_supervisor ?? 0;
-  const pcCount = dmCounts.production_coordinator ?? 0;
-  const mfMgrCount = dmCounts.mf_manager ?? 0;
-  const dpCount = dmCounts.demand_planner ?? 0;
+  const daCount = dmCounts.data_admin ?? 0;
   const phCount = dmCounts.plant_head ?? 0;
   const ohCount = dmCounts.operation_head ?? 0;
-  const coordCount = dmCounts.coordinator ?? 0;
-  const floorCount = opCount + tlCount + supCount;
+  const plannerCount = dmCounts.production_planner ?? 0;
+  const mfMgrCount = dmCounts.mf_manager ?? 0;
+  const pcCount = dmCounts.production_coordinator ?? 0;
+  const supCount = dmCounts.shift_supervisor ?? 0;
+  const tlCount = dmCounts.team_leader ?? 0;
+  const floorCount = supCount + tlCount;
   const mfOpsCount = pcCount + mfMgrCount;
-  const execAdminCount = phCount + ohCount + coordCount;
+  const execAdminCount = daCount + phCount + ohCount;
 
   return (
     <div className="space-y-4">
@@ -84,19 +83,19 @@ export function SuperAdminDailyMdTab({
           )}
         </div>
 
-        <Banner tone="info" title="Daily MD 12-view & 6-stage workflow access model">
+        <Banner tone="info" title="Daily MD 8-role RBAC & organizational scope">
           <ul className="list-disc pl-4 space-y-0.5 text-xs mt-1">
             <li>
-              <strong>Shopfloor &amp; Viewers:</strong> Dashboard Viewer (read-only), Team Leader (Stage 1 shift actuals), and Shift Supervisor (Stage 2 verification).
+              <strong>Plant-wide Leadership &amp; Admin:</strong> Data Admin (full governance &amp; user admin), Plant Head (all views, Data Hub, workflow, exports), and Operation Head (read-only oversight).
             </li>
             <li>
-              <strong>Mini-Factory Operations:</strong> Production Coordinator (Stage 3 approval &amp; MF manpower upload) and Mini-Factory Manager (Stage 4 escalation).
+              <strong>Production Planner:</strong> Plant-wide scheduling, monthly DB setup, CRM rollover, and planner dataset maintenance in Data Hub.
             </li>
             <li>
-              <strong>Production &amp; Demand Planner:</strong> Full Data Hub scheduling, monthly database setup, and CRM rollover runs.
+              <strong>Mini-Factory Scoped:</strong> Mini-Factory Manager (4M/manpower/shift entry + R Data Hub) and Production Coordinator (4M/manpower/shift entry + own-MF attendance upload).
             </li>
             <li>
-              <strong>Leadership &amp; Data Admin:</strong> Plant Head (Stage 5 &amp; exports), Operation Head (Stage 6 sign-off), and Data Admin / Coordinator (full plant &amp; user governance).
+              <strong>Shift Scoped (Shift A / B / C):</strong> Shift Supervisor (plant-wide MFs, shift-scoped entries) and Team Leader (assigned MF &amp; Shift entry portal).
             </li>
           </ul>
         </Banner>
@@ -105,11 +104,11 @@ export function SuperAdminDailyMdTab({
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3">
         <Card stripe="neutral" className="flex flex-col justify-between gap-2">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-sm font-semibold text-ink">Viewers &amp; shift floor</span>
-            <Badge tone="neutral">Stage 1–2</Badge>
+            <span className="text-sm font-semibold text-ink">Shift-scoped floor</span>
+            <Badge tone="neutral">Shift A/B/C</Badge>
           </div>
           <p className="text-xs text-ink-muted leading-relaxed">
-            Viewers ({opCount}), Team Leaders ({tlCount}), and Shift Supervisors ({supCount}).
+            Shift Supervisors ({supCount}) and Team Leaders ({tlCount}).
           </p>
           <div className="text-xs text-ink-muted tabular-nums">
             <span className="text-xl font-semibold text-ink mr-1">{floorCount}</span> active assignments
@@ -131,24 +130,24 @@ export function SuperAdminDailyMdTab({
 
         <Card stripe="warn" className="flex flex-col justify-between gap-2">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-sm font-semibold text-ink">Demand planner</span>
+            <span className="text-sm font-semibold text-ink">Production planner</span>
             <Badge tone="warn">Data Hub</Badge>
           </div>
           <p className="text-xs text-ink-muted leading-relaxed">
             Maintain Data Hub datasets, monthly databases, and CRM rollover runs.
           </p>
           <div className="text-xs text-ink-muted tabular-nums">
-            <span className="text-xl font-semibold text-warn-ink mr-1">{dpCount}</span> active assignments
+            <span className="text-xl font-semibold text-warn-ink mr-1">{plannerCount}</span> active assignments
           </div>
         </Card>
 
         <Card stripe="brand" className="flex flex-col justify-between gap-2">
           <div className="flex items-center justify-between gap-2">
             <span className="text-sm font-semibold text-ink">Leadership &amp; admin</span>
-            <Badge tone="info">Stage 5–6</Badge>
+            <Badge tone="info">Plant-wide</Badge>
           </div>
           <p className="text-xs text-ink-muted leading-relaxed">
-            Plant Heads ({phCount}), Operation Heads ({ohCount}), and Data Admins ({coordCount}).
+            Data Admins ({daCount}), Plant Heads ({phCount}), and Operation Heads ({ohCount}).
           </p>
           <div className="text-xs text-ink-muted tabular-nums">
             <span className="text-xl font-semibold text-brand-ink mr-1">{execAdminCount}</span> active assignments
@@ -191,15 +190,14 @@ export function SuperAdminDailyMdTab({
               className="w-auto min-w-[220px]"
             >
               <option value="ALL">All users</option>
-              <option value="operator">Dashboard viewer (Operator)</option>
-              <option value="team_leader">Team leader</option>
-              <option value="shift_supervisor">Shift supervisor</option>
-              <option value="production_coordinator">Production coordinator</option>
-              <option value="mf_manager">Mini-Factory manager</option>
-              <option value="demand_planner">Production &amp; demand planner</option>
+              <option value="data_admin">Data admin</option>
               <option value="plant_head">Plant head</option>
               <option value="operation_head">Operation head</option>
-              <option value="coordinator">Data admin / Coordinator</option>
+              <option value="production_planner">Production planner</option>
+              <option value="mf_manager">Mini-Factory manager</option>
+              <option value="production_coordinator">Production coordinator</option>
+              <option value="shift_supervisor">Shift supervisor</option>
+              <option value="team_leader">Team leader</option>
               <option value="none">No access (unassigned)</option>
             </Select>
 
@@ -252,6 +250,8 @@ export function SuperAdminDailyMdTab({
                 const isUpdating = updatingUserId === u.id;
                 const initial = (u.first_name?.[0] || u.username?.[0] || '?').toUpperCase();
                 const mfScope = dmRole?.mini_factory || u.mini_factory || 'MF1';
+                const shiftScope = (dmRole?.shift && dmRole.shift !== 'ALL') ? dmRole.shift : '';
+                const curRoleVal = dmRole?.role_name || 'none';
 
                 return (
                   <Tr key={u.id}>
@@ -280,13 +280,18 @@ export function SuperAdminDailyMdTab({
                       <div className="text-xs text-ink-muted">{u.designation || u.role_name}</div>
                     </Td>
                     <Td>
-                      <Badge tone="info">{mfScope}</Badge>
+                      <div className="flex flex-wrap items-center gap-1">
+                        <Badge tone="info">{mfScope}</Badge>
+                        {shiftScope && (
+                          <Badge tone="warn">Shift {shiftScope}</Badge>
+                        )}
+                      </div>
                     </Td>
                     <Td>
                       {isSuper ? (
                         <Badge tone="danger">SuperAdmin root</Badge>
-                      ) : badge && dmRole?.role_name !== 'none' ? (
-                        <Badge tone={getRoleBadgeTone('daily_md', dmRole?.role_name || 'none')}>
+                      ) : badge && curRoleVal !== 'none' ? (
+                        <Badge tone={getRoleBadgeTone('daily_md', curRoleVal)}>
                           {badge.label}
                         </Badge>
                       ) : (
@@ -299,21 +304,20 @@ export function SuperAdminDailyMdTab({
                       ) : (
                         <Select
                           disabled={isUpdating}
-                          value={dmRole?.role_name || 'none'}
-                          onChange={(e) => onQuickAssign(u, e.target.value, mfScope)}
+                          value={curRoleVal}
+                          onChange={(e) => onQuickAssign(u, e.target.value, mfScope, shiftScope || 'A')}
                           aria-label={`Assign Daily MD role for ${u.username}`}
                           className="w-auto min-w-[200px]"
                         >
                           <option value="none">No access</option>
-                          <option value="operator">Dashboard viewer (Operator)</option>
-                          <option value="team_leader">Team leader</option>
-                          <option value="shift_supervisor">Shift supervisor</option>
-                          <option value="production_coordinator">Production coordinator</option>
-                          <option value="mf_manager">Mini-Factory manager</option>
-                          <option value="demand_planner">Production &amp; demand planner</option>
+                          <option value="data_admin">Data admin</option>
                           <option value="plant_head">Plant head</option>
                           <option value="operation_head">Operation head</option>
-                          <option value="coordinator">Data admin / Coordinator</option>
+                          <option value="production_planner">Production planner</option>
+                          <option value="mf_manager">Mini-Factory manager</option>
+                          <option value="production_coordinator">Production coordinator</option>
+                          <option value="shift_supervisor">Shift supervisor</option>
+                          <option value="team_leader">Team leader</option>
                         </Select>
                       )}
                     </Td>

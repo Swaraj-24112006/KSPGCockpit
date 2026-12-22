@@ -164,7 +164,10 @@ export function SuperAdminUserDetailDrawer({
                         <div className="font-medium text-ink">
                           {mr.module_display || getModuleFriendlyName(mr.module_code)}
                         </div>
-                        <div className="text-ink-muted">Scope: {mr.mini_factory || '—'}</div>
+                        <div className="text-ink-muted">
+                          Scope: {mr.mini_factory || '—'}
+                          {mr.shift && mr.shift !== 'ALL' ? ` · Shift ${mr.shift}` : ''}
+                        </div>
                       </div>
                       <Badge tone={isRevoked ? 'danger' : getRoleBadgeTone(mr.module_code, mr.role_name)}>
                         {isRevoked ? 'No access' : mr.role_display || mr.role_name}

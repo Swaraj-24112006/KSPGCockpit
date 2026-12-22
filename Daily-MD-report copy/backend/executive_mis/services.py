@@ -1483,72 +1483,54 @@ def apply_workflow_transition(
             return {"ok": False, "error": "Shift entry not found."}
 
         from_status = row.workflow_status or "PENDING_SUPERVISOR"
-        if role == "SHIFT_SUPERVISOR":
-            if not shift_matches(actor_shift, row.shift):
-                return {"ok": False, "error": f"You can only verify Shift {actor_shift} entries."}
+        if role in ("PLANT_HEAD", "DATA_ADMIN"):
             if act == "VERIFY":
                 to_status = "PENDING_COORDINATOR"
-            elif act == "RETURN":
-                to_status = "RETURNED_TO_TL"
-            else:
-                return {"ok": False, "error": "Shift Supervisor can only VERIFY or RETURN shift entries."}
-            row.workflow_status = to_status
-            row.supervisor_by = actor_name
-            row.supervisor_at = now_iso
-            row.supervisor_remark = rem
-        elif role == "PRODUCTION_COORDINATOR":
-            if not mf_matches(actor_mf, row.mf):
-                return {"ok": False, "error": f"You can only accept/reject entries for {actor_mf}."}
-            if act == "ACCEPT":
+                row.supervisor_by = actor_name
+                row.supervisor_at = now_iso
+                row.supervisor_remark = rem
+            elif act == "ACCEPT":
                 to_status = "PENDING_MF_MANAGER"
+                row.coordinator_by = actor_name
+                row.coordinator_at = now_iso
+                row.coordinator_decision = "ACCEPT"
+                row.coordinator_remark = rem
             elif act == "REJECT":
                 to_status = "REJECTED_BY_COORDINATOR"
-            else:
-                return {"ok": False, "error": "Production Coordinator can only ACCEPT or REJECT entries."}
-            row.workflow_status = to_status
-            row.coordinator_by = actor_name
-            row.coordinator_at = now_iso
-            row.coordinator_decision = act
-            row.coordinator_remark = rem
-        elif role == "MF_MANAGER":
-            if not mf_matches(actor_mf, row.mf):
-                return {"ok": False, "error": f"You can only manage entries for {actor_mf}."}
-            if act == "APPROVE_ESCALATE":
+                row.coordinator_by = actor_name
+                row.coordinator_at = now_iso
+                row.coordinator_decision = "REJECT"
+                row.coordinator_remark = rem
+            elif act == "APPROVE_ESCALATE":
                 to_status = "PENDING_PLANT_HEAD"
-            elif act == "RETURN":
-                to_status = "PENDING_COORDINATOR"
-            else:
-                return {"ok": False, "error": "Mini Factory Manager can APPROVE_ESCALATE or RETURN entries."}
-            row.workflow_status = to_status
-            row.mf_manager_by = actor_name
-            row.mf_manager_at = now_iso
-            row.mf_manager_remark = rem
-        elif role in ("PLANT_HEAD", "DATA_ADMIN"):
-            if act == "APPROVE_TO_OP_HEAD":
+                row.mf_manager_by = actor_name
+                row.mf_manager_at = now_iso
+                row.mf_manager_remark = rem
+            elif act == "APPROVE_TO_OP_HEAD":
                 to_status = "PENDING_OPERATION_HEAD"
+                row.plant_head_by = actor_name
+                row.plant_head_at = now_iso
+                row.plant_head_remark = rem
             elif act == "FINAL_APPROVE":
                 to_status = "APPROVED_OPERATION_HEAD"
+                row.plant_head_by = actor_name
+                row.plant_head_at = now_iso
+                row.plant_head_remark = rem
             elif act == "RETURN":
-                to_status = "PENDING_MF_MANAGER"
+                if from_status == "PENDING_SUPERVISOR":
+                    to_status = "RETURNED_TO_TL"
+                elif from_status == "PENDING_MF_MANAGER":
+                    to_status = "PENDING_COORDINATOR"
+                else:
+                    to_status = "PENDING_MF_MANAGER"
+                row.plant_head_by = actor_name
+                row.plant_head_at = now_iso
+                row.plant_head_remark = rem
             else:
-                return {"ok": False, "error": "Plant Head can APPROVE_TO_OP_HEAD, FINAL_APPROVE, or RETURN."}
+                return {"ok": False, "error": "Invalid workflow action."}
             row.workflow_status = to_status
-            row.plant_head_by = actor_name
-            row.plant_head_at = now_iso
-            row.plant_head_remark = rem
-        elif role == "OPERATION_HEAD":
-            if act == "FINAL_APPROVE":
-                to_status = "APPROVED_OPERATION_HEAD"
-            elif act == "RETURN":
-                to_status = "PENDING_PLANT_HEAD"
-            else:
-                return {"ok": False, "error": "Operation Head can FINAL_APPROVE or RETURN entries."}
-            row.workflow_status = to_status
-            row.op_head_by = actor_name
-            row.op_head_at = now_iso
-            row.op_head_remark = rem
         else:
-            return {"ok": False, "error": "Your role cannot approve workflow items."}
+            return {"ok": False, "error": "Only Plant Head or Data Admin can approve, escalate, or return workflow items."}
 
         row.updated_at_iso = now_iso
         row.save()
@@ -1576,40 +1558,7 @@ def apply_workflow_transition(
         return {"ok": False, "error": "4M Deviation record not found."}
 
     from_status = dev.workflow_status or "PENDING_MF_MANAGER"
-    if role == "SHIFT_SUPERVISOR":
-        if dev.shift and dev.shift != "ALL" and not shift_matches(actor_shift, dev.shift):
-            return {"ok": False, "error": f"You can only verify Shift {actor_shift} 4M issues."}
-        if act == "VERIFY":
-            to_status = "PENDING_COORDINATOR"
-        elif act == "RETURN":
-            to_status = "RETURNED_TO_TL"
-        else:
-            return {"ok": False, "error": "Shift Supervisor can only VERIFY or RETURN."}
-        dev.workflow_status = to_status
-        dev.supervisor_by = actor_name
-        dev.supervisor_remark = rem
-    elif role == "PRODUCTION_COORDINATOR":
-        if not mf_matches(actor_mf, dev.mini_factory):
-            return {"ok": False, "error": f"You can only accept/reject deviations for {actor_mf}."}
-        if act == "ACCEPT":
-            to_status = "PENDING_MF_MANAGER"
-        elif act == "REJECT":
-            to_status = "REJECTED_BY_COORDINATOR"
-        else:
-            return {"ok": False, "error": "Production Coordinator can only ACCEPT or REJECT deviations."}
-        dev.workflow_status = to_status
-        dev.coordinator_decision = act
-        dev.coordinator_by = actor_name
-        dev.coordinator_remark = rem
-    elif role == "MF_MANAGER":
-        if not mf_matches(actor_mf, dev.mini_factory):
-            return {"ok": False, "error": f"You can only manage 4M deviations for {actor_mf}."}
-        if act == "APPROVE_ESCALATE":
-            to_status = "PENDING_PLANT_HEAD"
-        elif act == "RETURN":
-            to_status = "PENDING_COORDINATOR"
-        else:
-            return {"ok": False, "error": "Mini Factory Manager can APPROVE_ESCALATE or RETURN."}
+    if role in ("PLANT_HEAD", "DATA_ADMIN"):
         u = mf_4m_update or {}
         if u.get("category_4m"):
             dev.category_4m = str(u["category_4m"]).strip()
@@ -1627,33 +1576,47 @@ def apply_workflow_transition(
             dev.escalation = str(u["escalation"]).strip()
         if u.get("status"):
             dev.status = str(u["status"]).strip()
-        dev.workflow_status = to_status
-        dev.mf_manager_by = actor_name
-        dev.mf_manager_remark = rem
-    elif role in ("PLANT_HEAD", "DATA_ADMIN"):
-        if act == "APPROVE_TO_OP_HEAD":
+
+        if act == "VERIFY":
+            to_status = "PENDING_COORDINATOR"
+            dev.supervisor_by = actor_name
+            dev.supervisor_remark = rem
+        elif act == "ACCEPT":
+            to_status = "PENDING_MF_MANAGER"
+            dev.coordinator_decision = "ACCEPT"
+            dev.coordinator_by = actor_name
+            dev.coordinator_remark = rem
+        elif act == "REJECT":
+            to_status = "REJECTED_BY_COORDINATOR"
+            dev.coordinator_decision = "REJECT"
+            dev.coordinator_by = actor_name
+            dev.coordinator_remark = rem
+        elif act == "APPROVE_ESCALATE":
+            to_status = "PENDING_PLANT_HEAD"
+            dev.mf_manager_by = actor_name
+            dev.mf_manager_remark = rem
+        elif act == "APPROVE_TO_OP_HEAD":
             to_status = "PENDING_OPERATION_HEAD"
+            dev.plant_head_by = actor_name
+            dev.plant_head_remark = rem
         elif act == "FINAL_APPROVE":
             to_status = "APPROVED_OPERATION_HEAD"
+            dev.plant_head_by = actor_name
+            dev.plant_head_remark = rem
         elif act == "RETURN":
-            to_status = "PENDING_MF_MANAGER"
+            if from_status == "PENDING_SUPERVISOR":
+                to_status = "RETURNED_TO_TL"
+            elif from_status == "PENDING_MF_MANAGER":
+                to_status = "PENDING_COORDINATOR"
+            else:
+                to_status = "PENDING_MF_MANAGER"
+            dev.plant_head_by = actor_name
+            dev.plant_head_remark = rem
         else:
-            return {"ok": False, "error": "Plant Head can APPROVE_TO_OP_HEAD, FINAL_APPROVE, or RETURN."}
+            return {"ok": False, "error": "Invalid workflow action."}
         dev.workflow_status = to_status
-        dev.plant_head_by = actor_name
-        dev.plant_head_remark = rem
-    elif role == "OPERATION_HEAD":
-        if act == "FINAL_APPROVE":
-            to_status = "APPROVED_OPERATION_HEAD"
-        elif act == "RETURN":
-            to_status = "PENDING_PLANT_HEAD"
-        else:
-            return {"ok": False, "error": "Operation Head can FINAL_APPROVE or RETURN."}
-        dev.workflow_status = to_status
-        dev.op_head_by = actor_name
-        dev.op_head_remark = rem
     else:
-        return {"ok": False, "error": "Your role cannot perform workflow actions on 4M deviations."}
+        return {"ok": False, "error": "Only Plant Head or Data Admin can approve, escalate, or return workflow items."}
 
     dev.updated_at_display = now_disp
     dev.updated_by = user

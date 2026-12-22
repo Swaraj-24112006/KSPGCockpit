@@ -22,7 +22,7 @@ export function useSuperAdminModuleActions(s: SuperAdminState) {
     setUpdatingMpsUserId, setMpsSuccessToast,
     setSelectedUserForChecklist, setNewChecklistRole, setShowChecklistModal,
     setUpdatingChecklistUserId, setChecklistSuccessToast,
-    setSelectedUserForDailyMd, setNewDailyMdRole, setNewDailyMdMf, setShowDailyMdModal,
+    setSelectedUserForDailyMd, setNewDailyMdRole, setNewDailyMdMf, setNewDailyMdShift, setShowDailyMdModal,
     setUpdatingDailyMdUserId,
     setSelectedUserForNcm, setNewNcmRole, setNewNcmMf, setShowNcmModal,
     setUpdatingNcmUserId,
@@ -134,18 +134,32 @@ export function useSuperAdminModuleActions(s: SuperAdminState) {
     setSelectedUserForDailyMd(user);
     const dmEntry = user.module_roles?.find((r) => r.module_code === 'daily_md');
     const existing = dmEntry?.role_name || 'none';
-    setNewDailyMdRole(existing !== 'none' ? existing : 'operator');
+    const normMap: Record<string, string> = {
+      coordinator: 'data_admin',
+      demand_planner: 'production_planner',
+      operator: 'operation_head',
+    };
+    const resolved = normMap[existing] || existing;
+    setNewDailyMdRole(resolved !== 'none' ? resolved : 'operation_head');
     setNewDailyMdMf(dmEntry?.mini_factory || user.mini_factory || 'MF1');
+    const curShift = String(dmEntry?.shift || 'ALL').toUpperCase();
+    setNewDailyMdShift(curShift === 'A' || curShift === 'B' || curShift === 'C' ? curShift : 'A');
     setShowDailyMdModal(true);
   };
 
-  const handleAssignDailyMdRole = async (user: UserRow, roleName: string, miniFactory?: string) => {
+  const handleAssignDailyMdRole = async (
+    user: UserRow,
+    roleName: string,
+    miniFactory?: string,
+    shift?: string,
+  ) => {
     setUpdatingDailyMdUserId(user.id);
     try {
       const res = await superAdminApi.assignModuleRole(user.id, {
         module_code: 'daily_md',
         role_name: roleName,
         mini_factory: miniFactory || user.mini_factory || 'MF1',
+        shift: shift || 'ALL',
       });
       setShowDailyMdModal(false);
       const roleLabel =
@@ -207,10 +221,12 @@ export function useSuperAdminModuleActions(s: SuperAdminState) {
     const roleToSet = (existing && allowed.includes(existing))
       ? existing
       : (allowed.find((r) => r !== 'none') || 'none');
+    const modEntry = user.module_roles?.find((r) => r.module_code === defaultModule);
     setModuleAssignForm({
       module_code: defaultModule,
       role_name: roleToSet,
-      mini_factory: user.mini_factory || 'MF1',
+      mini_factory: modEntry?.mini_factory || user.mini_factory || 'MF1',
+      shift: modEntry?.shift || 'ALL',
     });
     setShowRoleModal(true);
   };

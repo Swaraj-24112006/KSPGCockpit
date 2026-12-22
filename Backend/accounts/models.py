@@ -190,9 +190,10 @@ class UserModuleRole(models.Model):
         ('shift_supervisor', 'Shift Supervisor'),
         ('production_coordinator', 'Production Coordinator'),
         ('mf_manager', 'Mini-Factory Manager'),
-        ('demand_planner', 'Production & Demand Planner'),
+        ('production_planner', 'Production Planner'),
         ('plant_head', 'Plant Head'),
         ('operation_head', 'Operation Head'),
+        ('data_admin', 'Data Admin'),
         ('medical_officer', 'Medical Officer (OHC)'),
         ('qa_lead', 'NCM QA Lead'),
         ('line_operator', 'NCM Line Operator'),
@@ -209,6 +210,12 @@ class UserModuleRole(models.Model):
         ('Central', 'Plant Central / Shared'),
         ('ALL', 'All Mini-Factories (Global)'),
     ]
+    SHIFT_CHOICES = [
+        ('ALL', 'All Shifts'),
+        ('A', 'Shift A'),
+        ('B', 'Shift B'),
+        ('C', 'Shift C'),
+    ]
 
     user = models.ForeignKey(
         CustomUser,
@@ -218,6 +225,7 @@ class UserModuleRole(models.Model):
     module_code = models.CharField(max_length=50, choices=MODULE_CHOICES)
     role_name = models.CharField(max_length=50, choices=ROLE_CHOICES, default='initiator')
     mini_factory = models.CharField(max_length=50, choices=MINI_FACTORY_CHOICES, default='MF1')
+    shift = models.CharField(max_length=10, choices=SHIFT_CHOICES, default='ALL')
     assigned_at = models.DateTimeField(auto_now=True)
     assigned_by = models.ForeignKey(
         CustomUser,
@@ -233,7 +241,8 @@ class UserModuleRole(models.Model):
         ordering = ['user', 'module_code']
 
     def __str__(self):
-        return f"{self.user.username} → {self.module_code}: {self.role_name} ({self.mini_factory})"
+        sh = f", Shift {self.shift}" if self.shift and self.shift != 'ALL' else ''
+        return f"{self.user.username} → {self.module_code}: {self.role_name} ({self.mini_factory}{sh})"
 
 
 class PasswordResetOTP(models.Model):

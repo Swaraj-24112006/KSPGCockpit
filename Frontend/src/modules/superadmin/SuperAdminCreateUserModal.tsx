@@ -258,17 +258,43 @@ export function SuperAdminCreateUserModal({
                 onChange={(e) => setCreateForm({ ...createForm, daily_md_role: e.target.value })}
               >
                 <option value="none">No access / Not set</option>
-                <option value="operator">Dashboard viewer (Operator)</option>
-                <option value="team_leader">Team leader (Shift entry)</option>
-                <option value="shift_supervisor">Shift supervisor (Stage 2)</option>
-                <option value="production_coordinator">Production coordinator (Stage 3)</option>
-                <option value="mf_manager">Mini-Factory manager (Stage 4)</option>
-                <option value="demand_planner">Production &amp; demand planner</option>
-                <option value="plant_head">Plant head (Stage 5)</option>
-                <option value="operation_head">Operation head (Stage 6)</option>
-                <option value="coordinator">Data admin / Coordinator (full access)</option>
+                <option value="data_admin">Data admin (Plant-wide)</option>
+                <option value="plant_head">Plant head (Plant-wide)</option>
+                <option value="operation_head">Operation head (Read-only oversight)</option>
+                <option value="production_planner">Production planner (Plant-wide)</option>
+                <option value="mf_manager">Mini-Factory manager (MF scoped)</option>
+                <option value="production_coordinator">Production coordinator (MF scoped)</option>
+                <option value="shift_supervisor">Shift supervisor (Plant-wide MFs, Shift A/B/C)</option>
+                <option value="team_leader">Team leader (MF &amp; Shift A/B/C)</option>
               </Select>
             </Field>
+
+            {['mf_manager', 'production_coordinator', 'team_leader'].includes(createForm.daily_md_role) && (
+              <Field label="Daily MD Mini-Factory scope">
+                <Select
+                  value={createForm.daily_md_mf}
+                  onChange={(e) => setCreateForm({ ...createForm, daily_md_mf: e.target.value })}
+                >
+                  <option value="MF1">MF1 — Mini-Factory 1</option>
+                  <option value="MF2">MF2 — Mini-Factory 2</option>
+                  <option value="MF3">MF3 — Mini-Factory 3</option>
+                  <option value="M/C">M/C — Machining</option>
+                </Select>
+              </Field>
+            )}
+
+            {['shift_supervisor', 'team_leader'].includes(createForm.daily_md_role) && (
+              <Field label="Daily MD shift scope">
+                <Select
+                  value={createForm.daily_md_shift}
+                  onChange={(e) => setCreateForm({ ...createForm, daily_md_shift: e.target.value })}
+                >
+                  <option value="A">Shift A</option>
+                  <option value="B">Shift B</option>
+                  <option value="C">Shift C</option>
+                </Select>
+              </Field>
+            )}
 
             <Field label="NCM quarantine role">
               <Select

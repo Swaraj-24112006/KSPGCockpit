@@ -184,7 +184,7 @@ export default function SuperAdminDashboard({
               onFilterRoleChange={s.setFilterDailyMdRole}
               onPageChange={s.setDailyMdPage}
               onRetry={() => s.fetchDailyMdUsers()}
-              onQuickAssign={(u, roleName, mf) => modActions.handleAssignDailyMdRole(u, roleName, mf)}
+              onQuickAssign={(u, roleName, mf, shift) => modActions.handleAssignDailyMdRole(u, roleName, mf, shift)}
               onOpenModal={modActions.openDailyMdModal}
               onLaunchDailyMd={onNavigateToDailyMd}
             />
@@ -326,13 +326,20 @@ export default function SuperAdminDashboard({
         user={s.selectedUserForDailyMd}
         selectedRole={s.newDailyMdRole}
         selectedMf={s.newDailyMdMf}
+        selectedShift={s.newDailyMdShift}
         saving={s.updatingDailyMdUserId === s.selectedUserForDailyMd?.id}
         onSelectRole={s.setNewDailyMdRole}
         onSelectMf={s.setNewDailyMdMf}
+        onSelectShift={s.setNewDailyMdShift}
         onClose={() => s.setShowDailyMdModal(false)}
         onConfirm={() => {
           if (s.selectedUserForDailyMd) {
-            modActions.handleAssignDailyMdRole(s.selectedUserForDailyMd, s.newDailyMdRole, s.newDailyMdMf);
+            modActions.handleAssignDailyMdRole(
+              s.selectedUserForDailyMd,
+              s.newDailyMdRole,
+              s.newDailyMdMf,
+              s.newDailyMdShift,
+            );
           }
         }}
       />

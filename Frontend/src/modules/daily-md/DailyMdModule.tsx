@@ -5,6 +5,7 @@ import {
   getDailyMdRoleBadge,
   getUserDailyMdMiniFactory,
   getUserDailyMdRole,
+  getUserDailyMdShift,
   hasModuleAccess,
 } from '../../lib/rbac';
 import AccessDeniedModal from '../../shared/components/AccessDeniedModal';
@@ -30,6 +31,7 @@ export default function DailyMdModule({
   const containerRef = useRef<HTMLDivElement>(null);
   const dailyMdRole = getUserDailyMdRole(currentUser);
   const dailyMdMf = getUserDailyMdMiniFactory(currentUser);
+  const dailyMdShift = getUserDailyMdShift(currentUser);
   const isSuperadmin = Boolean(
     currentUser?.is_superadmin || currentUser?.role_category === 'superadmin',
   );
@@ -50,6 +52,7 @@ export default function DailyMdModule({
       getAccessToken,
       role: dailyMdRole,
       miniFactory: dailyMdMf,
+      shift: dailyMdShift,
       rootElement: root,
       username: currentUser?.username || '',
       fullName: currentUser?.full_name || currentUser?.username || '',
@@ -67,7 +70,7 @@ export default function DailyMdModule({
       cleanup?.();
       root.innerHTML = '';
     };
-  }, [permitted, dailyMdRole, dailyMdMf, isSuperadmin, currentUser?.username, currentUser?.full_name]);
+  }, [permitted, dailyMdRole, dailyMdMf, dailyMdShift, isSuperadmin, currentUser?.username, currentUser?.full_name]);
 
   if (!permitted) {
     return (
@@ -82,12 +85,12 @@ export default function DailyMdModule({
 
   const roleBadge = getDailyMdRoleBadge(dailyMdRole);
   const badgeTone =
-    dailyMdRole === 'coordinator' ||
+    dailyMdRole === 'data_admin' ||
     dailyMdRole === 'plant_head' ||
     dailyMdRole === 'operation_head' ||
     dailyMdRole === 'superadmin'
       ? 'info'
-      : dailyMdRole === 'demand_planner' || dailyMdRole === 'shift_supervisor'
+      : dailyMdRole === 'production_planner' || dailyMdRole === 'shift_supervisor'
         ? 'warn'
         : 'ok';
   const showMfBadge =
@@ -95,6 +98,9 @@ export default function DailyMdModule({
       dailyMdRole === 'team_leader' ||
       dailyMdRole === 'production_coordinator') &&
     Boolean(dailyMdMf && dailyMdMf !== 'ALL');
+  const showShiftBadge =
+    (dailyMdRole === 'shift_supervisor' || dailyMdRole === 'team_leader') &&
+    Boolean(dailyMdShift && dailyMdShift !== 'ALL');
 
   return (
     <div className="h-screen flex flex-col bg-canvas text-ink overflow-hidden">
@@ -114,6 +120,9 @@ export default function DailyMdModule({
           </Badge>
           {showMfBadge && (
             <Badge tone="neutral">{dailyMdMf} scope</Badge>
+          )}
+          {showShiftBadge && (
+            <Badge tone="warn">Shift {dailyMdShift}</Badge>
           )}
           {onNavigateToSuperadmin && isSuperadmin && (
             <Button

@@ -94,8 +94,9 @@ export function useSuperAdminState() {
   const [updatingDailyMdUserId, setUpdatingDailyMdUserId] = useState<number | null>(null);
   const [showDailyMdModal, setShowDailyMdModal] = useState(false);
   const [selectedUserForDailyMd, setSelectedUserForDailyMd] = useState<UserRow | null>(null);
-  const [newDailyMdRole, setNewDailyMdRole] = useState<string>('operator');
+  const [newDailyMdRole, setNewDailyMdRole] = useState<string>('operation_head');
   const [newDailyMdMf, setNewDailyMdMf] = useState<string>('MF1');
+  const [newDailyMdShift, setNewDailyMdShift] = useState<string>('A');
 
   const ncmState = useSuperAdminNcmState(activeTab === 'ncm');
 
@@ -125,6 +126,7 @@ export function useSuperAdminState() {
     module_code: 'kaizen',
     role_name: 'coordinator',
     mini_factory: 'MF1',
+    shift: 'ALL',
   });
 
   // Reset user page to 1 when filters or debounced search query change
@@ -435,6 +437,7 @@ export function useSuperAdminState() {
     filterDailyMdRole, setFilterDailyMdRole, updatingDailyMdUserId, setUpdatingDailyMdUserId,
     showDailyMdModal, setShowDailyMdModal, selectedUserForDailyMd, setSelectedUserForDailyMd,
     newDailyMdRole, setNewDailyMdRole, newDailyMdMf, setNewDailyMdMf,
+    newDailyMdShift, setNewDailyMdShift,
     auditLogs, loadingAudit, auditError, auditActionFilter, setAuditActionFilter,
     auditSearchQuery, setAuditSearchQuery, auditPage, setAuditPage, totalAuditCount,
     createForm, setCreateForm, createFieldErrors, setCreateFieldErrors,

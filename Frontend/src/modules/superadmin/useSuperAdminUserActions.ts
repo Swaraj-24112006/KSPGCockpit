@@ -154,7 +154,15 @@ export function useSuperAdminUserActions(s: SuperAdminState, currentUser: AuthUs
     if (createForm.checklist_role && createForm.checklist_role !== 'none') payload.checklist_role = createForm.checklist_role;
     if (createForm.safety_desk_role && createForm.safety_desk_role !== 'none') payload.safety_desk_role = createForm.safety_desk_role;
     if (createForm.redflag_role && createForm.redflag_role !== 'none') payload.redflag_role = createForm.redflag_role;
-    if (createForm.daily_md_role && createForm.daily_md_role !== 'none') payload.daily_md_role = createForm.daily_md_role;
+    if (createForm.daily_md_role && createForm.daily_md_role !== 'none') {
+      payload.daily_md_role = createForm.daily_md_role;
+      if (['mf_manager', 'production_coordinator', 'team_leader'].includes(createForm.daily_md_role) && createForm.daily_md_mf) {
+        payload.daily_md_mf = createForm.daily_md_mf;
+      }
+      if (['shift_supervisor', 'team_leader'].includes(createForm.daily_md_role)) {
+        payload.daily_md_shift = createForm.daily_md_shift || 'A';
+      }
+    }
     if (createForm.ncm_role && createForm.ncm_role !== 'none') payload.ncm_role = createForm.ncm_role;
 
     setSavingCreate(true);
@@ -233,6 +241,15 @@ export function useSuperAdminUserActions(s: SuperAdminState, currentUser: AuthUs
     }
     setSelectedUser(fullUser);
     setEditFieldErrors({});
+    const dmEntry = fullUser.module_roles?.find((r) => r.module_code === 'daily_md');
+    const dmRoleRaw = getModuleRoleForUser(fullUser, 'daily_md');
+    const dmAlias: Record<string, string> = {
+      coordinator: 'data_admin',
+      demand_planner: 'production_planner',
+      operator: 'operation_head',
+    };
+    const dmRole = dmAlias[dmRoleRaw] || dmRoleRaw;
+    const dmShiftRaw = String(dmEntry?.shift || 'ALL').toUpperCase();
     const initial = {
       first_name: fullUser.first_name || '',
       last_name: fullUser.last_name || '',
@@ -250,7 +267,9 @@ export function useSuperAdminUserActions(s: SuperAdminState, currentUser: AuthUs
       checklist_role: getModuleRoleForUser(fullUser, 'checklist'),
       safety_desk_role: getModuleRoleForUser(fullUser, 'safety_desk'),
       redflag_role: getModuleRoleForUser(fullUser, 'redflag'),
-      daily_md_role: getModuleRoleForUser(fullUser, 'daily_md'),
+      daily_md_role: dmRole,
+      daily_md_mf: dmEntry?.mini_factory || fullUser.mini_factory || 'MF1',
+      daily_md_shift: dmShiftRaw === 'A' || dmShiftRaw === 'B' || dmShiftRaw === 'C' ? dmShiftRaw : 'A',
       ncm_role: getModuleRoleForUser(fullUser, 'ncm'),
     };
     setEditForm(initial);
@@ -281,6 +300,26 @@ export function useSuperAdminUserActions(s: SuperAdminState, currentUser: AuthUs
       if (editForm[rKey] !== initialEditForm[rKey]) {
         changedFields[rKey] = editForm[rKey];
       }
+    }
+    if (editForm.daily_md_mf !== initialEditForm.daily_md_mf) {
+      changedFields.daily_md_mf = editForm.daily_md_mf;
+    }
+    if (editForm.daily_md_shift !== initialEditForm.daily_md_shift) {
+      changedFields.daily_md_shift = editForm.daily_md_shift;
+    }
+    if (
+      editForm.daily_md_role !== initialEditForm.daily_md_role &&
+      ['shift_supervisor', 'team_leader'].includes(editForm.daily_md_role) &&
+      !changedFields.daily_md_shift
+    ) {
+      changedFields.daily_md_shift = editForm.daily_md_shift || 'A';
+    }
+    if (
+      editForm.daily_md_role !== initialEditForm.daily_md_role &&
+      ['mf_manager', 'production_coordinator', 'team_leader'].includes(editForm.daily_md_role) &&
+      !changedFields.daily_md_mf
+    ) {
+      changedFields.daily_md_mf = editForm.daily_md_mf || editForm.mini_factory || 'MF1';
     }
 
     if (Object.keys(changedFields).length === 0) {

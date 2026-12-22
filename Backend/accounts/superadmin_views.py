@@ -202,15 +202,14 @@ MODULE_ROLES_MAP = {
     'mps': ['demand_planner', 'supply_planner', 'production', 'management', 'none'],
     'checklist': ['coordinator', 'operator', 'none'],
     'daily_md': [
-        'operator',
-        'team_leader',
-        'shift_supervisor',
-        'production_coordinator',
-        'mf_manager',
-        'demand_planner',
+        'data_admin',
         'plant_head',
         'operation_head',
-        'coordinator',
+        'production_planner',
+        'mf_manager',
+        'production_coordinator',
+        'shift_supervisor',
+        'team_leader',
         'none',
     ],
     'ncm': ['qa_lead', 'line_operator', 'mfg_engineer', 'design_engineer', 'plant_manager', 'none'],
@@ -238,6 +237,74 @@ def clean_param(val, default=''):
     if val is None:
         return default
     return str(val).strip()
+
+
+DAILY_MD_PLANT_WIDE_ROLES = frozenset({
+    'data_admin',
+    'plant_head',
+    'operation_head',
+    'production_planner',
+})
+DAILY_MD_MF_SCOPED_ROLES = frozenset({
+    'mf_manager',
+    'production_coordinator',
+})
+DAILY_MD_SHIFT_SCOPED_ROLES = frozenset({
+    'shift_supervisor',
+    'team_leader',
+})
+DAILY_MD_VALID_SHIFTS = frozenset({'A', 'B', 'C'})
+DAILY_MD_VALID_MFS = frozenset({'MF1', 'MF2', 'MF3', 'M/C'})
+
+
+def _normalize_daily_md_scope(role_name: str, raw_mf: str, raw_shift: str, fallback_mf: str = 'MF1') -> tuple[str, str]:
+    """
+    Normalize and validate mini_factory and shift for Daily MD Report RBAC roles:
+    - DATA_ADMIN / PLANT_HEAD / OPERATION_HEAD / PRODUCTION_PLANNER -> ('ALL', 'ALL')
+    - MF_MANAGER / PRODUCTION_COORDINATOR -> (assigned MF in MF1..M/C, 'ALL')
+    - SHIFT_SUPERVISOR -> ('ALL', assigned shift in A/B/C)
+    - TEAM_LEADER -> (assigned MF in MF1..M/C, assigned shift in A/B/C)
+    """
+    role = clean_param(role_name).lower()
+    mf_clean = clean_param(raw_mf)
+    if mf_clean.upper() in ('MACHINING', 'MC', 'M/C'):
+        mf_clean = 'M/C'
+    elif mf_clean.upper() in ('MF1', 'MF2', 'MF3', 'ALL'):
+        mf_clean = mf_clean.upper()
+
+    fb_clean = clean_param(fallback_mf, default='MF1')
+    if fb_clean.upper() in ('MACHINING', 'MC', 'M/C'):
+        fb_clean = 'M/C'
+    elif fb_clean.upper() in ('MF1', 'MF2', 'MF3'):
+        fb_clean = fb_clean.upper()
+    if fb_clean not in DAILY_MD_VALID_MFS:
+        fb_clean = 'MF1'
+
+    sh_clean = clean_param(raw_shift).upper()
+
+    if role in DAILY_MD_PLANT_WIDE_ROLES or role == 'none':
+        return ('ALL' if role in DAILY_MD_PLANT_WIDE_ROLES else (mf_clean or fb_clean), 'ALL')
+
+    if role in DAILY_MD_MF_SCOPED_ROLES:
+        target_mf = mf_clean if mf_clean in DAILY_MD_VALID_MFS else fb_clean
+        return (target_mf, 'ALL')
+
+    if role == 'shift_supervisor':
+        if sh_clean in ('', 'ALL'):
+            sh_clean = 'A'
+        if sh_clean not in DAILY_MD_VALID_SHIFTS:
+            raise ValidationError({'shift': [f"Invalid shift '{raw_shift}'. Must be one of: A, B, C."]})
+        return ('ALL', sh_clean)
+
+    if role == 'team_leader':
+        target_mf = mf_clean if mf_clean in DAILY_MD_VALID_MFS else fb_clean
+        if sh_clean in ('', 'ALL'):
+            sh_clean = 'A'
+        if sh_clean not in DAILY_MD_VALID_SHIFTS:
+            raise ValidationError({'shift': [f"Invalid shift '{raw_shift}'. Must be one of: A, B, C."]})
+        return (target_mf, sh_clean)
+
+    return (mf_clean or fb_clean, sh_clean if sh_clean in DAILY_MD_VALID_SHIFTS else 'ALL')
 
 
 class SuperAdminPagination(PageNumberPagination):
@@ -320,15 +387,14 @@ class SuperAdminSummaryView(APIView):
                 'operator': UserModuleRole.objects.filter(module_code='checklist', role_name='operator').count(),
             },
             'daily_md': {
-                'operator': UserModuleRole.objects.filter(module_code='daily_md', role_name='operator').count(),
-                'team_leader': UserModuleRole.objects.filter(module_code='daily_md', role_name='team_leader').count(),
-                'shift_supervisor': UserModuleRole.objects.filter(module_code='daily_md', role_name='shift_supervisor').count(),
-                'production_coordinator': UserModuleRole.objects.filter(module_code='daily_md', role_name='production_coordinator').count(),
-                'mf_manager': UserModuleRole.objects.filter(module_code='daily_md', role_name='mf_manager').count(),
-                'demand_planner': UserModuleRole.objects.filter(module_code='daily_md', role_name='demand_planner').count(),
+                'data_admin': UserModuleRole.objects.filter(module_code='daily_md', role_name='data_admin').count(),
                 'plant_head': UserModuleRole.objects.filter(module_code='daily_md', role_name='plant_head').count(),
                 'operation_head': UserModuleRole.objects.filter(module_code='daily_md', role_name='operation_head').count(),
-                'coordinator': UserModuleRole.objects.filter(module_code='daily_md', role_name='coordinator').count(),
+                'production_planner': UserModuleRole.objects.filter(module_code='daily_md', role_name='production_planner').count(),
+                'mf_manager': UserModuleRole.objects.filter(module_code='daily_md', role_name='mf_manager').count(),
+                'production_coordinator': UserModuleRole.objects.filter(module_code='daily_md', role_name='production_coordinator').count(),
+                'shift_supervisor': UserModuleRole.objects.filter(module_code='daily_md', role_name='shift_supervisor').count(),
+                'team_leader': UserModuleRole.objects.filter(module_code='daily_md', role_name='team_leader').count(),
             },
             'ncm': {
                 'qa_lead': UserModuleRole.objects.filter(module_code='ncm', role_name='qa_lead').count(),
@@ -635,11 +701,21 @@ class SuperAdminUserViewSet(viewsets.ModelViewSet):
 
             for mod, r_name in module_roles_to_set.items():
                 if r_name != 'none':
+                    mod_mf = mini_factory or 'MF1'
+                    mod_shift = 'ALL'
+                    if mod == 'daily_md':
+                        mod_mf, mod_shift = _normalize_daily_md_scope(
+                            r_name,
+                            data.get('daily_md_mf') or mini_factory,
+                            data.get('daily_md_shift') or data.get('shift'),
+                            fallback_mf=mini_factory or 'MF1',
+                        )
                     UserModuleRole.objects.create(
                         user=user,
                         module_code=mod,
                         role_name=r_name,
-                        mini_factory=mini_factory or 'MF1',
+                        mini_factory=mod_mf,
+                        shift=mod_shift,
                         assigned_by=request.user,
                     )
 
@@ -923,7 +999,10 @@ class SuperAdminUserViewSet(viewsets.ModelViewSet):
                     if user.mini_factory != new_mf:
                         user.mini_factory = new_mf
                         dirty_user_fields.append('mini_factory')
-                    user.module_roles.update(mini_factory=new_mf)
+                    user.module_roles.exclude(
+                        module_code='daily_md',
+                        role_name__in=list(DAILY_MD_PLANT_WIDE_ROLES) + ['shift_supervisor'],
+                    ).update(mini_factory=new_mf)
 
             # Kaizen module role & primary role handling:
             # "Do not touch the primary role unless the Kaizen role is actually changing.
@@ -970,12 +1049,34 @@ class SuperAdminUserViewSet(viewsets.ModelViewSet):
             # Other module roles:
             for mod in ('ppsr', 'fives', 'safety_desk', 'redflag', 'tpm', 'mps', 'checklist', 'daily_md', 'ncm'):
                 key = f"{mod}_role"
-                if key in data:
-                    r_val = clean_param(data.get(key)).lower()
+                if key in data or (mod == 'daily_md' and ('daily_md_shift' in data or 'daily_md_mf' in data)):
+                    cur_mr = user.module_roles.filter(module_code=mod).first()
+                    cur_role = cur_mr.role_name if cur_mr else 'none'
+                    r_val = clean_param(data.get(key)).lower() if key in data else cur_role
                     if r_val:
-                        cur_mr = user.module_roles.filter(module_code=mod).first()
-                        cur_role = cur_mr.role_name if cur_mr else 'none'
-                        if r_val != cur_role:
+                        if mod == 'daily_md':
+                            raw_mf = clean_param(data.get('daily_md_mf')) or (cur_mr.mini_factory if cur_mr else '') or (user.mini_factory or 'MF1')
+                            raw_sh = clean_param(data.get('daily_md_shift') or data.get('shift')) or (cur_mr.shift if cur_mr else 'ALL')
+                            mod_mf, mod_shift = _normalize_daily_md_scope(
+                                r_val,
+                                raw_mf,
+                                raw_sh,
+                                fallback_mf=user.mini_factory or 'MF1',
+                            )
+                            cur_mf = cur_mr.mini_factory if cur_mr else ''
+                            cur_sh = cur_mr.shift if cur_mr else 'ALL'
+                            if r_val != cur_role or mod_mf != cur_mf or mod_shift != cur_sh:
+                                UserModuleRole.objects.update_or_create(
+                                    user=user,
+                                    module_code=mod,
+                                    defaults={
+                                        'role_name': r_val,
+                                        'mini_factory': mod_mf,
+                                        'shift': mod_shift,
+                                        'assigned_by': request.user,
+                                    }
+                                )
+                        elif r_val != cur_role:
                             UserModuleRole.objects.update_or_create(
                                 user=user,
                                 module_code=mod,
@@ -1112,8 +1213,11 @@ class SuperAdminUserViewSet(viewsets.ModelViewSet):
             user.area = new_mf
             user.save(update_fields=['mini_factory', 'area'])
 
-            # Sync scope on all assigned module roles
-            user.module_roles.all().update(mini_factory=new_mf)
+            # Sync scope on all assigned module roles (preserve plant-wide daily_md roles)
+            user.module_roles.exclude(
+                module_code='daily_md',
+                role_name__in=list(DAILY_MD_PLANT_WIDE_ROLES) + ['shift_supervisor'],
+            ).update(mini_factory=new_mf)
 
             create_audit_log(
                 user=request.user,
@@ -1174,6 +1278,7 @@ class SuperAdminUserViewSet(viewsets.ModelViewSet):
         module_code = clean_param(request.data.get('module_code', 'kaizen')).lower()
         role_name = clean_param(request.data.get('role_name')).lower()
         mini_factory = clean_param(request.data.get('mini_factory'), default=user.mini_factory or 'MF1')
+        shift = clean_param(request.data.get('shift') or request.data.get('daily_md_shift'), default='ALL').upper() or 'ALL'
 
         valid_modules = list(MODULE_ROLES_MAP.keys())
         if module_code not in valid_modules:
@@ -1192,6 +1297,17 @@ class SuperAdminUserViewSet(viewsets.ModelViewSet):
         existing_role = UserModuleRole.objects.filter(user=user, module_code=module_code).first()
         old_role = existing_role.role_name if existing_role else 'none'
         old_mf = existing_role.mini_factory if existing_role else user.mini_factory
+        old_shift = existing_role.shift if existing_role else 'ALL'
+
+        if module_code == 'daily_md':
+            mini_factory, shift = _normalize_daily_md_scope(
+                role_name,
+                mini_factory,
+                shift,
+                fallback_mf=user.mini_factory or 'MF1',
+            )
+        elif shift not in ('ALL', 'A', 'B', 'C'):
+            shift = 'ALL'
 
         with transaction.atomic():
             obj, created = UserModuleRole.objects.update_or_create(
@@ -1200,6 +1316,7 @@ class SuperAdminUserViewSet(viewsets.ModelViewSet):
                 defaults={
                     'role_name': role_name,
                     'mini_factory': mini_factory,
+                    'shift': shift,
                     'assigned_by': request.user,
                 }
             )
@@ -1227,9 +1344,9 @@ class SuperAdminUserViewSet(viewsets.ModelViewSet):
                 user=request.user,
                 target_user=user,
                 action='role_change',
-                previous_value={'module_code': module_code, 'role_name': old_role, 'mini_factory': old_mf},
-                new_value={'module_code': module_code, 'role_name': role_name, 'mini_factory': mini_factory},
-                remarks=f"SuperAdmin changed {module_code.upper()} role for {user.username} from '{old_role}' to '{role_name}' (Scope: {mini_factory}).",
+                previous_value={'module_code': module_code, 'role_name': old_role, 'mini_factory': old_mf, 'shift': old_shift},
+                new_value={'module_code': module_code, 'role_name': role_name, 'mini_factory': mini_factory, 'shift': shift},
+                remarks=f"SuperAdmin changed {module_code.upper()} role for {user.username} from '{old_role}' to '{role_name}' (Scope: {mini_factory}, Shift: {shift}).",
                 ip_address=get_client_ip(request),
             )
 

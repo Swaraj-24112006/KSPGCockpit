@@ -1184,11 +1184,15 @@ class Phase8RealShapedUsersProtectionTests(TestCase):
 
     def test_daily_md_expanded_roles_create_edit_and_assign(self):
         """
-        Verify expanded 12-view Daily MD Report roles:
+        Verify exact 8 Daily MD Report RBAC roles + shift scoping:
         - Listed in /rbac-metadata/
-        - Assignable via Create, Edit (PATCH), and assign-module-role
-        - Included in summary breakdown without breaking legacy roles
+        - Assignable via Create, Edit (PATCH), and assign-module-role with shift scoping
+        - Rejects deprecated/invalid roles and invalid shift values
+        - Enforces scope normalization & emits daily_md_role/daily_md_mf/daily_md_shift in JWT
         """
+        from accounts.views import issue_tokens_for_user
+        from rest_framework_simplejwt.tokens import AccessToken
+
         self.client.force_authenticate(user=self.superadmin)
 
         res_meta = self.client.get('/api/v1/auth/superadmin/rbac-metadata/')
@@ -1196,44 +1200,73 @@ class Phase8RealShapedUsersProtectionTests(TestCase):
         mod_map = get_field(res_meta.json()['data'], 'module_roles_map', 'moduleRolesMap')
         dm_roles = get_field(mod_map, 'daily_md', 'dailyMd')
         expected_roles = [
-            'operator',
-            'team_leader',
-            'shift_supervisor',
-            'production_coordinator',
-            'mf_manager',
-            'demand_planner',
+            'data_admin',
             'plant_head',
             'operation_head',
-            'coordinator',
+            'production_planner',
+            'mf_manager',
+            'production_coordinator',
+            'shift_supervisor',
+            'team_leader',
             'none',
         ]
         self.assertEqual(dm_roles, expected_roles)
 
         for idx, role_val in enumerate([r for r in expected_roles if r != 'none']):
+            payload = {
+                'username': f'dm_{role_val}_user',
+                'employee_id': f'EMP-DM-{idx + 1:02d}',
+                'password': 'Password@123',
+                'mini_factory': 'MF2',
+                'daily_md_role': role_val,
+            }
+            if role_val in ('shift_supervisor', 'team_leader'):
+                payload['daily_md_shift'] = 'B'
             res_c = self.client.post(
                 '/api/v1/auth/superadmin/users/',
-                data={
-                    'username': f'dm_{role_val}_user',
-                    'employee_id': f'EMP-DM-{idx + 1:02d}',
-                    'password': 'Password@123',
-                    'daily_md_role': role_val,
-                },
+                data=payload,
                 format='json',
             )
             self.assertEqual(res_c.status_code, 201, res_c.content.decode())
             mod_roles = get_field(res_c.json()['data'], 'module_roles', 'moduleRoles')
+            expected_mf = 'ALL' if role_val in ('data_admin', 'plant_head', 'operation_head', 'production_planner', 'shift_supervisor') else 'MF2'
+            expected_shift = 'B' if role_val in ('shift_supervisor', 'team_leader') else 'ALL'
             self.assertTrue(
                 any(
                     get_field(r, 'module_code', 'moduleCode') == 'daily_md'
                     and get_field(r, 'role_name', 'roleName') == role_val
+                    and get_field(r, 'mini_factory', 'miniFactory') == expected_mf
+                    and get_field(r, 'shift', 'shift') == expected_shift
                     for r in mod_roles
-                )
+                ),
+                f"Expected daily_md role {role_val} ({expected_mf}, {expected_shift}), got {mod_roles}",
             )
 
+        # Reject deprecated 'operator' role and invalid shift 'Z'
+        res_bad_role = self.client.post(
+            '/api/v1/auth/superadmin/users/',
+            data={
+                'username': 'dm_bad_role_user',
+                'employee_id': 'EMP-DM-BAD1',
+                'password': 'Password@123',
+                'daily_md_role': 'operator',
+            },
+            format='json',
+        )
+        self.assertEqual(res_bad_role.status_code, 400)
+
         tl_user = CustomUser.objects.get(username='dm_team_leader_user')
+        res_bad_shift = self.client.post(
+            f'/api/v1/auth/superadmin/users/{tl_user.id}/assign-module-role/',
+            data={'module_code': 'daily_md', 'role_name': 'shift_supervisor', 'shift': 'Z'},
+            format='json',
+        )
+        self.assertEqual(res_bad_shift.status_code, 400)
+
+        # Reassign tl_user -> shift_supervisor (plant-wide MF='ALL', shift='C')
         res_assign = self.client.post(
             f'/api/v1/auth/superadmin/users/{tl_user.id}/assign-module-role/',
-            data={'module_code': 'daily_md', 'role_name': 'shift_supervisor', 'mini_factory': 'M/C'},
+            data={'module_code': 'daily_md', 'role_name': 'shift_supervisor', 'mini_factory': 'M/C', 'shift': 'C'},
             format='json',
         )
         self.assertEqual(res_assign.status_code, 200)
@@ -1242,10 +1275,24 @@ class Phase8RealShapedUsersProtectionTests(TestCase):
             any(
                 get_field(r, 'module_code', 'moduleCode') == 'daily_md'
                 and get_field(r, 'role_name', 'roleName') == 'shift_supervisor'
-                and get_field(r, 'mini_factory', 'miniFactory') == 'M/C'
+                and get_field(r, 'mini_factory', 'miniFactory') == 'ALL'
+                and get_field(r, 'shift', 'shift') == 'C'
                 for r in assign_roles
             )
         )
+
+        # PATCH only shift via user partial_update
+        res_patch = self.client.patch(
+            f'/api/v1/auth/superadmin/users/{tl_user.id}/',
+            data={'daily_md_shift': 'A'},
+            format='json',
+        )
+        self.assertEqual(res_patch.status_code, 200)
+        tl_user.refresh_from_db()
+        _refresh, access = issue_tokens_for_user(tl_user)
+        self.assertEqual(access['daily_md_role'], 'shift_supervisor')
+        self.assertEqual(access['daily_md_mf'], 'ALL')
+        self.assertEqual(access['daily_md_shift'], 'A')
 
         res_sum = self.client.get('/api/v1/auth/superadmin/summary/')
         self.assertEqual(res_sum.status_code, 200)
@@ -1253,6 +1300,7 @@ class Phase8RealShapedUsersProtectionTests(TestCase):
         dm_sum = get_field(mod_sum, 'daily_md', 'dailyMd')
         self.assertEqual(get_field(dm_sum, 'shift_supervisor', 'shiftSupervisor'), 2)
         self.assertEqual(get_field(dm_sum, 'plant_head', 'plantHead'), 1)
+        self.assertEqual(get_field(dm_sum, 'data_admin', 'dataAdmin'), 1)
 
 
 

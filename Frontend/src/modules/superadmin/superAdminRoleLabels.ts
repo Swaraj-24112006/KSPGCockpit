@@ -5,6 +5,7 @@ import {
   NCM_ROLE_DEFINITIONS,
   getSafetyDeskRoleBadge,
   getRedFlagRoleBadge,
+  normalizeDailyMdRole,
 } from '../../lib/rbac';
 import type { BadgeTone } from '../../ui';
 import type { RbacMetadata, UserRow } from './types';
@@ -24,15 +25,14 @@ export function resolveAllowedRolesForModule(rbacMetadata: RbacMetadata | null, 
   if (moduleCode === 'checklist') return ['coordinator', 'operator', 'none'];
   if (moduleCode === 'daily_md') {
     return [
-      'operator',
-      'team_leader',
-      'shift_supervisor',
-      'production_coordinator',
-      'mf_manager',
-      'demand_planner',
+      'data_admin',
       'plant_head',
       'operation_head',
-      'coordinator',
+      'production_planner',
+      'mf_manager',
+      'production_coordinator',
+      'shift_supervisor',
+      'team_leader',
       'none',
     ];
   }
@@ -67,7 +67,8 @@ export function getRoleDisplayName(moduleCode: string, roleName: string): string
     if (def) return def.label;
   }
   if (moduleCode === 'daily_md') {
-    const def = DAILY_MD_ROLE_DEFINITIONS.find((r) => r.id === roleName);
+    const normalized = normalizeDailyMdRole(roleName);
+    const def = DAILY_MD_ROLE_DEFINITIONS.find((r) => r.id === normalized);
     if (def) return def.label;
   }
   if (moduleCode === 'ncm') {
@@ -111,9 +112,10 @@ export function getRoleBadgeTone(moduleCode: string, roleName: string): BadgeTon
     return roleName === 'coordinator' ? 'info' : 'ok';
   }
   if (moduleCode === 'daily_md') {
-    if (roleName === 'coordinator' || roleName === 'plant_head' || roleName === 'operation_head') return 'info';
-    if (roleName === 'demand_planner' || roleName === 'shift_supervisor') return 'warn';
-    if (roleName === 'mf_manager' || roleName === 'production_coordinator' || roleName === 'team_leader') return 'ok';
+    const nr = normalizeDailyMdRole(roleName);
+    if (nr === 'data_admin' || nr === 'plant_head' || nr === 'operation_head') return 'info';
+    if (nr === 'production_planner' || nr === 'shift_supervisor') return 'warn';
+    if (nr === 'mf_manager' || nr === 'production_coordinator' || nr === 'team_leader') return 'ok';
     return 'neutral';
   }
   if (moduleCode === 'ncm') {

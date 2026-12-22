@@ -2254,8 +2254,13 @@ def build_scoped_data_for_user(
         return full_payload
 
     role = str(safe_user.get("role") or "").upper()
-    if role in ("DATA_ADMIN", "PLANT_HEAD", "OPERATION_HEAD", EXECUTIVE_VIEWER_ROLE):
+    if role in ("DATA_ADMIN", "PLANT_HEAD"):
         return full_payload
+    if role in ("OPERATION_HEAD", EXECUTIVE_VIEWER_ROLE):
+        return {
+            **full_payload,
+            "missing_price_exceptions": [],
+        }
 
     assigned_mf = str(safe_user.get("assigned_mf") or "ALL")
     assigned_shift = str(safe_user.get("assigned_shift") or "ALL")
@@ -2318,7 +2323,7 @@ def build_scoped_data_for_user(
             "daily_act": p.get("daily_act") or {},
         }
 
-    # 1. TEAM LEADER
+    # 1. TEAM LEADER (Assigned MF + Shift only; daily_exec, rmpm, crm, manpower, callouts, workflow_audit_log, missing_price stripped)
     if role == "TEAM_LEADER":
         return {
             "meta": {**meta, "minifactories": [assigned_mf]},
@@ -2335,6 +2340,7 @@ def build_scoped_data_for_user(
             "deviations": [
                 d for d in (full_payload.get("deviations") or [])
                 if mf_matches(assigned_mf, d.get("Mini Factory", ""))
+                and (not d.get("Shift") or d.get("Shift") == "ALL" or shift_matches(assigned_shift, d.get("Shift", "")))
             ],
             "callouts": [],
             "manpower_actions": {},
@@ -2347,11 +2353,7 @@ def build_scoped_data_for_user(
                 if mf_matches(assigned_mf, a.get("mf", ""))
                 and shift_matches(assigned_shift, a.get("shift", ""))
             ],
-            "workflow_audit_log": [
-                lg for lg in (full_payload.get("workflow_audit_log") or [])
-                if mf_matches(assigned_mf, lg.get("mf", ""))
-                and (not lg.get("shift") or lg.get("shift") == "ALL" or shift_matches(assigned_shift, lg.get("shift", "")))
-            ],
+            "workflow_audit_log": [],
             "rmpm": empty_rmpm,
             "crm": empty_crm,
             "daily_exec": empty_daily_exec,
@@ -2359,20 +2361,14 @@ def build_scoped_data_for_user(
             "missing_price_exceptions": [],
         }
 
-    # 2. SHIFT SUPERVISOR
+    # 2. SHIFT SUPERVISOR (Plant-wide scope; shift actuals, deviations, workflow_audit_log filtered by Shift; rmpm, crm, missing_price stripped)
     if role == "SHIFT_SUPERVISOR":
         return {
-            "meta": meta,
-            "products": [slim_product(p) for p in (full_payload.get("products") or [])],
-            "daily_events": [],
-            "daily_reconciliation": list(full_payload.get("daily_reconciliation") or []),
+            **full_payload,
             "deviations": [
                 d for d in (full_payload.get("deviations") or [])
                 if not d.get("Shift") or d.get("Shift") == "ALL" or shift_matches(assigned_shift, d.get("Shift", ""))
             ],
-            "callouts": [],
-            "manpower_actions": {},
-            "planner_rows": list(full_payload.get("planner_rows") or []),
             "team_leader_actuals": [
                 a for a in (full_payload.get("team_leader_actuals") or [])
                 if shift_matches(assigned_shift, a.get("shift", ""))
@@ -2383,76 +2379,19 @@ def build_scoped_data_for_user(
             ],
             "rmpm": empty_rmpm,
             "crm": empty_crm,
-            "daily_exec": empty_daily_exec,
-            "manpower": empty_manpower,
             "missing_price_exceptions": [],
         }
 
-    # 3. PRODUCTION PLANNER
+    # 3. PRODUCTION PLANNER (Plant-wide scope; workflow_audit_log and missing_price_exceptions stripped)
     if role == "PRODUCTION_PLANNER":
         return {
-            "meta": meta,
-            "products": [slim_product(p) for p in (full_payload.get("products") or [])],
-            "daily_events": [],
-            "daily_reconciliation": list(full_payload.get("daily_reconciliation") or []),
-            "deviations": [],
-            "callouts": [],
-            "manpower_actions": {},
-            "planner_rows": list(full_payload.get("planner_rows") or []),
-            "team_leader_actuals": [],
+            **full_payload,
             "workflow_audit_log": [],
-            "rmpm": empty_rmpm,
-            "crm": full_payload.get("crm") or empty_crm,
-            "daily_exec": empty_daily_exec,
-            "manpower": empty_manpower,
             "missing_price_exceptions": [],
         }
 
-    # 4. PRODUCTION COORDINATOR
-    if role == "PRODUCTION_COORDINATOR":
-        scoped_products = [
-            p for p in (full_payload.get("products") or [])
-            if mf_matches(assigned_mf, p.get("mf", ""))
-        ]
-        scoped_part_set = {p.get("part") for p in scoped_products}
-        return {
-            "meta": {**meta, "minifactories": [assigned_mf]},
-            "products": scoped_products,
-            "daily_events": [
-                e for e in (full_payload.get("daily_events") or [])
-                if e.get("part") in scoped_part_set
-            ],
-            "daily_reconciliation": [
-                r for r in (full_payload.get("daily_reconciliation") or [])
-                if mf_matches(assigned_mf, r.get("mf", ""))
-            ],
-            "deviations": [
-                d for d in (full_payload.get("deviations") or [])
-                if mf_matches(assigned_mf, d.get("Mini Factory", ""))
-            ],
-            "callouts": [],
-            "manpower_actions": {},
-            "planner_rows": [
-                r for r in (full_payload.get("planner_rows") or [])
-                if mf_matches(assigned_mf, r.get("mf", ""))
-            ],
-            "team_leader_actuals": [
-                a for a in (full_payload.get("team_leader_actuals") or [])
-                if mf_matches(assigned_mf, a.get("mf", ""))
-            ],
-            "workflow_audit_log": [
-                lg for lg in (full_payload.get("workflow_audit_log") or [])
-                if mf_matches(assigned_mf, lg.get("mf", ""))
-            ],
-            "rmpm": empty_rmpm,
-            "crm": empty_crm,
-            "daily_exec": empty_daily_exec,
-            "manpower": empty_manpower,
-            "missing_price_exceptions": [],
-        }
-
-    # 5. MF MANAGER
-    if role == "MF_MANAGER":
+    # 4. PRODUCTION COORDINATOR & MF MANAGER (Strictly assigned MF across payload; missing_price_exceptions stripped)
+    if role in ("PRODUCTION_COORDINATOR", "MF_MANAGER"):
         scoped_products = [
             p for p in (full_payload.get("products") or [])
             if mf_matches(assigned_mf, p.get("mf", ""))
@@ -2479,6 +2418,12 @@ def build_scoped_data_for_user(
                 if (c.get("mf") and mf_matches(assigned_mf, c.get("mf", ""))) or c.get("part") in scoped_part_set
             ],
         }
+        all_mp_actions = full_payload.get("manpower_actions") or {}
+        scoped_mp_actions = {
+            k: copy.deepcopy(v)
+            for k, v in all_mp_actions.items()
+            if mf_matches(assigned_mf, str((v or {}).get("unit") or (str(k).split("::", 1)[0] if "::" in str(k) else "")))
+        }
         return {
             "meta": {**meta, "minifactories": [assigned_mf]},
             "products": scoped_products,
@@ -2495,7 +2440,7 @@ def build_scoped_data_for_user(
                 if mf_matches(assigned_mf, d.get("Mini Factory", ""))
             ],
             "callouts": list(full_payload.get("callouts") or []),
-            "manpower_actions": copy.deepcopy(full_payload.get("manpower_actions") or {}),
+            "manpower_actions": scoped_mp_actions,
             "planner_rows": [
                 r for r in (full_payload.get("planner_rows") or [])
                 if mf_matches(assigned_mf, r.get("mf", ""))
@@ -2508,8 +2453,8 @@ def build_scoped_data_for_user(
                 lg for lg in (full_payload.get("workflow_audit_log") or [])
                 if mf_matches(assigned_mf, lg.get("mf", ""))
             ],
-            "rmpm": empty_rmpm,
-            "crm": empty_crm,
+            "rmpm": copy.deepcopy(full_payload.get("rmpm") or empty_rmpm),
+            "crm": copy.deepcopy(full_payload.get("crm") or empty_crm),
             "daily_exec": scoped_de,
             "manpower": scoped_mp,
             "missing_price_exceptions": [],

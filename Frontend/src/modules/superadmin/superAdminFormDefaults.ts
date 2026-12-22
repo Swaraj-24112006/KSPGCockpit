@@ -19,6 +19,8 @@ export interface SuperAdminCreateFormState {
   safety_desk_role: string;
   redflag_role: string;
   daily_md_role: string;
+  daily_md_mf: string;
+  daily_md_shift: string;
   ncm_role: string;
 }
 
@@ -40,6 +42,8 @@ export interface SuperAdminEditFormState {
   safety_desk_role: string;
   redflag_role: string;
   daily_md_role: string;
+  daily_md_mf: string;
+  daily_md_shift: string;
   ncm_role: string;
 }
 
@@ -63,6 +67,8 @@ export const INITIAL_CREATE_FORM: SuperAdminCreateFormState = {
   safety_desk_role: 'none',
   redflag_role: 'none',
   daily_md_role: 'none',
+  daily_md_mf: 'MF1',
+  daily_md_shift: 'A',
   ncm_role: 'none',
 };
 
@@ -84,5 +90,7 @@ export const INITIAL_EDIT_FORM: SuperAdminEditFormState = {
   safety_desk_role: 'none',
   redflag_role: 'none',
   daily_md_role: 'none',
+  daily_md_mf: 'MF1',
+  daily_md_shift: 'ALL',
   ncm_role: 'none',
 };

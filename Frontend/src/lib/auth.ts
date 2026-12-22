@@ -24,6 +24,7 @@ export interface AuthModuleRole {
   role_display?: string;
   mini_factory: string;
   mini_factory_display?: string;
+  shift?: string;
   assigned_at?: string;
 }
 

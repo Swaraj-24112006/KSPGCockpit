@@ -15,6 +15,7 @@ from django.views.decorators.csrf import csrf_exempt
 from . import auth_service, permissions, services
 from .constants import (
     ALLOWED_EXCEL_EXTS,
+    GENERATED_4M_SLOT,
     ISO_DATE_RE,
     MAX_UPLOAD_FILE_BYTES,
     MAX_UPLOAD_FILE_COUNT,
@@ -211,7 +212,7 @@ def users_list(request: HttpRequest) -> JsonResponse:
     if err:
         return err
     status, err_payload, _, _ = permissions.check_plant_roles(
-        request, ("DATA_ADMIN", "OPERATION_HEAD", "PLANT_HEAD")
+        request, ("DATA_ADMIN",)
     )
     if err_payload:
         return JsonResponse(err_payload, status=status)
@@ -224,7 +225,7 @@ def users_create(request: HttpRequest) -> JsonResponse:
     if err:
         return err
     status, err_payload, _, _ = permissions.check_plant_roles(
-        request, ("DATA_ADMIN", "OPERATION_HEAD", "PLANT_HEAD")
+        request, ("DATA_ADMIN",)
     )
     if err_payload:
         return JsonResponse(err_payload, status=status)
@@ -252,7 +253,7 @@ def users_update(request: HttpRequest) -> JsonResponse:
     if err:
         return err
     status, err_payload, _, actor = permissions.check_plant_roles(
-        request, ("DATA_ADMIN", "OPERATION_HEAD", "PLANT_HEAD")
+        request, ("DATA_ADMIN",)
     )
     if err_payload:
         return JsonResponse(err_payload, status=status)
@@ -355,7 +356,6 @@ def save_4m(request: HttpRequest) -> JsonResponse:
         "manage_4m_deviations",
         allowed_roles=(
             "DATA_ADMIN",
-            "OPERATION_HEAD",
             "PLANT_HEAD",
             "MF_MANAGER",
             "PRODUCTION_COORDINATOR",
@@ -409,12 +409,12 @@ def delete_4m(request: HttpRequest) -> JsonResponse:
         return err
     st, err_payload, user_obj, actor = permissions.check_plant_roles(
         request,
-        ("DATA_ADMIN", "OPERATION_HEAD", "PLANT_HEAD", "MF_MANAGER", "PRODUCTION_COORDINATOR"),
+        ("DATA_ADMIN", "PLANT_HEAD", "MF_MANAGER", "PRODUCTION_COORDINATOR"),
     )
     if err_payload:
-        # Also allow non-TL/SS users holding manage_4m_deviations permission explicitly
+        # Also allow non-restricted users holding manage_4m_deviations permission explicitly
         role_now = str((actor or {}).get("role") or "").upper()
-        if user_obj is not None and role_now not in ("TEAM_LEADER", "SHIFT_SUPERVISOR") and user_obj.has_perm("executive_mis.manage_4m_deviations"):
+        if user_obj is not None and role_now not in ("TEAM_LEADER", "SHIFT_SUPERVISOR", "OPERATION_HEAD") and user_obj.has_perm("executive_mis.manage_4m_deviations"):
             err_payload = None
         else:
             return JsonResponse(err_payload, status=st)
@@ -452,10 +452,9 @@ def save_callout(request: HttpRequest) -> JsonResponse:
     err = _method_guard(request, ("POST",))
     if err:
         return err
-    st, err_payload, user_obj, _ = permissions.check_action_permission(
+    st, err_payload, user_obj, _ = permissions.check_plant_roles(
         request,
-        "manage_callouts",
-        allowed_roles=("DATA_ADMIN", "OPERATION_HEAD", "PLANT_HEAD", "MF_MANAGER"),
+        ("DATA_ADMIN", "PLANT_HEAD"),
     )
     if err_payload:
         return JsonResponse(err_payload, status=st)
@@ -475,10 +474,9 @@ def delete_callout(request: HttpRequest) -> JsonResponse:
     err = _method_guard(request, ("POST",))
     if err:
         return err
-    st, err_payload, _, _ = permissions.check_action_permission(
+    st, err_payload, _, _ = permissions.check_plant_roles(
         request,
-        "manage_callouts",
-        allowed_roles=("DATA_ADMIN", "OPERATION_HEAD", "PLANT_HEAD", "MF_MANAGER"),
+        ("DATA_ADMIN", "PLANT_HEAD"),
     )
     if err_payload:
         return JsonResponse(err_payload, status=st)
@@ -499,10 +497,10 @@ def save_manpower_action(request: HttpRequest) -> JsonResponse:
     err = _method_guard(request, ("POST",))
     if err:
         return err
-    st, err_payload, user_obj, _ = permissions.check_action_permission(
+    st, err_payload, user_obj, actor = permissions.check_action_permission(
         request,
         "manage_manpower_actions",
-        allowed_roles=("DATA_ADMIN", "OPERATION_HEAD", "PLANT_HEAD", "MF_MANAGER", "PRODUCTION_COORDINATOR"),
+        allowed_roles=("DATA_ADMIN", "PLANT_HEAD", "MF_MANAGER", "PRODUCTION_COORDINATOR"),
     )
     if err_payload:
         return JsonResponse(err_payload, status=st)
@@ -510,6 +508,13 @@ def save_manpower_action(request: HttpRequest) -> JsonResponse:
     if parse_err:
         return parse_err
     period_ym = _resolve_period(request, body)
+    role = str((actor or {}).get("role") or "").upper()
+    assigned_mf = str((actor or {}).get("assigned_mf") or "ALL")
+    if role in ("MF_MANAGER", "PRODUCTION_COORDINATOR"):
+        uid = str(body.get("emp_uid") or body.get("emp_key") or "").strip()
+        unit_target = str(body.get("unit") or (uid.split("::", 1)[0] if "::" in uid else "")).strip()
+        if not unit_target or not mf_matches(assigned_mf, unit_target):
+            return _json_error(f"You can only save manpower actions for {assigned_mf}.", status=403)
     try:
         res = services.save_manpower_action(period_ym, body, user_obj=user_obj)
         return JsonResponse(res, status=200 if res.get("ok") else 400)
@@ -528,14 +533,7 @@ def workflow_action(request: HttpRequest) -> JsonResponse:
         return err
     st, err_payload, user_obj, actor = permissions.check_plant_roles(
         request,
-        (
-            "DATA_ADMIN",
-            "SHIFT_SUPERVISOR",
-            "PRODUCTION_COORDINATOR",
-            "MF_MANAGER",
-            "PLANT_HEAD",
-            "OPERATION_HEAD",
-        ),
+        ("DATA_ADMIN", "PLANT_HEAD"),
     )
     if err_payload:
         return JsonResponse(err_payload, status=st)
@@ -580,14 +578,7 @@ def workflow_bulk_action(request: HttpRequest) -> JsonResponse:
         return err
     st, err_payload, user_obj, actor = permissions.check_plant_roles(
         request,
-        (
-            "DATA_ADMIN",
-            "SHIFT_SUPERVISOR",
-            "PRODUCTION_COORDINATOR",
-            "MF_MANAGER",
-            "PLANT_HEAD",
-            "OPERATION_HEAD",
-        ),
+        ("DATA_ADMIN", "PLANT_HEAD"),
     )
     if err_payload:
         return JsonResponse(err_payload, status=st)
@@ -642,17 +633,9 @@ def crm_run_rollover(request: HttpRequest) -> JsonResponse:
     err = _method_guard(request, ("POST",))
     if err:
         return err
-    st, err_payload, user_obj, actor = permissions.check_action_permission(
+    st, err_payload, user_obj, actor = permissions.check_plant_roles(
         request,
-        "run_crm_rollover",
-        allowed_roles=(
-            "DATA_ADMIN",
-            "PRODUCTION_PLANNER",
-            "PRODUCTION_COORDINATOR",
-            "MF_MANAGER",
-            "PLANT_HEAD",
-            "OPERATION_HEAD",
-        ),
+        ("DATA_ADMIN", "PLANT_HEAD", "PRODUCTION_PLANNER"),
     )
     if err_payload:
         return JsonResponse(err_payload, status=st)
@@ -714,14 +697,7 @@ def planner_save(request: HttpRequest) -> JsonResponse:
         return err
     st, err_payload, user_obj, actor = permissions.check_plant_roles(
         request,
-        (
-            "DATA_ADMIN",
-            "PRODUCTION_PLANNER",
-            "PRODUCTION_COORDINATOR",
-            "MF_MANAGER",
-            "PLANT_HEAD",
-            "OPERATION_HEAD",
-        ),
+        ("DATA_ADMIN", "PLANT_HEAD", "PRODUCTION_PLANNER"),
     )
     if err_payload:
         return JsonResponse(err_payload, status=st)
@@ -761,14 +737,7 @@ def planner_delete(request: HttpRequest) -> JsonResponse:
         return err
     st, err_payload, user_obj, actor = permissions.check_plant_roles(
         request,
-        (
-            "DATA_ADMIN",
-            "PRODUCTION_PLANNER",
-            "PRODUCTION_COORDINATOR",
-            "MF_MANAGER",
-            "PLANT_HEAD",
-            "OPERATION_HEAD",
-        ),
+        ("DATA_ADMIN", "PLANT_HEAD", "PRODUCTION_PLANNER"),
     )
     if err_payload:
         return JsonResponse(err_payload, status=st)
@@ -805,14 +774,7 @@ def planner_upload(request: HttpRequest) -> JsonResponse:
         return err
     st, err_payload, user_obj, actor = permissions.check_plant_roles(
         request,
-        (
-            "DATA_ADMIN",
-            "PRODUCTION_PLANNER",
-            "PRODUCTION_COORDINATOR",
-            "MF_MANAGER",
-            "PLANT_HEAD",
-            "OPERATION_HEAD",
-        ),
+        ("DATA_ADMIN", "PLANT_HEAD", "PRODUCTION_PLANNER"),
     )
     if err_payload:
         return JsonResponse(err_payload, status=st)
@@ -867,18 +829,13 @@ def team_leader_save(request: HttpRequest) -> JsonResponse:
 
     role = str(actor.get("role") or "").upper()
     if not is_open_anon:
-        if role == "SHIFT_SUPERVISOR":
-            return _json_error(
-                "Shift Supervisor is verify-only and cannot submit or edit Team Leader entries.",
-                status=403,
-            )
         is_super = bool(user_obj is not None and getattr(user_obj, "is_superuser", False))
         allowed_roles = {
             "DATA_ADMIN",
-            "OPERATION_HEAD",
             "PLANT_HEAD",
             "MF_MANAGER",
             "PRODUCTION_COORDINATOR",
+            "SHIFT_SUPERVISOR",
             "TEAM_LEADER",
         }
         if not is_super and role not in allowed_roles:
@@ -914,6 +871,14 @@ def team_leader_save(request: HttpRequest) -> JsonResponse:
                 e["mf"] = assigned_mf
                 e["shift"] = assigned_shift
                 e["team_leader"] = actor.get("full_name", "")
+            elif role == "SHIFT_SUPERVISOR":
+                if not shift_matches(assigned_shift, str(e.get("shift") or "")):
+                    return _json_error(
+                        f"Shift Supervisor can only submit or edit entries for Shift {assigned_shift}.",
+                        status=403,
+                    )
+                if assigned_shift != "ALL":
+                    e["shift"] = assigned_shift
             elif role in ("PRODUCTION_COORDINATOR", "MF_MANAGER"):
                 if not mf_matches(assigned_mf, str(e.get("mf") or "")):
                     return _json_error(
@@ -940,7 +905,7 @@ def team_leader_save(request: HttpRequest) -> JsonResponse:
         )
         actuals_out = (
             scoped_payload.get("team_leader_actuals", [])
-            if (not is_open_anon and role == "TEAM_LEADER")
+            if (not is_open_anon and role in ("TEAM_LEADER", "SHIFT_SUPERVISOR", "PRODUCTION_COORDINATOR", "MF_MANAGER"))
             else services.get_shift_actuals(period_ym)
         )
         return JsonResponse({
@@ -965,10 +930,10 @@ def input_files(request: HttpRequest) -> JsonResponse:
     err = _method_guard(request, ("GET",))
     if err:
         return err
-    st, err_payload = permissions.check_read_access(request)
+    st, err_payload, user_obj, actor = permissions.check_legacy_file_route_access(request)
     if err_payload:
         return JsonResponse(err_payload, status=st)
-    user_obj, actor, _, is_open_anon = permissions.get_request_actor(request)
+    is_open_anon = user_obj is None and bool(actor and actor.get("user_id") == "USR_OPEN")
     period_ym = _resolve_period(request)
     try:
         status = services.build_input_files_status(
@@ -989,9 +954,10 @@ def upload_input_files(request: HttpRequest) -> JsonResponse:
     if err:
         return err
 
-    user_obj, actor, _, is_open_anon = permissions.get_request_actor(request)
-    if actor is None:
-        return _json_error("Authentication required. Please sign in.", status=401)
+    st, err_payload, user_obj, actor = permissions.check_legacy_file_route_access(request)
+    if err_payload:
+        return JsonResponse(err_payload, status=st)
+    is_open_anon = user_obj is None and bool(actor and actor.get("user_id") == "USR_OPEN")
 
     period_ym = _resolve_period(request)
     uploaded_files = request.FILES.getlist("files")
@@ -1075,7 +1041,7 @@ def download_input_file(request: HttpRequest) -> HttpResponse:
     err = _method_guard(request, ("GET",))
     if err:
         return err
-    st, err_payload = permissions.check_read_access(request)
+    st, err_payload, _, _ = permissions.check_legacy_file_route_access(request)
     if err_payload:
         return JsonResponse(err_payload, status=st)
 
@@ -1091,6 +1057,11 @@ def download_input_file(request: HttpRequest) -> HttpResponse:
 
     if upload_rec is None:
         return _json_error("File not found.", status=404)
+
+    slot_to_check = None if upload_rec.file_slot == GENERATED_4M_SLOT else upload_rec.file_slot
+    s_st, s_err, _, _ = permissions.check_legacy_file_route_access(request, slot=slot_to_check)
+    if s_err:
+        return JsonResponse(s_err, status=s_st)
 
     try:
         storage = get_mis_storage()
@@ -1122,10 +1093,16 @@ def data_hub_catalog(request: HttpRequest) -> JsonResponse:
     err = _method_guard(request, ("GET",))
     if err:
         return err
-    st, err_payload = permissions.check_read_access(request)
-    if err_payload:
-        return JsonResponse(err_payload, status=st)
     user_obj, actor, _, is_open_anon = permissions.get_request_actor(request)
+    if actor is None:
+        return _json_error("Authentication required. Please sign in.", status=401)
+    if not is_open_anon and not (user_obj is not None and getattr(user_obj, "is_superuser", False)):
+        role_up = str(actor.get("role") or "").upper()
+        if role_up in ("OPERATION_HEAD", "SHIFT_SUPERVISOR", "TEAM_LEADER"):
+            return _json_error(
+                f"Access denied for role {actor.get('role_label', role_up)}.",
+                status=403,
+            )
     period_ym = _resolve_period(request)
     try:
         cat = services.get_data_hub_catalog_for_actor(

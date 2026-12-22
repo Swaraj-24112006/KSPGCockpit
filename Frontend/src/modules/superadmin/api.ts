@@ -245,7 +245,7 @@ export const superAdminApi = {
    */
   async assignModuleRole(
     id: number,
-    payload: { module_code: string; role_name: string; mini_factory?: string },
+    payload: { module_code: string; role_name: string; mini_factory?: string; shift?: string },
     signal?: AbortSignal
   ): Promise<{ success: boolean; data: UserRow }> {
     return superAdminFetch(`/api/v1/auth/superadmin/users/${id}/assign-module-role/`, {

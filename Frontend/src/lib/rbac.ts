@@ -818,15 +818,14 @@ export function getUserRedFlagRole(user: AuthUser | null | undefined): RedFlagMo
 
 
 export type DailyMdRole =
-  | 'operator'
-  | 'team_leader'
-  | 'shift_supervisor'
-  | 'production_coordinator'
-  | 'mf_manager'
-  | 'demand_planner'
+  | 'data_admin'
   | 'plant_head'
   | 'operation_head'
-  | 'coordinator'
+  | 'production_planner'
+  | 'mf_manager'
+  | 'production_coordinator'
+  | 'shift_supervisor'
+  | 'team_leader'
   | 'none';
 
 export interface DailyMdRoleDefinition {
@@ -838,60 +837,80 @@ export interface DailyMdRoleDefinition {
 
 export const DAILY_MD_ROLE_DEFINITIONS: DailyMdRoleDefinition[] = [
   {
-    id: 'operator',
-    label: 'Dashboard Viewer (Operator)',
-    shortLabel: 'Viewer',
-    description: 'Read-only access to Daily MD dashboards, KPIs, and filter reports.',
-  },
-  {
-    id: 'team_leader',
-    label: 'Team Leader',
-    shortLabel: 'Team Leader',
-    description: 'Stage 1 shift actuals entry and shopfloor 4M issue logging for assigned Mini-Factory.',
-  },
-  {
-    id: 'shift_supervisor',
-    label: 'Shift Supervisor',
-    shortLabel: 'Shift Supervisor',
-    description: 'Stage 2 verification or return of Team Leader shift entries and 4M tracking.',
-  },
-  {
-    id: 'production_coordinator',
-    label: 'Production Coordinator',
-    shortLabel: 'Prod. Coordinator',
-    description: 'Stage 3 workflow approval, MF manpower upload in Data Hub, and MF-scoped execution.',
-  },
-  {
-    id: 'mf_manager',
-    label: 'Mini-Factory Manager',
-    shortLabel: 'MF Manager',
-    description: 'Stage 4 escalation and MF-scoped management of 4M deviations, manpower, and parts.',
-  },
-  {
-    id: 'demand_planner',
-    label: 'Production & Demand Planner',
-    shortLabel: 'Planner',
-    description: 'Upload and maintain Data Hub datasets, monthly databases, and CRM rollover runs.',
+    id: 'data_admin',
+    label: 'Data Admin',
+    shortLabel: 'Data Admin',
+    description: 'Plant-wide (ALL MFs, ALL Shifts) — Full governance across all 12 views, Data Hub, workflow approvals, exports, and users.',
   },
   {
     id: 'plant_head',
     label: 'Plant Head',
     shortLabel: 'Plant Head',
-    description: 'Stage 5 plant-wide workflow sign-off, callout leadership notes, Data Hub, and exports.',
+    description: 'Plant-wide (ALL MFs, ALL Shifts) — Full operational governance, Data Hub uploads, workflow actions, and executive exports.',
   },
   {
     id: 'operation_head',
     label: 'Operation Head',
     shortLabel: 'Operation Head',
-    description: 'Final Stage 6 executive sign-off across plant production and KPI reporting.',
+    description: 'Plant-wide (ALL MFs, ALL Shifts) — Read-only oversight across operational KPIs, RMPM, CRM, Manpower, and Workflow Hub.',
   },
   {
-    id: 'coordinator',
-    label: 'Data Admin / Coordinator',
-    shortLabel: 'Data Admin',
-    description: 'Full administrative governance across all 12 views, Data Hub, workflow, and plant users.',
+    id: 'production_planner',
+    label: 'Production Planner',
+    shortLabel: 'Planner',
+    description: 'Plant-wide (ALL MFs, ALL Shifts) — Data Hub scheduling, monthly DBs, production plan maintenance, and CRM rollover runs.',
+  },
+  {
+    id: 'mf_manager',
+    label: 'Mini Factory Manager',
+    shortLabel: 'MF Manager',
+    description: 'Assigned Mini Factory only — Manage 4M issues, manpower actions, shift entry, and read-only workflow/Data Hub oversight.',
+  },
+  {
+    id: 'production_coordinator',
+    label: 'Production Coordinator',
+    shortLabel: 'Prod. Coordinator',
+    description: 'Assigned Mini Factory only — Manage 4M issues, shift entry, manpower actions, and own-MF attendance uploads.',
+  },
+  {
+    id: 'shift_supervisor',
+    label: 'Shift Supervisor',
+    shortLabel: 'Shift Supervisor',
+    description: 'Plant-wide MFs, assigned Shift (A/B/C) — Submit shift production entries, log/edit 4M issues, and view shift-scoped KPIs.',
+  },
+  {
+    id: 'team_leader',
+    label: 'Team Leader',
+    shortLabel: 'Team Leader',
+    description: 'Assigned Mini Factory and Shift (A/B/C) only — Submit shift production entries and log/edit shift 4M issues.',
   },
 ];
+
+const DAILY_MD_LEGACY_ALIAS_MAP: Record<string, DailyMdRole> = {
+  coordinator: 'data_admin',
+  admin: 'data_admin',
+  demand_planner: 'production_planner',
+  operator: 'operation_head',
+};
+
+const DAILY_MD_VALID_ROLES = new Set<DailyMdRole>([
+  'data_admin',
+  'plant_head',
+  'operation_head',
+  'production_planner',
+  'mf_manager',
+  'production_coordinator',
+  'shift_supervisor',
+  'team_leader',
+  'none',
+]);
+
+export function normalizeDailyMdRole(rawRole?: string): DailyMdRole {
+  const low = String(rawRole || '').trim().toLowerCase();
+  if (!low || low === 'none') return 'none';
+  if (DAILY_MD_VALID_ROLES.has(low as DailyMdRole)) return low as DailyMdRole;
+  return DAILY_MD_LEGACY_ALIAS_MAP[low] || 'none';
+}
 
 export function getDailyMdRoleBadge(role: DailyMdRole | 'superadmin' | string = 'none'): {
   label: string;
@@ -905,7 +924,8 @@ export function getDailyMdRoleBadge(role: DailyMdRole | 'superadmin' | string = 
       description: 'Global unrestricted access across Daily MD Report & Executive MIS.',
     };
   }
-  const match = DAILY_MD_ROLE_DEFINITIONS.find((r) => r.id === role);
+  const normalized = normalizeDailyMdRole(role);
+  const match = DAILY_MD_ROLE_DEFINITIONS.find((r) => r.id === normalized);
   if (match) return match;
   return {
     label: 'No Access',
@@ -923,14 +943,14 @@ export function getUserDailyMdRole(user: AuthUser | null | undefined): DailyMdRo
   if (Array.isArray(rolesList)) {
     const found = rolesList.find((r: any) => (r.module_code || r.moduleCode || '').toLowerCase() === 'daily_md');
     if (found) {
-      return ((found.role_name || found.roleName || 'none') as DailyMdRole);
+      return normalizeDailyMdRole(found.role_name || found.roleName || 'none');
     }
   }
   return 'none';
 }
 
 export function getUserDailyMdMiniFactory(user: AuthUser | null | undefined): string {
-  if (!user) return 'MF1';
+  if (!user) return 'ALL';
   if (user.is_superadmin || user.role_category === 'superadmin' || (user as any).isSuperadmin) {
     return 'ALL';
   }
@@ -942,6 +962,22 @@ export function getUserDailyMdMiniFactory(user: AuthUser | null | undefined): st
     }
   }
   return user.mini_factory || 'MF1';
+}
+
+export function getUserDailyMdShift(user: AuthUser | null | undefined): string {
+  if (!user) return 'ALL';
+  if (user.is_superadmin || user.role_category === 'superadmin' || (user as any).isSuperadmin) {
+    return 'ALL';
+  }
+  const rolesList: any[] = user.module_roles || (user as any).moduleRoles || [];
+  if (Array.isArray(rolesList)) {
+    const found = rolesList.find((r: any) => (r.module_code || r.moduleCode || '').toLowerCase() === 'daily_md');
+    if (found && found.shift) {
+      const sh = String(found.shift).trim().toUpperCase();
+      if (sh === 'A' || sh === 'B' || sh === 'C') return sh;
+    }
+  }
+  return 'ALL';
 }
 
 export type NcmRole =

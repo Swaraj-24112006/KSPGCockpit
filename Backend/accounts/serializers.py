@@ -25,7 +25,7 @@ class UserModuleRoleSerializer(serializers.ModelSerializer):
         fields = [
             'id', 'module_code', 'module_display', 'role_name',
             'role_display', 'mini_factory', 'mini_factory_display',
-            'assigned_at',
+            'shift', 'assigned_at',
         ]
         read_only_fields = ['id', 'assigned_at']
 

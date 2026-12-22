@@ -12,6 +12,7 @@ export interface DailyMdEngineOptions {
   getAccessToken?: () => string | null;
   role?: string;
   miniFactory?: string;
+  shift?: string;
   rootElement?: HTMLElement | null;
   username?: string;
   fullName?: string;
@@ -31,7 +32,7 @@ const COCKPIT_ROLE_TO_MIS: Record<string, string> = {
   mf_manager: "MF_MANAGER",
   shift_supervisor: "SHIFT_SUPERVISOR",
   team_leader: "TEAM_LEADER",
-  operator: "EXECUTIVE_VIEWER",
+  operator: "OPERATION_HEAD",
   executive_viewer: "EXECUTIVE_VIEWER",
 };
 
@@ -75,6 +76,11 @@ export async function bootDashboardEngine(options: DailyMdEngineOptions = {}): P
     if (!val || low === "all" || low === "central") return "ALL";
     if (low === "m/c" || low === "mc" || low === "machining") return "Machining";
     return val;
+  }
+
+  function normalizeShiftOption(rawShift?: string): string {
+    const up = String(rawShift || "ALL").trim().toUpperCase().replace(/^SHIFT\s+/, "");
+    return up === "A" || up === "B" || up === "C" ? up : "ALL";
   }
 
   function resolveMisRoleFromOption(rawRole?: string): string {
@@ -3670,6 +3676,7 @@ export async function bootDashboardEngine(options: DailyMdEngineOptions = {}): P
   }
 
   async function saveManpowerEmpAction(empKey: string, field: "hr_status" | "supervisor_action", val: string) {
+    if (!canDoAction("A9")) return;
     const cur = MANPOWER_ACTIONS[empKey] || { hr_status: "", supervisor_action: "" };
     cur[field] = val;
     MANPOWER_ACTIONS[empKey] = cur;
@@ -5797,11 +5804,12 @@ export async function bootDashboardEngine(options: DailyMdEngineOptions = {}): P
     const isTL = CURRENT_USER?.role === "TEAM_LEADER";
     const tlEditableStatuses = new Set(["", "RETURNED_TO_TL", "REJECTED_BY_COORDINATOR"]);
     const isLockedForTL = Boolean(isEdit && isTL && !tlEditableStatuses.has(existingStatus));
+    const isReadOnly4M = isLockedForTL || !canDoAction("A5");
     const canDelete = isEdit && canDoAction("A6");
 
     IS_SAVING_4M = false;
-    set4MModalFieldsDisabled(isLockedForTL);
-    if (!isLockedForTL) {
+    set4MModalFieldsDisabled(isReadOnly4M);
+    if (!isReadOnly4M) {
       const selPart = document.getElementById("m-part-sel") as HTMLSelectElement | null;
       const scopeEl = document.getElementById("m-scope") as HTMLSelectElement | null;
       if (selPart && scopeEl) selPart.disabled = scopeEl.value === "ALL";
@@ -5818,6 +5826,9 @@ export async function bootDashboardEngine(options: DailyMdEngineOptions = {}): P
       const stageLbl = wfStatusMeta(existingStatus).label;
       set4MModalBanner("info", `This 4M entry has already been submitted (${stageLbl}) and is locked. It can only be edited if returned or rejected.`);
       set4MModalButtonsState({ disabled: true, saveLabel: "✓ Already Submitted" });
+    } else if (!canDoAction("A5")) {
+      set4MModalBanner("info", "Read-only access: your role cannot create or edit 4M issues.");
+      set4MModalButtonsState({ disabled: true, saveLabel: "Read Only" });
     } else {
       set4MModalBanner("", "");
       set4MModalButtonsState({
@@ -6021,6 +6032,7 @@ export async function bootDashboardEngine(options: DailyMdEngineOptions = {}): P
   }
 
   async function delete4MModal() {
+    if (!canDoAction("A6")) return;
     const entryId = (document.getElementById("m-entry-id") as HTMLInputElement | null)?.value || "";
     if (!entryId) return;
 
@@ -7545,6 +7557,10 @@ export async function bootDashboardEngine(options: DailyMdEngineOptions = {}): P
   }
 
   async function openInputFolderModal() {
+    if (!["DATA_ADMIN", "PLANT_HEAD", "PRODUCTION_PLANNER", "PRODUCTION_COORDINATOR"].includes(CURRENT_USER?.role || "")) {
+      setDhStatus("err", "Access denied: Input folder management is restricted to Data Admin, Plant Head, Planner, and Coordinator.");
+      return;
+    }
     document.getElementById("modal-input-folder")?.classList.add("open");
     await refreshInputFolderList();
   }
@@ -8767,7 +8783,7 @@ export async function bootDashboardEngine(options: DailyMdEngineOptions = {}): P
             s.op_head_by ? `OH: ${s.op_head_by}${s.op_head_remark ? ` ("${s.op_head_remark}")` : ""}` : "",
           ].filter(Boolean).join(" → ") || "--";
 
-          const canAct = canDoAction("A7") && (st === targetStage || role === "DATA_ADMIN");
+          const canAct = canDoAction("A7") && (st === targetStage || role === "DATA_ADMIN" || role === "PLANT_HEAD");
           let actionBtns = `<span style="font-size:10px;color:var(--text-muted);">--</span>`;
           if (canAct) {
             if (role === "SHIFT_SUPERVISOR") {
@@ -8782,7 +8798,7 @@ export async function bootDashboardEngine(options: DailyMdEngineOptions = {}): P
               actionBtns = `
                 <button class="btn-xs" style="background:var(--blue);color:#fff;border-color:var(--blue);" onclick="submitWorkflowAction('SHIFT_ACTUAL',${idx},'APPROVE_ESCALATE')">✓ To Plant Head</button>
                 <button class="btn-xs" style="margin-left:3px;" onclick="submitWorkflowAction('SHIFT_ACTUAL',${idx},'RETURN')">↩ Return</button>`;
-            } else if (role === "PLANT_HEAD" || role === "DATA_ADMIN" || role === "PRODUCTION_PLANNER") {
+            } else if (role === "PLANT_HEAD" || role === "DATA_ADMIN") {
               actionBtns = `
                 <button class="btn-xs" style="background:var(--blue);color:#fff;border-color:var(--blue);" onclick="submitWorkflowAction('SHIFT_ACTUAL',${idx},'APPROVE_TO_OP_HEAD')">↑ Op Head</button>
                 <button class="btn-xs" style="background:var(--green);color:#fff;border-color:var(--green);margin-left:3px;" onclick="submitWorkflowAction('SHIFT_ACTUAL',${idx},'FINAL_APPROVE')">✓ Close</button>
@@ -8835,8 +8851,10 @@ export async function bootDashboardEngine(options: DailyMdEngineOptions = {}): P
             d.Op_Head_By ? `OH: ${d.Op_Head_By}${d.Op_Head_Remark ? ` ("${d.Op_Head_Remark}")` : ""}` : "",
           ].filter(Boolean).join(" → ") || "--";
 
-          const canAct = canDoAction("A7") && (st === targetStage || role === "DATA_ADMIN");
-          let actionBtns = `<button class="btn-edit" onclick="openEdit4MModal('${escHtml(d.Entry_ID)}')">View / Edit</button>`;
+          const canAct = canDoAction("A7") && (st === targetStage || role === "DATA_ADMIN" || role === "PLANT_HEAD");
+          let actionBtns = canDoAction("A5")
+            ? `<button class="btn-edit" onclick="openEdit4MModal('${escHtml(d.Entry_ID)}')">View / Edit</button>`
+            : `<span style="font-size:10px;color:var(--text-muted);">--</span>`;
           if (canAct) {
             if (role === "SHIFT_SUPERVISOR") {
               actionBtns = `
@@ -8851,7 +8869,7 @@ export async function bootDashboardEngine(options: DailyMdEngineOptions = {}): P
                 <button class="btn-edit" onclick="openEdit4MModal('${escHtml(d.Entry_ID)}')" title="Edit MF 4M Root Cause, Escalation & Recoverability then escalate">✎ Edit 4M</button>
                 <button class="btn-xs" style="background:var(--blue);color:#fff;border-color:var(--blue);margin-left:3px;" onclick="submitWorkflowAction('DEVIATION_4M',${idx},'APPROVE_ESCALATE')">✓ Escalate PH</button>
                 <button class="btn-xs" style="margin-left:3px;" onclick="submitWorkflowAction('DEVIATION_4M',${idx},'RETURN')">↩</button>`;
-            } else if (role === "PLANT_HEAD" || role === "DATA_ADMIN" || role === "PRODUCTION_PLANNER") {
+            } else if (role === "PLANT_HEAD" || role === "DATA_ADMIN") {
               actionBtns = `
                 <button class="btn-xs" style="background:var(--blue);color:#fff;border-color:var(--blue);" onclick="submitWorkflowAction('DEVIATION_4M',${idx},'APPROVE_TO_OP_HEAD')">↑ Op Head</button>
                 <button class="btn-xs" style="background:var(--green);color:#fff;border-color:var(--green);margin-left:3px;" onclick="submitWorkflowAction('DEVIATION_4M',${idx},'FINAL_APPROVE')">✓ Close</button>
@@ -9219,7 +9237,7 @@ export async function bootDashboardEngine(options: DailyMdEngineOptions = {}): P
       role: misRole,
       role_label: MIS_ROLE_LABELS[misRole] || misRole,
       assigned_mf: normalizeAssignedMfOption(options.miniFactory),
-      assigned_shift: "ALL",
+      assigned_shift: normalizeShiftOption(options.shift),
       is_active: true,
     };
 

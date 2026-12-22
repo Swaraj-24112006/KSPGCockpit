@@ -9,9 +9,11 @@ interface SuperAdminDailyMdRoleModalProps {
   user: UserRow | null;
   selectedRole: string;
   selectedMf: string;
+  selectedShift: string;
   saving: boolean;
   onSelectRole: (role: string) => void;
   onSelectMf: (mf: string) => void;
+  onSelectShift: (shift: string) => void;
   onClose: () => void;
   onConfirm: () => void;
 }
@@ -21,9 +23,11 @@ export function SuperAdminDailyMdRoleModal({
   user,
   selectedRole,
   selectedMf,
+  selectedShift,
   saving,
   onSelectRole,
   onSelectMf,
+  onSelectShift,
   onClose,
   onConfirm,
 }: SuperAdminDailyMdRoleModalProps) {
@@ -70,7 +74,7 @@ export function SuperAdminDailyMdRoleModal({
           </Card>
 
           <Banner tone="info">
-            Team Leaders, Production Coordinators, and Mini-Factory Managers are scoped to the selected Mini-Factory.
+            Plant-wide roles see ALL Mini-Factories and Shifts. MF Managers and Production Coordinators are scoped to one Mini-Factory. Shift Supervisors are scoped to Shift A, B, or C. Team Leaders are scoped to both one Mini-Factory and one Shift.
           </Banner>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -118,9 +122,23 @@ export function SuperAdminDailyMdRoleModal({
 
           <Field
             label="Mini-Factory working scope"
-            hint="Applies to Mini-Factory scoped roles (Team Leader, Production Coordinator, and Mini-Factory Manager)."
+            hint={
+              ['data_admin', 'plant_head', 'operation_head', 'production_planner', 'shift_supervisor'].includes(selectedRole)
+                ? 'This role operates plant-wide across ALL Mini-Factories.'
+                : 'Applies to Mini-Factory scoped roles (MF Manager, Production Coordinator, and Team Leader).'
+            }
           >
-            <Select value={selectedMf} onChange={(e) => onSelectMf(e.target.value)}>
+            <Select
+              disabled={['data_admin', 'plant_head', 'operation_head', 'production_planner', 'shift_supervisor', 'none'].includes(selectedRole)}
+              value={
+                ['data_admin', 'plant_head', 'operation_head', 'production_planner', 'shift_supervisor'].includes(selectedRole)
+                  ? 'ALL'
+                  : selectedMf === 'ALL'
+                    ? 'MF1'
+                    : selectedMf
+              }
+              onChange={(e) => onSelectMf(e.target.value)}
+            >
               <option value="MF1">MF1 — Mini-Factory 1</option>
               <option value="MF2">MF2 — Mini-Factory 2</option>
               <option value="MF3">MF3 — Mini-Factory 3</option>
@@ -128,6 +146,19 @@ export function SuperAdminDailyMdRoleModal({
               <option value="ALL">ALL — All Mini-Factories</option>
             </Select>
           </Field>
+
+          {['shift_supervisor', 'team_leader'].includes(selectedRole) && (
+            <Field
+              label="Assigned shift scope"
+              hint="Shift Supervisors and Team Leaders operate strictly within their assigned Shift (A, B, or C)."
+            >
+              <Select value={selectedShift === 'ALL' ? 'A' : selectedShift} onChange={(e) => onSelectShift(e.target.value)}>
+                <option value="A">Shift A</option>
+                <option value="B">Shift B</option>
+                <option value="C">Shift C</option>
+              </Select>
+            </Field>
+          )}
         </div>
       )}
     </Dialog>
