@@ -79,7 +79,8 @@ export function SuperAdminNcmTab({
 
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3">
         {NCM_ROLE_DEFINITIONS.map((def) => {
-          const count = ncmCounts[def.id] ?? 0;
+          const camelKey = def.id.replace(/_([a-z])/g, (_, ch: string) => ch.toUpperCase());
+          const count = ncmCounts[def.id] ?? ncmCounts[camelKey] ?? 0;
           const stripe =
             def.id === 'ncm_coordinator'
               ? 'brand'

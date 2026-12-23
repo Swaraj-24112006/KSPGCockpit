@@ -96,5 +96,36 @@ class NcmFourRoleCockpitTests(TestCase):
         self.assertEqual(resp.status_code, 200)
         rows = resp.json()['data']
         self.assertEqual([r['username'] for r in rows], ['cft.user'])
-        self.assertEqual(rows[0]['full_name'], 'Elena Vance')
+        self.assertEqual(rows[0]['userId'], self.cft_user.pk)
+        self.assertEqual(rows[0]['fullName'], 'Elena Vance')
+
+    def test_superadmin_create_user_supports_exact_four_ncm_roles(self):
+        self.client.force_authenticate(user=self.superadmin)
+        for role in ('ncm_coordinator', 'scanner', 'cft_member', 'qa'):
+            res = self.client.post(
+                '/api/v1/auth/superadmin/users/',
+                {
+                    'username': f'new.{role}',
+                    'employee_id': f'EMP-NEW-{role}',
+                    'password': 'Password@123',
+                    'ncm_role': role,
+                },
+                format='json',
+            )
+            self.assertEqual(res.status_code, 201, res.content)
+
+        for legacy in ('qa_lead', 'line_operator', 'mfg_engineer', 'design_engineer', 'plant_manager'):
+            res = self.client.post(
+                '/api/v1/auth/superadmin/users/',
+                {
+                    'username': f'bad.{legacy}',
+                    'employee_id': f'EMP-BAD-{legacy}',
+                    'password': 'Password@123',
+                    'ncm_role': legacy,
+                },
+                format='json',
+            )
+            self.assertEqual(res.status_code, 400)
+            err = res.json()['error']
+            self.assertIn('ncmRole', err.get('fields', {}) or {})
 

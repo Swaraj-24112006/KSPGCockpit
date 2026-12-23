@@ -111,6 +111,7 @@ export function useSuperAdminState() {
 
   const [createForm, setCreateForm] = useState<SuperAdminCreateFormState>({ ...INITIAL_CREATE_FORM });
   const [createFieldErrors, setCreateFieldErrors] = useState<Record<string, string>>({});
+  const [createFormError, setCreateFormError] = useState<string | null>(null);
 
   const [editForm, setEditForm] = useState<SuperAdminEditFormState>({ ...INITIAL_EDIT_FORM });
   const [initialEditForm, setInitialEditForm] = useState<SuperAdminEditFormState>({ ...INITIAL_EDIT_FORM });
@@ -441,6 +442,7 @@ export function useSuperAdminState() {
     auditLogs, loadingAudit, auditError, auditActionFilter, setAuditActionFilter,
     auditSearchQuery, setAuditSearchQuery, auditPage, setAuditPage, totalAuditCount,
     createForm, setCreateForm, createFieldErrors, setCreateFieldErrors,
+    createFormError, setCreateFormError,
     editForm, setEditForm, initialEditForm, setInitialEditForm, editFieldErrors, setEditFieldErrors,
     loadingUserDetail, setLoadingUserDetail, savingCreate, setSavingCreate,
     savingEdit, setSavingEdit, savingMiniFactory, setSavingMiniFactory, savingRoleAssign, setSavingRoleAssign,

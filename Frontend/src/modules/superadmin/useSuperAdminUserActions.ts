@@ -7,6 +7,19 @@ import { getModuleRoleForUser } from './superAdminRoleLabels';
 import type { SuperAdminState } from './useSuperAdminState';
 import type { UserRow } from './types';
 
+function flattenFieldErrors(fields: Record<string, string[] | string>): Record<string, string> {
+  const flattened: Record<string, string> = {};
+  for (const [k, v] of Object.entries(fields)) {
+    const msg = Array.isArray(v) ? v.join(' ') : String(v);
+    flattened[k] = msg;
+    const camel = k.replace(/_([a-z])/g, (_, letter: string) => letter.toUpperCase());
+    flattened[camel] = msg;
+    const snake = k.replace(/[A-Z]/g, (letter: string) => `_${letter.toLowerCase()}`);
+    flattened[snake] = msg;
+  }
+  return flattened;
+}
+
 export function useSuperAdminUserActions(s: SuperAdminState, currentUser: AuthUser | null) {
   const {
     toast,
@@ -19,7 +32,7 @@ export function useSuperAdminUserActions(s: SuperAdminState, currentUser: AuthUs
     setShowMiniFactoryModal, savingMiniFactory, setSavingMiniFactory,
     setTempPasswordSuccess,
     savingCreate, setSavingCreate,
-    createForm, setCreateForm, setCreateFieldErrors, setShowCreateModal,
+    createForm, setCreateForm, setCreateFieldErrors, setCreateFormError, setShowCreateModal,
     savingEdit, setSavingEdit,
     editForm, setEditForm, initialEditForm, setInitialEditForm, setEditFieldErrors, setShowEditModal,
     fetchUsers, fetchSummary,
@@ -115,20 +128,24 @@ export function useSuperAdminUserActions(s: SuperAdminState, currentUser: AuthUs
     e.preventDefault();
     if (savingCreate) return;
     setCreateFieldErrors({});
+    setCreateFormError(null);
 
     if (!createForm.username.trim()) {
       toast.warning('Username is required.');
       setCreateFieldErrors((p) => ({ ...p, username: 'Username is required.' }));
+      setCreateFormError('Username is required.');
       return;
     }
     if (!createForm.employee_id.trim()) {
       toast.warning('Employee ID is required.');
       setCreateFieldErrors((p) => ({ ...p, employee_id: 'Employee ID is required.' }));
+      setCreateFormError('Employee ID is required.');
       return;
     }
     if (!createForm.password) {
       toast.warning('Password is required.');
       setCreateFieldErrors((p) => ({ ...p, password: 'Password is required.' }));
+      setCreateFormError('Password is required.');
       return;
     }
 
@@ -176,20 +193,16 @@ export function useSuperAdminUserActions(s: SuperAdminState, currentUser: AuthUs
         toast.success(`User ${createForm.username} created successfully.`);
       }
       setCreateForm({ ...INITIAL_CREATE_FORM });
+      setCreateFormError(null);
       fetchUsers();
       fetchSummary();
     } catch (err: any) {
       if (err instanceof SuperAdminApiError && err.fields) {
-        const flattened: Record<string, string> = {};
-        for (const [k, v] of Object.entries(err.fields)) {
-          const msg = Array.isArray(v) ? v.join(' ') : String(v);
-          flattened[k] = msg;
-          const camel = k.replace(/_([a-z])/g, (_, letter) => letter.toUpperCase());
-          flattened[camel] = msg;
-        }
-        setCreateFieldErrors(flattened);
+        setCreateFieldErrors(flattenFieldErrors(err.fields));
       }
-      toast.error(err?.message || 'Failed to create user.');
+      const errMsg = err?.message || 'Failed to create user.';
+      setCreateFormError(errMsg);
+      toast.error(errMsg);
     } finally {
       setSavingCreate(false);
     }
@@ -340,14 +353,7 @@ export function useSuperAdminUserActions(s: SuperAdminState, currentUser: AuthUs
       fetchSummary();
     } catch (err: any) {
       if (err instanceof SuperAdminApiError && err.fields) {
-        const flattened: Record<string, string> = {};
-        for (const [k, v] of Object.entries(err.fields)) {
-          const msg = Array.isArray(v) ? v.join(' ') : String(v);
-          flattened[k] = msg;
-          const camel = k.replace(/_([a-z])/g, (_, letter) => letter.toUpperCase());
-          flattened[camel] = msg;
-        }
-        setEditFieldErrors(flattened);
+        setEditFieldErrors(flattenFieldErrors(err.fields));
       }
       toast.error(err?.message || 'Failed to update user.');
     } finally {

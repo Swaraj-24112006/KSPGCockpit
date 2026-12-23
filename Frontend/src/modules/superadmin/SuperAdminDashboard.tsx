@@ -234,11 +234,15 @@ export default function SuperAdminDashboard({
 
       <SuperAdminCreateUserModal
         showCreateModal={s.showCreateModal}
-        setShowCreateModal={s.setShowCreateModal}
+        setShowCreateModal={(v) => {
+          if (!v) s.setCreateFormError(null);
+          s.setShowCreateModal(v);
+        }}
         createForm={s.createForm}
         setCreateForm={s.setCreateForm}
         createFieldErrors={s.createFieldErrors}
         setCreateFieldErrors={s.setCreateFieldErrors}
+        createFormError={s.createFormError}
         savingCreate={s.savingCreate}
         handleCreateUser={userActions.handleCreateUser}
       />

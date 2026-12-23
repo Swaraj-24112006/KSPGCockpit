@@ -600,20 +600,28 @@ class SuperAdminUserViewSet(viewsets.ModelViewSet):
 
         if not password:
             return Response(
-                {'success': False, 'error': {'message': 'Password is required. Super Admin must set the password for the new user.'}},
+                {
+                    'success': False,
+                    'error': {
+                        'message': 'Password is required. Super Admin must set the password for the new user.',
+                        'fields': {'password': ['Password is required. Super Admin must set the password for the new user.']},
+                    },
+                },
                 status=drf_status.HTTP_400_BAD_REQUEST
             )
 
         # 2. Uniqueness (only when given)
         if CustomUser.objects.filter(username__iexact=username).exists():
+            msg = f'Username "{username}" is already taken. Please choose another.'
             return Response(
-                {'success': False, 'error': {'message': f'Username "{username}" is already taken. Please choose another.'}},
+                {'success': False, 'error': {'message': msg, 'fields': {'username': [msg]}}},
                 status=drf_status.HTTP_400_BAD_REQUEST
             )
 
         if CustomUser.objects.filter(employee_id__iexact=employee_id).exists():
+            msg = f'Employee ID "{employee_id}" already exists in the system.'
             return Response(
-                {'success': False, 'error': {'message': f'Employee ID "{employee_id}" already exists in the system.'}},
+                {'success': False, 'error': {'message': msg, 'fields': {'employee_id': [msg]}}},
                 status=drf_status.HTTP_400_BAD_REQUEST
             )
 
@@ -642,8 +650,9 @@ class SuperAdminUserViewSet(viewsets.ModelViewSet):
                 val = clean_param(data.get(key)).lower()
                 if val:  # only validate if provided
                     if val not in allowed_roles:
+                        msg = f"Invalid {key} '{val}'. Must be one of: {allowed_roles}"
                         return Response(
-                            {'success': False, 'error': {'message': f"Invalid {key} '{val}'. Must be one of: {allowed_roles}"}},
+                            {'success': False, 'error': {'message': msg, 'fields': {key: [msg]}}},
                             status=drf_status.HTTP_400_BAD_REQUEST
                         )
                     module_roles_to_set[mod] = val
@@ -949,8 +958,9 @@ class SuperAdminUserViewSet(viewsets.ModelViewSet):
                 val = clean_param(data.get(key)).lower()
                 if val:  # only validate if non-blank
                     if val not in allowed_roles:
+                        msg = f"Invalid {key} '{val}'. Must be one of: {allowed_roles}"
                         return Response(
-                            {'success': False, 'error': {'message': f"Invalid {key} '{val}'. Must be one of: {allowed_roles}"}},
+                            {'success': False, 'error': {'message': msg, 'fields': {key: [msg]}}},
                             status=drf_status.HTTP_400_BAD_REQUEST
                         )
 

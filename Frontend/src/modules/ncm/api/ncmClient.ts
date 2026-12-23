@@ -267,9 +267,27 @@ export const ncmClient = {
       if (resp.ok) {
         const json = await resp.json();
         const rows = Array.isArray(json?.data) ? json.data : [];
-        rows.forEach((r: CftDirectoryMemberDto) => {
-          if (r && typeof r.user_id === 'number') {
-            merged.set(r.user_id, r);
+        rows.forEach((raw: Record<string, unknown>) => {
+          const userId =
+            typeof raw?.user_id === 'number'
+              ? raw.user_id
+              : typeof raw?.userId === 'number'
+                ? raw.userId
+                : null;
+          if (userId !== null) {
+            merged.set(userId, {
+              user_id: userId,
+              username: String(raw.username ?? ''),
+              full_name: String(raw.full_name ?? raw.fullName ?? raw.username ?? ''),
+              employee_id: typeof (raw.employee_id ?? raw.employeeId) === 'string'
+                ? String(raw.employee_id ?? raw.employeeId)
+                : undefined,
+              department: String(raw.department ?? ''),
+              mini_factory: typeof (raw.mini_factory ?? raw.miniFactory) === 'string'
+                ? String(raw.mini_factory ?? raw.miniFactory)
+                : undefined,
+              email: typeof raw.email === 'string' ? raw.email : undefined,
+            });
           }
         });
       }

@@ -1,5 +1,5 @@
 import type React from 'react';
-import { Button, Dialog, Field, Input, Select } from '../../ui';
+import { Banner, Button, Dialog, Field, Input, Select } from '../../ui';
 import type { SuperAdminCreateFormState } from './superAdminFormDefaults';
 
 interface SuperAdminCreateUserModalProps {
@@ -9,6 +9,7 @@ interface SuperAdminCreateUserModalProps {
   setCreateForm: React.Dispatch<React.SetStateAction<SuperAdminCreateFormState>>;
   createFieldErrors: Record<string, string>;
   setCreateFieldErrors: React.Dispatch<React.SetStateAction<Record<string, string>>>;
+  createFormError: string | null;
   savingCreate: boolean;
   handleCreateUser: (e: React.FormEvent) => void;
 }
@@ -20,6 +21,7 @@ export function SuperAdminCreateUserModal({
   setCreateForm,
   createFieldErrors,
   setCreateFieldErrors,
+  createFormError,
   savingCreate,
   handleCreateUser,
 }: SuperAdminCreateUserModalProps) {
@@ -41,6 +43,11 @@ export function SuperAdminCreateUserModal({
       size="lg"
     >
       <form onSubmit={handleCreateUser} className="space-y-4 max-h-[75vh] overflow-y-auto pr-1">
+        {createFormError && (
+          <Banner tone="danger" title="Unable to create user">
+            {createFormError}
+          </Banner>
+        )}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <Field label="Username" required error={createFieldErrors.username}>
             <Input
@@ -296,10 +303,13 @@ export function SuperAdminCreateUserModal({
               </Field>
             )}
 
-            <Field label="NCM quarantine role">
+            <Field label="NCM quarantine role" error={createFieldErrors.ncm_role}>
               <Select
                 value={createForm.ncm_role}
-                onChange={(e) => setCreateForm({ ...createForm, ncm_role: e.target.value })}
+                onChange={(e) => {
+                  setCreateForm({ ...createForm, ncm_role: e.target.value });
+                  clearErr('ncm_role');
+                }}
               >
                 <option value="none">No access / Not set</option>
                 <option value="ncm_coordinator">NCM Coordinator</option>
