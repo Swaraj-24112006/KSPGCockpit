@@ -8,9 +8,11 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 
 from apps.alerts.models import NcmNotification, NotificationActionType, NotificationRead
 from apps.common.context import NcmContext
+from apps.common.models import NcmRole
 from apps.common.services import log_audit
 from apps.masterdata.models import CategoryAgeingThreshold
 from apps.ncr.models import CftMessage, NcmItem, NcmStatus, SeverityLevel
+from apps.ncr.scoping import scope_ncm_items_for_context
 
 
 def emit_notification_with_status(
@@ -20,7 +22,7 @@ def emit_notification_with_status(
     title: str,
     message: str,
     severity: str = "Major",
-    target_role: str = "qa_lead",
+    target_role: str = NcmRole.NCM_COORDINATOR,
     action_type: str = "inspect",
     category: str = "",
     breached_threshold_hours: int | None = None,
@@ -66,7 +68,7 @@ def escalate_stagnant_item(
     item_pk: int,
     actor_id: int = 0,
     actor_username: str = "system:sla_monitor",
-    actor_role: str = "qa_lead",
+    actor_role: str = NcmRole.NCM_COORDINATOR,
     actor_department: str = "Quality Assurance",
     actor_plant_id: str = "",
     is_superadmin: bool = True,
@@ -235,8 +237,21 @@ def _visible_notifications_queryset(ctx: NcmContext):
     qs = NcmNotification.objects.all()
     if not ctx.is_superadmin and ctx.plant_id:
         qs = qs.filter(plant_id=ctx.plant_id)
-    if not (ctx.is_superadmin and not ctx.has_role_override):
-        qs = qs.filter(Q(target_role="all") | Q(target_role=ctx.ncm_role))
+    qs = qs.filter(Q(target_role="all") | Q(target_role=ctx.ncm_role))
+    if ctx.ncm_role == NcmRole.CFT_MEMBER:
+        permitted_ncrs = scope_ncm_items_for_context(
+            NcmItem.objects.filter(active=True),
+            ctx,
+        ).values_list("ncr_number", flat=True)
+        qs = qs.filter(ncr_id__in=permitted_ncrs)
+    elif ctx.ncm_role == NcmRole.QA:
+        permitted_ncrs = scope_ncm_items_for_context(
+            NcmItem.objects.filter(active=True),
+            ctx,
+        ).values_list("ncr_number", flat=True)
+        qs = qs.filter(
+            Q(target_role=NcmRole.QA) | Q(ncr_id__in=permitted_ncrs)
+        )
     return qs
 
 
@@ -339,9 +354,7 @@ def mark_all_notifications_read(*, ctx: NcmContext) -> int:
 
 def get_dashboard_stats(*, ctx: NcmContext) -> dict:
     """Port of getAgeingStats + status counts and SLA breach counts."""
-    base_qs = NcmItem.objects.filter(active=True)
-    if not ctx.is_superadmin and ctx.plant_id:
-        base_qs = base_qs.filter(plant_id=ctx.plant_id)
+    base_qs = scope_ncm_items_for_context(NcmItem.objects.filter(active=True), ctx)
 
     counts_by_status = {status_val: 0 for status_val in NcmStatus.values}
     for row in base_qs.values("status").annotate(total=Count("id")):
@@ -427,7 +440,7 @@ def list_change_events(
 ) -> dict:
     """Lightweight change feed for 5-10s frontend polling without WebSockets."""
     limit = max(1, min(limit, 500))
-    qs = NcmItem.objects.filter(active=True).only(
+    qs = scope_ncm_items_for_context(NcmItem.objects.filter(active=True), ctx).only(
         "id",
         "ncr_number",
         "status",
@@ -435,8 +448,6 @@ def list_change_events(
         "urgent_escalated",
         "updated_at",
     )
-    if not ctx.is_superadmin and ctx.plant_id:
-        qs = qs.filter(plant_id=ctx.plant_id)
 
     since_clean = (since or "").strip()
     if since_clean:

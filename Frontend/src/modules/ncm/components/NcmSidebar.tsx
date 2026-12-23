@@ -40,6 +40,7 @@ export const NcmSidebar: React.FC<NcmSidebarProps> = ({
   onLogout,
 }) => {
   const {
+    ncmMe,
     items,
     materials,
     lines,
@@ -52,6 +53,7 @@ export const NcmSidebar: React.FC<NcmSidebarProps> = ({
     lastPolledAt,
   } = useNcmApi();
 
+  const role = ncmMe?.ncm_role;
   const pendingCftCount = items.filter(
     (i) =>
       i.status === 'inward_logged' ||
@@ -59,7 +61,7 @@ export const NcmSidebar: React.FC<NcmSidebarProps> = ({
       i.status === 'cft_in_review'
   ).length;
   const pendingSignOffCount = items.filter(
-    (i) => i.status === 'pending_qa_signoff'
+    (i) => i.status === 'pending_qa_signoff' || i.status === 'qa_hold'
   ).length;
   const readyExitCount = items.filter((i) => i.status === 'qa_approved').length;
 
@@ -68,35 +70,74 @@ export const NcmSidebar: React.FC<NcmSidebarProps> = ({
     label: string;
     icon: React.ComponentType<{ className?: string }>;
     badge?: number;
-  }[] = [
-    { id: 'dashboard', label: 'Ageing dashboard', icon: Activity },
-    {
-      id: 'material_master',
-      label: 'Material master',
-      icon: Database,
-      badge: materials.length,
-    },
-    { id: 'inward_scanner', label: 'Inward scanner', icon: QrCode },
-    {
-      id: 'cft_workflow',
-      label: 'CFT & disposition',
-      icon: MessageSquare,
-      badge: pendingCftCount || undefined,
-    },
-    {
-      id: 'qa_signoff',
-      label: 'QA lead sign-off',
-      icon: ShieldCheck,
-      badge: pendingSignOffCount || undefined,
-    },
-    {
-      id: 'exit_gate',
-      label: 'Exit gate interlock',
-      icon: ShieldAlert,
-      badge: readyExitCount || undefined,
-    },
-    { id: 'documentation', label: 'Reports & audit', icon: FileText },
-  ];
+  }[] =
+    role === 'scanner'
+      ? [
+          { id: 'inward_scanner', label: 'Inward scanner', icon: QrCode },
+          {
+            id: 'exit_gate',
+            label: 'Outward gate & history',
+            icon: ShieldAlert,
+            badge: readyExitCount || undefined,
+          },
+          {
+            id: 'material_master',
+            label: 'Material details',
+            icon: Database,
+            badge: materials.length,
+          },
+        ]
+      : role === 'cft_member'
+        ? [
+            {
+              id: 'dashboard',
+              label: 'My CFT cases',
+              icon: Activity,
+              badge: items.length || undefined,
+            },
+            {
+              id: 'cft_workflow',
+              label: 'CFT meeting & actions',
+              icon: MessageSquare,
+              badge: pendingCftCount || undefined,
+            },
+          ]
+        : role === 'qa'
+          ? [
+              {
+                id: 'dashboard',
+                label: 'QA review summary',
+                icon: Activity,
+              },
+              {
+                id: 'qa_signoff',
+                label: 'QA decisions',
+                icon: ShieldCheck,
+                badge: pendingSignOffCount || undefined,
+              },
+            ]
+          : [
+              { id: 'dashboard', label: 'Ageing dashboard', icon: Activity },
+              {
+                id: 'material_master',
+                label: 'Material master',
+                icon: Database,
+                badge: materials.length,
+              },
+              {
+                id: 'cft_workflow',
+                label: 'CFT assign & track',
+                icon: MessageSquare,
+                badge: pendingCftCount || undefined,
+              },
+              {
+                id: 'qa_signoff',
+                label: 'QA status monitor',
+                icon: ShieldCheck,
+                badge: pendingSignOffCount || undefined,
+              },
+              { id: 'documentation', label: 'Reports & audit', icon: FileText },
+            ];
 
   const handleSelectTab = (id: NcmTabId) => {
     setActiveTab(id);

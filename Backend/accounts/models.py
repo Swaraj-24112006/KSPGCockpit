@@ -195,11 +195,10 @@ class UserModuleRole(models.Model):
         ('operation_head', 'Operation Head'),
         ('data_admin', 'Data Admin'),
         ('medical_officer', 'Medical Officer (OHC)'),
-        ('qa_lead', 'NCM QA Lead'),
-        ('line_operator', 'NCM Line Operator'),
-        ('mfg_engineer', 'NCM Manufacturing Engineer'),
-        ('design_engineer', 'NCM Design Engineer'),
-        ('plant_manager', 'NCM Plant Manager'),
+        ('ncm_coordinator', 'NCM Coordinator'),
+        ('scanner', 'Scanner'),
+        ('cft_member', 'CFT Member'),
+        ('qa', 'QA'),
         ('none', 'No Access Required'),
     ]
     MINI_FACTORY_CHOICES = [

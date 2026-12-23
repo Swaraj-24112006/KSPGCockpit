@@ -981,11 +981,10 @@ export function getUserDailyMdShift(user: AuthUser | null | undefined): string {
 }
 
 export type NcmRole =
-  | 'qa_lead'
-  | 'line_operator'
-  | 'mfg_engineer'
-  | 'design_engineer'
-  | 'plant_manager'
+  | 'ncm_coordinator'
+  | 'scanner'
+  | 'cft_member'
+  | 'qa'
   | 'none';
 
 export interface NcmRoleDefinition {
@@ -997,34 +996,28 @@ export interface NcmRoleDefinition {
 
 export const NCM_ROLE_DEFINITIONS: NcmRoleDefinition[] = [
   {
-    id: 'line_operator',
-    label: 'Line Operator',
-    shortLabel: 'Operator',
-    description: 'Scan inward non-conforming materials and execute exit gate dispatch checks.',
+    id: 'ncm_coordinator',
+    label: 'NCM Coordinator',
+    shortLabel: 'Coordinator',
+    description: 'Manage material master, records, CFT member assignments, workflow monitoring, and reports. Cannot bypass QA approval.',
   },
   {
-    id: 'mfg_engineer',
-    label: 'Manufacturing Engineer',
-    shortLabel: 'Mfg Engineer',
-    description: 'Record inspection measurements, join CFT reviews, and propose routing dispositions.',
+    id: 'scanner',
+    label: 'Scanner',
+    shortLabel: 'Scanner',
+    description: 'Perform inward and outward scans, view material details and scan history. Outward scan allowed only after QA approval.',
   },
   {
-    id: 'design_engineer',
-    label: 'Design Engineer',
-    shortLabel: 'Design',
-    description: 'Contribute technical root-cause analysis and deviation assessments in CFT threads.',
+    id: 'cft_member',
+    label: 'CFT Member',
+    shortLabel: 'CFT Member',
+    description: 'Access assigned NCM cases, conduct CFT meetings, record observations, manage action items, attach evidence, and submit outcome to QA.',
   },
   {
-    id: 'qa_lead',
-    label: 'QA Lead Engineer',
-    shortLabel: 'QA Lead',
-    description: 'Authorize inspections, save final dispositions, sign off with PIN & PNG signature, and tune SLA thresholds.',
-  },
-  {
-    id: 'plant_manager',
-    label: 'Plant Manager',
-    shortLabel: 'Plant Manager',
-    description: 'Full plant oversight across master data, CFT dispositions, SLA escalations, and audit reporting.',
+    id: 'qa',
+    label: 'QA',
+    shortLabel: 'QA',
+    description: 'Review completed CFT meetings, record final quality decision (Approve, Reject, Hold, or Return to CFT) and add remarks.',
   },
 ];
 

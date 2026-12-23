@@ -67,6 +67,7 @@ from .models import (
     ParsedWorkbookData,
     ReportingPeriod,
     ShiftActualEntry,
+    TodayEscalation,
     WorkflowAuditLog,
 )
 from .storage import build_object_key, get_mis_storage, guess_excel_content_type
@@ -141,6 +142,7 @@ def get_period_db_summary(period_ym: str) -> Dict[str, Any]:
     dev_cnt = Deviation4M.objects.filter(period_ym=safe_ym).count()
     co_cnt = DashboardCallout.objects.filter(period_ym=safe_ym).count()
     mp_cnt = ManpowerAction.objects.filter(period_ym=safe_ym).count()
+    esc_cnt = TodayEscalation.objects.filter(period_ym=safe_ym).count()
     crm_row = CrmRolloverOutput.objects.filter(period_ym=safe_ym).first()
     snap_row = DashboardSnapshot.objects.filter(period_ym=safe_ym).first()
 
@@ -150,6 +152,7 @@ def get_period_db_summary(period_ym: str) -> Dict[str, Any]:
         "deviations_count": dev_cnt,
         "callouts_count": co_cnt,
         "manpower_actions_count": mp_cnt,
+        "today_escalations_count": esc_cnt,
         "crm_rollover": (
             {
                 "stored": True,
@@ -207,6 +210,14 @@ def get_deviations(period_ym: str) -> List[Dict[str, Any]]:
     return [
         d.to_frontend_dict()
         for d in Deviation4M.objects.filter(period_ym=safe_ym).order_by("-updated_at_display", "-id")
+    ]
+
+
+def get_today_escalations(period_ym: str) -> List[Dict[str, Any]]:
+    safe_ym = normalize_period_ym(period_ym)
+    return [
+        e.to_frontend_dict()
+        for e in TodayEscalation.objects.filter(period_ym=safe_ym).order_by("-updated_at_display", "-id")
     ]
 
 
@@ -371,6 +382,7 @@ def recompute_period_snapshot(
         wb_bundle,
         period_ym=safe_ym,
         deviations=get_deviations(safe_ym),
+        today_escalations=get_today_escalations(safe_ym),
         callouts=get_callouts(safe_ym),
         manpower_actions=get_manpower_actions_map(safe_ym),
         db_plan_rows=get_daily_plan_entries(safe_ym),
@@ -416,6 +428,7 @@ def get_live_dashboard_payload(
         meta["periods"] = list_all_periods()
         payload["meta"] = meta
         payload["deviations"] = get_deviations(safe_ym)
+        payload["today_escalations"] = get_today_escalations(safe_ym)
         payload["callouts"] = get_callouts(safe_ym)
         mp_actions = get_manpower_actions_map(safe_ym)
         payload["manpower_actions"] = mp_actions
@@ -451,6 +464,7 @@ def get_live_dashboard_payload(
             bundle,
             period_ym=safe_ym,
             deviations=get_deviations(safe_ym),
+            today_escalations=get_today_escalations(safe_ym),
             callouts=get_callouts(safe_ym),
             manpower_actions=get_manpower_actions_map(safe_ym),
             db_plan_rows=get_daily_plan_entries(safe_ym),
@@ -1053,6 +1067,89 @@ def delete_deviation(period_ym: str, entry_id: str, user_obj: Optional[Any] = No
     safe_ym = normalize_period_ym(period_ym)
     Deviation4M.objects.filter(period_ym=safe_ym, entry_id=str(entry_id or "").strip()).delete()
     mirror_deviations_to_minio(safe_ym, user=user_obj)
+    return {"ok": True}
+
+
+_ALLOWED_ESC_PRIORITIES = frozenset({"Critical", "High", "Medium"})
+_ALLOWED_ESC_STATUSES = frozenset({"Escalated", "In Progress", "Mitigated", "Closed"})
+_ALLOWED_ESC_RISKS = frozenset({"Material", "Machine", "Man", "Method", "Quality", "Tooling", "Logistics", "Other"})
+
+
+def save_today_escalation(
+    period_ym: str,
+    entry: Dict[str, Any],
+    *,
+    actor: Optional[Dict[str, Any]] = None,
+    user_obj: Optional[Any] = None,
+) -> Tuple[int, Dict[str, Any]]:
+    safe_ym = normalize_period_ym(period_ym)
+    plan_date = str(entry.get("Plan_Date") or "").strip()
+    mini_factory = str(entry.get("Mini Factory") or "").strip()
+    issue_text = str(entry.get("Issue / Bottleneck") or "").strip()
+    if not plan_date or not mini_factory:
+        return 400, {"ok": False, "error": "Plan Date and Mini Factory are required."}
+    if not issue_text:
+        return 400, {"ok": False, "error": "Issue / Bottleneck description is required."}
+
+    esc_id = str(entry.get("Esc_ID") or "").strip() or f"TP_{int(time.time() * 1000)}_{secrets.randbelow(1000)}"
+    existing = TodayEscalation.objects.filter(period_ym=safe_ym, esc_id=esc_id).first()
+
+    raw_priority = str(entry.get("Priority") or "High").strip()
+    raw_status = str(entry.get("Status") or "Escalated").strip()
+    raw_risk = str(entry.get("Risk Category") or "Material").strip()
+    level = "MF" if str(entry.get("Level") or "PART").strip().upper() == "MF" else "PART"
+    part_no = str(entry.get("Product Number") or "ALL").strip() or "ALL"
+
+    defaults = {
+        "plan_date": plan_date,
+        "level": level,
+        "mini_factory": mini_factory,
+        "product_number": part_no,
+        "product_name": str(entry.get("Product Name") or "").strip(),
+        "risk_category": raw_risk if raw_risk in _ALLOWED_ESC_RISKS else "Other",
+        "priority": raw_priority if raw_priority in _ALLOWED_ESC_PRIORITIES else "High",
+        "issue_bottleneck": issue_text,
+        "management_intervention": str(entry.get("Management Intervention") or "").strip(),
+        "escalated_to": str(entry.get("Escalated To") or "").strip(),
+        "action_owner": str(entry.get("Action Owner") or "").strip(),
+        "target_time": str(entry.get("Target Time") or "").strip(),
+        "status": raw_status if raw_status in _ALLOWED_ESC_STATUSES else "Escalated",
+        "updated_at_display": _now_display(),
+        "updated_by": user_obj,
+    }
+
+    with transaction.atomic():
+        register_period(safe_ym, created_by=user_obj)
+        prev_status = existing.status if existing else "NEW"
+        obj, _ = TodayEscalation.objects.update_or_create(
+            period_ym=safe_ym,
+            esc_id=esc_id,
+            defaults=defaults,
+        )
+        if actor:
+            record_workflow_audit(
+                safe_ym,
+                item_type="TODAY_ESCALATION",
+                item_key=obj.esc_id,
+                entry_date=obj.plan_date,
+                mf=obj.mini_factory,
+                shift="ALL",
+                part=obj.product_number,
+                from_status=prev_status,
+                to_status=obj.status,
+                action="UPDATED_TODAY_ESC" if existing else "CREATED_TODAY_ESC",
+                actor_username=str(actor.get("username") or ""),
+                actor_name=str(actor.get("full_name") or ""),
+                actor_role=str(actor.get("role") or ""),
+                remark=f"{obj.priority} [{obj.risk_category}]: {obj.issue_bottleneck[:140]}",
+            )
+
+    return 200, {"ok": True, "record": obj.to_frontend_dict()}
+
+
+def delete_today_escalation(period_ym: str, esc_id: str) -> Dict[str, Any]:
+    safe_ym = normalize_period_ym(period_ym)
+    TodayEscalation.objects.filter(period_ym=safe_ym, esc_id=str(esc_id or "").strip()).delete()
     return {"ok": True}
 
 

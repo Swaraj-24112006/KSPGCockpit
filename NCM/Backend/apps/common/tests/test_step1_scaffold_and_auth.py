@@ -40,7 +40,7 @@ def test_jwt_auth_valid_vs_wrong_secret_and_unauthenticated(api_client, jwt_fact
     NcmRoleAssignment.objects.create(
         user_id=201,
         username="qa.user",
-        ncm_role=NcmRole.QA_LEAD,
+        ncm_role=NcmRole.QA,
         plant_id="plant-1",
         badge_id="QA-01",
     )
@@ -61,7 +61,7 @@ def test_jwt_auth_valid_vs_wrong_secret_and_unauthenticated(api_client, jwt_fact
     resp_ok = api_client.get("/api/v1/ncm/me/")
     assert resp_ok.status_code == 200
     assert resp_ok.json()["user_id"] == 201
-    assert resp_ok.json()["ncm_role"] == "qa_lead"
+    assert resp_ok.json()["ncm_role"] == "qa"
 
 
 def test_storage_prefix_and_cors_settings():

@@ -60,7 +60,7 @@ export function SuperAdminNcmTab({
                 NCM Quarantine &amp; Quality Control role governance
               </h2>
               <p className="text-xs text-ink-muted">
-                Manage line operators, manufacturing &amp; design engineers, QA leads, and plant managers.
+                Manage NCM coordinators, inward/outward scanners, CFT members, and QA reviewers.
               </p>
             </div>
           </div>
@@ -72,24 +72,22 @@ export function SuperAdminNcmTab({
           )}
         </div>
 
-        <Banner tone="info" title="NCM workflow authorization tiers">
-          QA Leads and Plant Managers control final dispositions, PIN sign-offs, and SLA thresholds; Manufacturing and Design Engineers inspect parts and lead CFT reviews; Line Operators log inward holds and gate scans.
+        <Banner tone="info" title="NCM four-role authorization model">
+          NCM Coordinator manages material master, CFT assignments, records, and reports; Scanner performs inward and QA-approved outward scans; CFT Member handles assigned CFT meetings, observations, action items, and evidence; QA makes the final Approve, Reject, Hold, or Return to CFT decision.
         </Banner>
       </Card>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-5 gap-3">
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3">
         {NCM_ROLE_DEFINITIONS.map((def) => {
           const count = ncmCounts[def.id] ?? 0;
           const stripe =
-            def.id === 'plant_manager'
-              ? 'danger'
-              : def.id === 'qa_lead'
-                ? 'brand'
-                : def.id === 'mfg_engineer'
-                  ? 'ok'
-                  : def.id === 'design_engineer'
-                    ? 'warn'
-                    : undefined;
+            def.id === 'ncm_coordinator'
+              ? 'brand'
+              : def.id === 'qa'
+                ? 'ok'
+                : def.id === 'cft_member'
+                  ? 'warn'
+                  : undefined;
           return (
             <Card key={def.id} stripe={stripe} className="flex flex-col justify-between gap-2">
               <div className="flex items-center justify-between gap-2">

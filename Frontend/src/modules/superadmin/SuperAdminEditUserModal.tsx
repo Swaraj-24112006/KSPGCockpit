@@ -296,11 +296,10 @@ export function SuperAdminEditUserModal({
                   onChange={(e) => setEditForm({ ...editForm, ncm_role: e.target.value })}
                 >
                   <option value="none">No access / Not set</option>
-                  <option value="line_operator">Line Operator</option>
-                  <option value="mfg_engineer">Manufacturing Engineer</option>
-                  <option value="design_engineer">Design Engineer</option>
-                  <option value="qa_lead">QA Lead Engineer</option>
-                  <option value="plant_manager">Plant Manager</option>
+                  <option value="ncm_coordinator">NCM Coordinator</option>
+                  <option value="scanner">Scanner</option>
+                  <option value="cft_member">CFT Member</option>
+                  <option value="qa">QA</option>
                 </Select>
               </Field>
             </div>

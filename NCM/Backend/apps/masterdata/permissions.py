@@ -41,28 +41,17 @@ def resolve_masterdata_actor(request) -> tuple[int, str, str, bool]:
 
 
 class MasterdataPermission(BasePermission):
-    """Read: any NCM role (or Cockpit admin/superadmin).
-    Write: plant_manager or Cockpit admin/superadmin.
+    """Read: any NCM role (or Cockpit superadmin).
+    Write: strictly NCM Coordinator only.
     """
 
-    allowed_write_roles = {NcmRole.PLANT_MANAGER}
-    message = "You do not have permission to modify masterdata."
+    allowed_write_roles = {NcmRole.NCM_COORDINATOR}
+    message = "Only NCM Coordinator may create, upload, or modify Masterdata."
 
     def has_permission(self, request, view) -> bool:
         user = getattr(request, "user", None)
         if not user or not getattr(user, "is_authenticated", False):
             return False
-
-        if _is_superadmin(user):
-            ctx = get_ncm_context(request)
-            if request.method in SAFE_METHODS:
-                return True
-            if ctx.has_role_override:
-                return ctx.ncm_role in self.allowed_write_roles
-            return True
-
-        if _is_cockpit_admin(user):
-            return True
 
         ctx = get_ncm_context(request)
         if request.method in SAFE_METHODS:
@@ -80,10 +69,7 @@ class MasterdataPermission(BasePermission):
 
 
 class ThresholdMasterdataPermission(MasterdataPermission):
-    """Write: plant_manager, qa_lead, or Cockpit admin/superadmin."""
+    """Write: strictly NCM Coordinator only."""
 
-    allowed_write_roles = {NcmRole.PLANT_MANAGER, NcmRole.QA_LEAD}
-    message = (
-        "Custom Ageing SLA Thresholds may only be modified by "
-        "QA Leads, Plant Managers, or Admins."
-    )
+    allowed_write_roles = {NcmRole.NCM_COORDINATOR}
+    message = "Custom Ageing SLA Thresholds may only be modified by NCM Coordinator."

@@ -112,7 +112,7 @@ class BaseMasterdataViewSet(viewsets.ModelViewSet):
 @extend_schema_view(
     list=extend_schema(summary="List plant sites", responses={200: PlantSiteSerializer(many=True)}),
     retrieve=extend_schema(summary="Retrieve plant site", responses={200: PlantSiteSerializer, 404: OpenApiResponse(description="Not found")}),
-    create=extend_schema(summary="Create plant site (plant_manager/admin)", responses={201: PlantSiteSerializer, 403: OpenApiResponse(description="Forbidden")}),
+    create=extend_schema(summary="Create plant site (ncm_coordinator)", responses={201: PlantSiteSerializer, 403: OpenApiResponse(description="Forbidden")}),
     partial_update=extend_schema(summary="Update plant site", responses={200: PlantSiteSerializer, 403: OpenApiResponse(description="Forbidden")}),
     destroy=extend_schema(summary="Soft-delete plant site", responses={204: OpenApiResponse(description="Deactivated"), 403: OpenApiResponse(description="Forbidden")}),
 )
@@ -164,7 +164,7 @@ class MaterialMasterItemViewSet(BaseMasterdataViewSet):
         responses={
             200: OpenApiResponse(description="Row-level import validation report"),
             400: OpenApiResponse(description="Missing file or invalid CSV headers"),
-            403: OpenApiResponse(description="Requires plant_manager or admin"),
+            403: OpenApiResponse(description="Requires ncm_coordinator"),
         },
     )
     @action(detail=False, methods=["post"], url_path="bulk-import")
@@ -214,7 +214,7 @@ class QuarantineLocationViewSet(BaseMasterdataViewSet):
     list=extend_schema(summary="List category ageing SLA thresholds"),
     retrieve=extend_schema(summary="Retrieve category ageing SLA threshold"),
     create=extend_schema(summary="Create category ageing SLA threshold"),
-    partial_update=extend_schema(summary="Update category ageing SLA threshold (qa_lead/plant_manager/admin)"),
+    partial_update=extend_schema(summary="Update category ageing SLA threshold (ncm_coordinator)"),
     destroy=extend_schema(summary="Soft-delete category ageing SLA threshold"),
 )
 class CategoryAgeingThresholdViewSet(BaseMasterdataViewSet):

@@ -1,11 +1,10 @@
 import type { AuthUser } from '../../lib/auth';
 
 export type NcmRole =
-  | 'qa_lead'
-  | 'line_operator'
-  | 'mfg_engineer'
-  | 'design_engineer'
-  | 'plant_manager';
+  | 'ncm_coordinator'
+  | 'scanner'
+  | 'cft_member'
+  | 'qa';
 
 export type DefectCategory =
   | 'Dimensional Variance'
@@ -23,7 +22,13 @@ export type NcmStatus =
   | 'cft_in_review'
   | 'pending_qa_signoff'
   | 'qa_approved'
+  | 'qa_hold'
+  | 'qa_rejected'
   | 'cleared_and_issued';
+
+export type QaDecision = 'approve' | 'reject' | 'hold' | 'return_to_cft';
+
+export type CftActionStatus = 'open' | 'in_progress' | 'completed';
 
 export type DispositionType =
   | 'rework'
@@ -153,8 +158,94 @@ export interface FinalDispositionDto {
   proposed_by_username: string;
 }
 
+export interface CftAssignmentDto {
+  id: number;
+  user_id: number;
+  username: string;
+  full_name: string;
+  department: string;
+  assigned_by_id: number;
+  assigned_by_username: string;
+  active: boolean;
+  assigned_at: string;
+  updated_at: string;
+}
+
+export interface CftDirectoryMemberDto {
+  user_id: number;
+  username: string;
+  full_name: string;
+  employee_id?: string;
+  department: string;
+  badge_id?: string;
+  mini_factory?: string;
+  email?: string;
+}
+
+export interface CftMeetingDto {
+  id: number;
+  meeting_date: string;
+  attendees: string;
+  observations: string;
+  root_cause: string;
+  recommendation: DispositionType | '';
+  meeting_notes: string;
+  recorded_by_id: number;
+  recorded_by_username: string;
+  submitted_to_qa_at: string | null;
+  submitted_by_id: number | null;
+  submitted_by_username: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CftActionItemDto {
+  id: number;
+  title: string;
+  description: string;
+  owner_name: string;
+  due_date: string | null;
+  status: CftActionStatus;
+  completion_notes: string;
+  created_by_id: number;
+  created_by_username: string;
+  active: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CftEvidenceDto {
+  id: number;
+  title: string;
+  notes: string;
+  file_name: string;
+  content_type: string;
+  byte_size: number;
+  sha256: string;
+  storage_key: string;
+  file_url: string;
+  uploaded_by_id: number;
+  uploaded_by_username: string;
+  active: boolean;
+  created_at: string;
+}
+
+export interface QaDecisionHistoryEntryDto {
+  decision: QaDecision;
+  remarks: string;
+  actor_id: number;
+  actor_username: string;
+  decided_at: string;
+}
+
 export interface QualitySignOffDto {
   id: number;
+  decision?: QaDecision;
+  qa_remarks?: string;
+  reviewed_at?: string | null;
+  reviewed_by?: string;
+  reviewed_by_id?: number;
+  decision_history?: QaDecisionHistoryEntryDto[];
   signed: boolean;
   signed_at: string | null;
   signed_by: string;
@@ -209,6 +300,10 @@ export interface NcmItemDto {
   created_at: string;
   updated_at: string;
   inspection: InspectionRecordDto | null;
+  cft_assignments?: CftAssignmentDto[];
+  cft_meeting?: CftMeetingDto | null;
+  cft_action_items?: CftActionItemDto[];
+  cft_evidence?: CftEvidenceDto[];
   cft_messages: CftMessageDto[];
   final_disposition: FinalDispositionDto | null;
   quality_sign_off: QualitySignOffDto | null;

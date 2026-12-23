@@ -66,10 +66,7 @@ export const MaterialMasterView: React.FC = () => {
   );
   const [showImportPanel, setShowImportPanel] = useState(false);
 
-  const canWrite =
-    ncmMe?.ncm_role === 'plant_manager' ||
-    ncmMe?.ncm_role === 'qa_lead' ||
-    ncmMe?.is_superadmin;
+  const canWrite = ncmMe?.ncm_role === 'ncm_coordinator';
 
   const filteredMaterials = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -143,7 +140,11 @@ export const MaterialMasterView: React.FC = () => {
     <div className="space-y-5">
       <PageHeader
         title="Material & quarantine location master"
-        description="Plant-scoped part catalog, default quarantine bays, and CSV bulk onboarding."
+        description={
+          canWrite
+            ? 'Plant-scoped part catalog, default quarantine bays, and CSV bulk onboarding.'
+            : 'Read-only material details and quarantine locations for inward and outward scanning.'
+        }
         actions={
           canWrite ? (
             <div className="flex flex-wrap items-center gap-2">

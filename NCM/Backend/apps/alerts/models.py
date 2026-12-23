@@ -16,7 +16,7 @@ class NcmNotification(models.Model):
     title = models.CharField(max_length=255)
     message = models.TextField()
     severity = models.CharField(max_length=16, default="Major")
-    target_role = models.CharField(max_length=32, default="qa_lead", db_index=True)
+    target_role = models.CharField(max_length=32, default="ncm_coordinator", db_index=True)
     action_type = models.CharField(
         max_length=32,
         choices=NotificationActionType.choices,

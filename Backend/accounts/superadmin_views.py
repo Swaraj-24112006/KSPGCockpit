@@ -212,7 +212,7 @@ MODULE_ROLES_MAP = {
         'team_leader',
         'none',
     ],
-    'ncm': ['qa_lead', 'line_operator', 'mfg_engineer', 'design_engineer', 'plant_manager', 'none'],
+    'ncm': ['ncm_coordinator', 'scanner', 'cft_member', 'qa', 'none'],
 }
 
 
@@ -397,11 +397,10 @@ class SuperAdminSummaryView(APIView):
                 'team_leader': UserModuleRole.objects.filter(module_code='daily_md', role_name='team_leader').count(),
             },
             'ncm': {
-                'qa_lead': UserModuleRole.objects.filter(module_code='ncm', role_name='qa_lead').count(),
-                'line_operator': UserModuleRole.objects.filter(module_code='ncm', role_name='line_operator').count(),
-                'mfg_engineer': UserModuleRole.objects.filter(module_code='ncm', role_name='mfg_engineer').count(),
-                'design_engineer': UserModuleRole.objects.filter(module_code='ncm', role_name='design_engineer').count(),
-                'plant_manager': UserModuleRole.objects.filter(module_code='ncm', role_name='plant_manager').count(),
+                'ncm_coordinator': UserModuleRole.objects.filter(module_code='ncm', role_name='ncm_coordinator').count(),
+                'scanner': UserModuleRole.objects.filter(module_code='ncm', role_name='scanner').count(),
+                'cft_member': UserModuleRole.objects.filter(module_code='ncm', role_name='cft_member').count(),
+                'qa': UserModuleRole.objects.filter(module_code='ncm', role_name='qa').count(),
             },
         }
 

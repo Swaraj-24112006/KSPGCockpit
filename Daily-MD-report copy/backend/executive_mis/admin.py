@@ -22,6 +22,7 @@ from .models import (
     ParsedWorkbookData,
     ReportingPeriod,
     ShiftActualEntry,
+    TodayEscalation,
     WorkflowAuditLog,
 )
 from .storage import get_mis_storage, guess_excel_content_type
@@ -292,3 +293,20 @@ class WorkflowAuditLogAdmin(admin.ModelAdmin):
     )
     list_filter = ("period_ym", "item_type", "mf", "shift", "action", "actor_role")
     search_fields = ("item_key", "part", "actor_username", "actor_name", "remark")
+
+
+@admin.register(TodayEscalation)
+class TodayEscalationAdmin(admin.ModelAdmin):
+    list_display = (
+        "period_ym",
+        "esc_id",
+        "plan_date",
+        "mini_factory",
+        "product_number",
+        "risk_category",
+        "priority",
+        "status",
+        "updated_at_display",
+    )
+    list_filter = ("period_ym", "mini_factory", "risk_category", "priority", "status")
+    search_fields = ("esc_id", "product_number", "product_name", "issue_bottleneck", "action_owner")

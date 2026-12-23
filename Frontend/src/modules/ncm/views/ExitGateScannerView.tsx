@@ -41,7 +41,8 @@ function gateOutcomeLabel(outcome: GateEventDto['outcome']) {
 }
 
 export const ExitGateScannerView: React.FC = () => {
-  const { items, refreshItemsAndStats } = useNcmApi();
+  const { ncmMe, items, refreshItemsAndStats } = useNcmApi();
+  const isScanner = ncmMe?.ncm_role === 'scanner';
   const [identifier, setIdentifier] = useState('');
   const [notes, setNotes] = useState('');
   const [scanning, setScanning] = useState(false);
@@ -93,8 +94,14 @@ export const ExitGateScannerView: React.FC = () => {
     <div className="space-y-5">
       <PageHeader
         title="Quarantine exit gate interlock"
-        description="PostgreSQL row-locked interlock verification, idempotent duplicate scan protection, and gate audit trail."
+        description="Outward scanning is strictly blocked until QA records final Approve decision."
       />
+
+      {!isScanner && (
+        <Banner tone="danger" title="Scanner role required">
+          Only users assigned the Scanner role can execute outward exit scans.
+        </Banner>
+      )}
 
       {errorMsg && (
         <Banner tone="danger" title="Gate request error">
@@ -118,7 +125,7 @@ export const ExitGateScannerView: React.FC = () => {
                     className="pl-9 font-code"
                   />
                 </div>
-                <Button type="submit" variant="primary" loading={scanning}>
+                <Button type="submit" variant="primary" loading={scanning} disabled={!isScanner}>
                   Verify exit
                 </Button>
               </div>

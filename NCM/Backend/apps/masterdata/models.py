@@ -19,11 +19,10 @@ class UomChoices(models.TextChoices):
 
 
 class ThresholdTargetRole(models.TextChoices):
-    QA_LEAD = NcmRole.QA_LEAD, "QA Lead"
-    LINE_OPERATOR = NcmRole.LINE_OPERATOR, "Line Operator"
-    MFG_ENGINEER = NcmRole.MFG_ENGINEER, "Manufacturing Engineer"
-    DESIGN_ENGINEER = NcmRole.DESIGN_ENGINEER, "Design Engineer"
-    PLANT_MANAGER = NcmRole.PLANT_MANAGER, "Plant Manager"
+    NCM_COORDINATOR = NcmRole.NCM_COORDINATOR, "NCM Coordinator"
+    SCANNER = NcmRole.SCANNER, "Scanner"
+    CFT_MEMBER = NcmRole.CFT_MEMBER, "CFT Member"
+    QA = NcmRole.QA, "QA"
     ALL = "all", "All Roles"
 
 
@@ -147,7 +146,7 @@ class CategoryAgeingThreshold(MasterdataBaseModel):
     target_role = models.CharField(
         max_length=32,
         choices=ThresholdTargetRole.choices,
-        default=ThresholdTargetRole.QA_LEAD,
+        default=ThresholdTargetRole.QA,
     )
     description = models.TextField(blank=True, default="")
 

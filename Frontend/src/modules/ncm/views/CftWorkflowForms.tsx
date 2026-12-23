@@ -69,7 +69,7 @@ export const InspectionStepForm: React.FC<InspectionStepFormProps> = ({
           Step 1: Containment & inspection verification
         </div>
         {!canInspect && (
-          <Badge tone="warn">Requires QA lead or mfg engineer</Badge>
+          <Badge tone="warn">Requires assigned CFT member</Badge>
         )}
       </div>
 
@@ -144,6 +144,7 @@ export const InspectionStepForm: React.FC<InspectionStepFormProps> = ({
 
 interface CftThreadCardProps {
   selectedItem: NcmItemDto;
+  canEdit: boolean;
   busy: boolean;
   proposedDisp: DispositionType | '';
   setProposedDisp: (v: DispositionType | '') => void;
@@ -154,6 +155,7 @@ interface CftThreadCardProps {
 
 export const CftThreadCard: React.FC<CftThreadCardProps> = ({
   selectedItem,
+  canEdit,
   busy,
   proposedDisp,
   setProposedDisp,
@@ -162,9 +164,12 @@ export const CftThreadCard: React.FC<CftThreadCardProps> = ({
   onSubmit,
 }) => (
   <Card className="space-y-3.5">
-    <div className="inline-flex items-center gap-2 text-sm font-semibold text-ink">
-      <MessageSquare className="w-4 h-4 text-brand shrink-0" />
-      Step 2: Cross-functional team (CFT) review thread
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="inline-flex items-center gap-2 text-sm font-semibold text-ink">
+        <MessageSquare className="w-4 h-4 text-brand shrink-0" />
+        <span>CFT discussion notes ({selectedItem.cft_messages.length})</span>
+      </div>
+      {!canEdit && <Badge tone="neutral">Read-only monitor</Badge>}
     </div>
 
     <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
@@ -189,37 +194,39 @@ export const CftThreadCard: React.FC<CftThreadCardProps> = ({
       ))}
       {selectedItem.cft_messages.length === 0 && (
         <p className="text-xs text-ink-muted">
-          Post the first CFT engineering assessment to transition into CFT review.
+          No CFT discussion notes recorded yet.
         </p>
       )}
     </div>
 
-    <form onSubmit={onSubmit} className="flex flex-wrap gap-2">
-      <Select
-        aria-label="Proposed disposition vote"
-        value={proposedDisp}
-        onChange={(e) => setProposedDisp(e.target.value as DispositionType | '')}
-        className="w-auto min-w-[190px]"
-      >
-        <option value="">No disposition vote</option>
-        <option value="rework">Propose rework</option>
-        <option value="scrap">Propose scrap</option>
-        <option value="return_to_process">Propose return to process</option>
-        <option value="return_to_vendor">Propose return to vendor</option>
-      </Select>
-      <Input
-        type="text"
-        required
-        value={cftText}
-        onChange={(e) => setCftText(e.target.value)}
-        placeholder="Add CFT engineering analysis..."
-        className="flex-1 min-w-[200px]"
-        aria-label="CFT engineering analysis"
-      />
-      <Button type="submit" variant="primary" icon={Send} loading={busy}>
-        Post note
-      </Button>
-    </form>
+    {canEdit && (
+      <form onSubmit={onSubmit} className="flex flex-wrap gap-2">
+        <Select
+          aria-label="Proposed disposition vote"
+          value={proposedDisp}
+          onChange={(e) => setProposedDisp(e.target.value as DispositionType | '')}
+          className="w-auto min-w-[190px]"
+        >
+          <option value="">No disposition vote</option>
+          <option value="rework">Propose rework</option>
+          <option value="scrap">Propose scrap</option>
+          <option value="return_to_process">Propose return to process</option>
+          <option value="return_to_vendor">Propose return to vendor</option>
+        </Select>
+        <Input
+          type="text"
+          required
+          value={cftText}
+          onChange={(e) => setCftText(e.target.value)}
+          placeholder="Add CFT engineering observation..."
+          className="flex-1 min-w-[200px]"
+          aria-label="CFT engineering observation"
+        />
+        <Button type="submit" variant="primary" icon={Send} loading={busy}>
+          Post note
+        </Button>
+      </form>
+    )}
   </Card>
 );
 
@@ -267,10 +274,10 @@ export const DispositionFormCard: React.FC<DispositionFormCardProps> = ({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="inline-flex items-center gap-2 text-sm font-semibold text-ink">
           <Wrench className="w-4 h-4 text-brand shrink-0" />
-          Step 3: Save final disposition
+          Submit CFT disposition outcome to QA
         </div>
         {!canSaveDisp && (
-          <Badge tone="warn">Requires QA lead, mfg engineer, or plant manager</Badge>
+          <Badge tone="warn">Requires assigned CFT member</Badge>
         )}
       </div>
 
@@ -344,7 +351,7 @@ export const DispositionFormCard: React.FC<DispositionFormCardProps> = ({
         loading={busy}
         disabled={!canSaveDisp}
       >
-        Save final disposition
+        Submit CFT outcome to QA
       </Button>
     </form>
   </Card>

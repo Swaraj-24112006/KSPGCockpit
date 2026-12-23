@@ -45,17 +45,21 @@ def test_pdf_reports_and_hold_tags_generated_at_every_status_with_versioning(
     api_client, jwt_factory, temp_storage
 ):
     call_command("seed_masterdata")
-    _assign(10, "op.marcus", NcmRole.LINE_OPERATOR)
-    _assign(11, "qa.sarah", NcmRole.QA_LEAD)
+    _assign(10, "scan.marcus", NcmRole.SCANNER)
+    _assign(11, "qa.sarah", NcmRole.QA)
+    _assign(12, "cft.elena", NcmRole.CFT_MEMBER)
+    _assign(14, "coord.rajiv", NcmRole.NCM_COORDINATOR)
 
+    scan_tok = jwt_factory(user_id=10, username="scan.marcus", plant_id="plant-1")
     qa_tok = jwt_factory(user_id=11, username="qa.sarah", plant_id="plant-1")
-    op_tok = jwt_factory(user_id=10, username="op.marcus", plant_id="plant-1")
+    cft_tok = jwt_factory(user_id=12, username="cft.elena", plant_id="plant-1")
+    coord_tok = jwt_factory(user_id=14, username="coord.rajiv", plant_id="plant-1")
 
     api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {qa_tok}")
     assert api_client.post("/api/v1/ncm/pin/", {"new_pin": "8842"}, format="json").status_code == 201
 
-    # 1. inward_logged
-    api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {op_tok}")
+    # 1. inward_logged (by Scanner)
+    api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {scan_tok}")
     r_inw = api_client.post(
         "/api/v1/ncm/items/inward-scan/",
         {
@@ -70,6 +74,7 @@ def test_pdf_reports_and_hold_tags_generated_at_every_status_with_versioning(
     ncr_number = r_inw.json()["ncr_number"]
 
     def _assert_pdfs(expected_item_version: int, expected_artifact_version: int):
+        api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {coord_tok}")
         rep = api_client.get(f"/api/v1/ncm/items/{ncr_number}/report.pdf")
         assert rep.status_code == 200
         rd = rep.json()
@@ -93,35 +98,45 @@ def test_pdf_reports_and_hold_tags_generated_at_every_status_with_versioning(
     # Status 1: inward_logged
     _assert_pdfs(1, 1)
 
-    # Status 2: inspection_active
-    api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {qa_tok}")
+    # Assign CFT -> cft_in_review (v2)
+    api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {coord_tok}")
     assert (
-        api_client.post(
-            f"/api/v1/ncm/items/{ncr_number}/inspection/",
-            {"version": 1, "measured_variance": "Insulation < 10 MOhm", "notes": "Failed HiPot"},
+        api_client.put(
+            f"/api/v1/ncm/items/{ncr_number}/cft-assignments/",
+            {"members": [{"user_id": 12, "username": "cft.elena"}]},
             format="json",
         ).status_code
         == 200
     )
     _assert_pdfs(2, 2)
 
-    # Status 3: cft_in_review
+    # Inspection (v3) + CFT note (v4) -> cft_in_review
+    api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {cft_tok}")
+    assert (
+        api_client.post(
+            f"/api/v1/ncm/items/{ncr_number}/inspection/",
+            {"version": 2, "measured_variance": "Insulation < 10 MOhm", "notes": "Failed HiPot"},
+            format="json",
+        ).status_code
+        == 200
+    )
     assert (
         api_client.post(
             f"/api/v1/ncm/items/{ncr_number}/cft-messages/",
-            {"version": 2, "message": "Replace HV busbar insulator", "proposed_disposition": "rework"},
+            {"version": 3, "message": "Replace HV busbar insulator", "proposed_disposition": "rework"},
             format="json",
         ).status_code
         == 201
     )
-    _assert_pdfs(3, 3)
+    _assert_pdfs(4, 3)
 
-    # Status 4: pending_qa_signoff
+    # Pending QA signoff (v5)
+    api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {cft_tok}")
     assert (
         api_client.put(
             f"/api/v1/ncm/items/{ncr_number}/disposition/",
             {
-                "version": 3,
+                "version": 4,
                 "type": "rework",
                 "target_destination": "Rework Buffer · R-01 (Machining Bay)",
                 "routing_instructions": "Re-pot insulator and re-test",
@@ -131,14 +146,15 @@ def test_pdf_reports_and_hold_tags_generated_at_every_status_with_versioning(
         ).status_code
         == 200
     )
-    _assert_pdfs(4, 4)
+    _assert_pdfs(5, 4)
 
-    # Status 5: qa_approved (includes embedded signature PNG)
+    # QA approved (v6)
+    api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {qa_tok}")
     assert (
         api_client.post(
             f"/api/v1/ncm/items/{ncr_number}/signoff/",
             {
-                "version": 4,
+                "version": 5,
                 "comments": "Approved for HV rework",
                 "pin": "8842",
                 "signature": VALID_PNG_DATA_URL,
@@ -147,10 +163,10 @@ def test_pdf_reports_and_hold_tags_generated_at_every_status_with_versioning(
         ).status_code
         == 200
     )
-    _assert_pdfs(5, 5)
+    _assert_pdfs(6, 5)
 
-    # Status 6: cleared_and_issued
-    api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {op_tok}")
+    # Outward cleared_and_issued (v7)
+    api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {scan_tok}")
     assert (
         api_client.post(
             "/api/v1/ncm/gate/exit-scan/",
@@ -159,8 +175,9 @@ def test_pdf_reports_and_hold_tags_generated_at_every_status_with_versioning(
         ).status_code
         == 200
     )
-    _assert_pdfs(6, 6)
+    _assert_pdfs(7, 6)
 
+    api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {coord_tok}")
     assert NcrReportArtifact.objects.filter(
         ncr_number=ncr_number, report_type=ReportType.NCR_REPORT
     ).count() == 6
@@ -169,7 +186,7 @@ def test_pdf_reports_and_hold_tags_generated_at_every_status_with_versioning(
     ).count() == 6
     assert AuditLog.objects.filter(entity_id=ncr_number, action="REPORT_GENERATED").count() == 6
 
-    # Redirect query param returns 302 to presigned URL
+    # Redirect query param returns 302 to presigned URL (Coordinator only)
     r_redir = api_client.get(f"/api/v1/ncm/items/{ncr_number}/report.pdf?redirect=1")
     assert r_redir.status_code == 302
     assert r_redir["Location"].startswith("https://minio.local/presigned/reports/")
@@ -178,13 +195,16 @@ def test_pdf_reports_and_hold_tags_generated_at_every_status_with_versioning(
 @pytest.mark.django_db
 def test_audit_csv_role_gating_columns_and_10k_streaming(api_client, jwt_factory):
     call_command("seed_masterdata")
-    _assign(10, "op.marcus", NcmRole.LINE_OPERATOR)
-    _assign(11, "qa.sarah", NcmRole.QA_LEAD)
+    _assign(10, "scan.marcus", NcmRole.SCANNER)
+    _assign(11, "qa.sarah", NcmRole.QA)
+    _assign(12, "cft.elena", NcmRole.CFT_MEMBER)
+    _assign(14, "coord.rajiv", NcmRole.NCM_COORDINATOR)
 
-    # line_operator denied CSV export
-    op_tok = jwt_factory(user_id=10, username="op.marcus", plant_id="plant-1")
-    api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {op_tok}")
-    assert api_client.get("/api/v1/ncm/export/audit.csv").status_code == 403
+    # Scanner, CFT Member, and QA denied CSV export (ONLY NCM Coordinator allowed)
+    for uid, uname in ((10, "scan.marcus"), (11, "qa.sarah"), (12, "cft.elena")):
+        tok = jwt_factory(user_id=uid, username=uname, plant_id="plant-1")
+        api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {tok}")
+        assert api_client.get("/api/v1/ncm/export/audit.csv").status_code == 403
 
     # Bulk insert 10,000 NCR rows for streaming test
     now = timezone.now()
@@ -203,7 +223,7 @@ def test_audit_csv_role_gating_columns_and_10k_streaming(api_client, jwt_factory
             line_name="MF-04 HV Cell Busbar Laser Weld",
             quarantine_location="Bay A · Rack 01 (HV Isolation Cage)",
             quarantine_timestamp=now - timedelta(hours=i % 72),
-            quarantined_by="op.marcus (line_operator)",
+            quarantined_by="scan.marcus (scanner)",
             defect_category=DefectCategory.DIMENSIONAL_VARIANCE,
             defect_code="DEF-DIM-10",
             defect_description="Stream benchmark item",
@@ -216,8 +236,8 @@ def test_audit_csv_role_gating_columns_and_10k_streaming(api_client, jwt_factory
     ]
     NcmItem.objects.bulk_create(bulk_items, batch_size=1000)
 
-    qa_tok = jwt_factory(user_id=11, username="qa.sarah", plant_id="plant-1")
-    api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {qa_tok}")
+    coord_tok = jwt_factory(user_id=14, username="coord.rajiv", plant_id="plant-1")
+    api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {coord_tok}")
 
     # Column selection + filtering
     resp_cols = api_client.get(
@@ -252,9 +272,9 @@ def test_audit_csv_role_gating_columns_and_10k_streaming(api_client, jwt_factory
 @pytest.mark.django_db
 def test_analytics_endpoints_pareto_cost_dwell_and_repeat_defects(api_client, jwt_factory):
     call_command("seed_masterdata")
-    _assign(11, "qa.sarah", NcmRole.QA_LEAD)
-    qa_tok = jwt_factory(user_id=11, username="qa.sarah", plant_id="plant-1")
-    api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {qa_tok}")
+    _assign(14, "coord.rajiv", NcmRole.NCM_COORDINATOR)
+    coord_tok = jwt_factory(user_id=14, username="coord.rajiv", plant_id="plant-1")
+    api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {coord_tok}")
 
     now = timezone.now()
     items = [

@@ -138,16 +138,16 @@ class ChangeEventsFeedView(APIView):
 
 
 class EscalateStagnantItemView(APIView):
-    """Manual stagnation escalation endpoint (qa_lead / plant_manager)."""
+    """Manual stagnation escalation endpoint (NCM Coordinator only)."""
 
     permission_classes = [
         IsAuthenticated,
         PlantScoped,
-        HasNcmRole(NcmRole.QA_LEAD, NcmRole.PLANT_MANAGER),
+        HasNcmRole(NcmRole.NCM_COORDINATOR),
     ]
 
     @extend_schema(
-        summary="Escalate a stagnant NCR item (qa_lead / plant_manager)",
+        summary="Escalate a stagnant NCR item (NCM Coordinator only)",
         request=None,
         responses={200: NcmItemSerializer, 403: OpenApiResponse(description="Forbidden"), 404: OpenApiResponse(description="Not found")},
     )

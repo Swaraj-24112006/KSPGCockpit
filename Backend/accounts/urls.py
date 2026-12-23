@@ -18,6 +18,7 @@ from .views import (
     UserViewSet,
     RoleViewSet,
     CustomTokenRefreshView,
+    NcmCftMemberDirectoryView,
 )
 from .superadmin_views import (
     SuperAdminSummaryView,
@@ -67,6 +68,9 @@ urlpatterns = [
     path('superadmin/users/<int:pk>/change-mini-factory/', SuperAdminUserViewSet.as_view({'post': 'change_mini_factory'}), name='superadmin-user-change-mf'),
     path('superadmin/users/<int:pk>/reset-temp-password/', SuperAdminUserViewSet.as_view({'post': 'reset_temp_password'}), name='superadmin-user-reset-temp-pwd'),
     path('superadmin/users/<int:pk>/assign-module-role/', SuperAdminUserViewSet.as_view({'post': 'assign_module_role'}), name='superadmin-user-assign-module-role'),
+
+    # NCM CFT directory for NCM Coordinator CFT case assignment
+    path('ncm/cft-members/', NcmCftMemberDirectoryView.as_view(), name='ncm-cft-members-directory'),
 
     # Standard User & Role router
     path('', include(router.urls)),

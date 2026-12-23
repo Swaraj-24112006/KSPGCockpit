@@ -12,7 +12,9 @@ Rate limits configured:
 - Admin APIs: 30 requests/minute/user
 """
 
+import ipaddress
 import logging
+from typing import Optional
 from rest_framework.throttling import SimpleRateThrottle
 from django.http import JsonResponse
 from django.core.cache import cache
@@ -21,16 +23,59 @@ from django_ratelimit.decorators import ratelimit
 logger = logging.getLogger('kaizen')
 
 
+def normalize_ip_address(raw_ip: Optional[str]) -> Optional[str]:
+    """
+    Normalize a client IP candidate for PostgreSQL `inet` compatibility.
+    Strips `:port` suffixes added by proxies like IIS ARR (e.g. `10.23.64.142:64985`,
+    `[::1]:64985`) and IPv6 zone IDs (`%eth0`), returning a canonical IP string or None.
+    """
+    if not raw_ip:
+        return None
+    candidate = str(raw_ip).strip()
+    if not candidate:
+        return None
+
+    # Handle bracketed IPv6 with optional :port -> `[2001:db8::1]:64985` or `[::1]`
+    if candidate.startswith('['):
+        bracket_end = candidate.find(']')
+        if bracket_end > 1:
+            candidate = candidate[1:bracket_end]
+    # Handle IPv4 with :port -> `10.23.64.142:64985` (avoid splitting plain IPv6 colons)
+    elif candidate.count(':') == 1:
+        host, port = candidate.split(':', 1)
+        if port.isdigit():
+            candidate = host
+
+    # Strip IPv6 zone index if present (`fe80::1%12` -> `fe80::1`) as Postgres `inet` rejects zones
+    candidate = candidate.split('%', 1)[0].strip()
+    if not candidate:
+        return None
+
+    try:
+        return str(ipaddress.ip_address(candidate))
+    except ValueError:
+        return None
+
+
 def get_client_ip(request) -> str:
     """
-    Extract client IP address reliably, handling proxies / reverse proxies.
+    Extract client IP address reliably behind proxies (IIS ARR / Nginx / X-Real-IP),
+    stripping proxy-appended source ports (`ip:port` -> `ip`).
     """
+    candidates = []
     x_forwarded_for = request.META.get('HTTP_X_FORWARDED_FOR')
     if x_forwarded_for:
-        ip = x_forwarded_for.split(',')[0].strip()
-    else:
-        ip = request.META.get('HTTP_X_REAL_IP') or request.META.get('REMOTE_ADDR') or '127.0.0.1'
-    return ip
+        candidates.extend(part.strip() for part in str(x_forwarded_for).split(',') if part.strip())
+    if request.META.get('HTTP_X_REAL_IP'):
+        candidates.append(request.META.get('HTTP_X_REAL_IP'))
+    if request.META.get('REMOTE_ADDR'):
+        candidates.append(request.META.get('REMOTE_ADDR'))
+
+    for raw in candidates:
+        normalized = normalize_ip_address(raw)
+        if normalized:
+            return normalized
+    return '127.0.0.1'
 
 
 def get_user_or_ip(request) -> str:

@@ -82,7 +82,7 @@ export function HelpDialog({
           <div>
             <dt className="font-semibold text-ink">Daily MD Report &amp; Executive MIS (SCM)</dt>
             <dd className="text-ink-muted">
-              12-view plant executive reporting, Data Hub uploads, Team Leader shift actuals, 6-stage workflow approvals, 4M deviations, RMPM, CRM rollover, and manpower tracking under the SCM tab.
+              14-view plant executive reporting, Morning Meeting Plan, Shift Plan vs Actual, Data Hub uploads, Team Leader shift actuals, 6-stage workflow approvals, 4M deviations, RMPM, CRM rollover, and manpower tracking under the SCM tab.
             </dd>
           </div>
         </dl>

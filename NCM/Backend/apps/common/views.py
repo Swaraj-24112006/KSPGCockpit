@@ -6,8 +6,13 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.common.context import get_ncm_context
-from apps.common.models import AuditLog, NcmRoleAssignment
-from apps.common.permissions import IsCockpitAdminOrSuperadmin
+from apps.common.models import AuditLog, NcmRole, NcmRoleAssignment
+from apps.common.permissions import (
+    HasNcmRole,
+    IsCockpitAdminOrSuperadmin,
+    IsCoordinatorOrCockpitAdmin,
+    scope_queryset_to_plant,
+)
 from apps.common.serializers import (
     AuditLogSerializer,
     NcmRoleAssignmentSerializer,
@@ -70,11 +75,11 @@ class NcmMeView(APIView):
                 description="Resolved NCM context",
                 examples=[
                     OpenApiExample(
-                        "QA Lead Context",
+                        "QA Context",
                         value={
                             "user_id": 11,
                             "username": "qa.sarah",
-                            "ncm_role": "qa_lead",
+                            "ncm_role": "qa",
                             "plant_id": "plant-1",
                             "badge_id": "QA-8821",
                             "department": "Quality Control & Audit",
@@ -156,9 +161,9 @@ class NcmRoleAssignmentViewSet(viewsets.ModelViewSet):
 
 
 class SignoffPinView(APIView):
-    """Set or change the authenticated user's digital sign-off PIN."""
+    """Set or change the authenticated QA user's digital sign-off PIN."""
 
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, HasNcmRole(NcmRole.QA)]
     throttle_classes = [PinVerifyThrottle]
 
     @extend_schema(
@@ -209,9 +214,9 @@ class SignoffPinView(APIView):
 
 
 class SignoffPinVerifyView(APIView):
-    """Verify the authenticated user's digital sign-off PIN (enforces 5-attempt lockout)."""
+    """Verify the authenticated QA user's digital sign-off PIN (enforces 5-attempt lockout)."""
 
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, HasNcmRole(NcmRole.QA)]
     throttle_classes = [PinVerifyThrottle]
 
     @extend_schema(
@@ -237,7 +242,7 @@ class SignoffPinVerifyView(APIView):
 
 
 @extend_schema_view(
-    list=extend_schema(summary="List immutable audit log entries", responses={200: AuditLogSerializer(many=True), 403: OpenApiResponse(description="Admin/superadmin required")}),
+    list=extend_schema(summary="List immutable audit log entries", responses={200: AuditLogSerializer(many=True), 403: OpenApiResponse(description="Coordinator or Admin required")}),
     retrieve=extend_schema(summary="Retrieve audit log entry", responses={200: AuditLogSerializer, 403: OpenApiResponse(description="Forbidden")}),
 )
 class AuditLogViewSet(viewsets.ReadOnlyModelViewSet):
@@ -245,4 +250,25 @@ class AuditLogViewSet(viewsets.ReadOnlyModelViewSet):
 
     queryset = AuditLog.objects.all()
     serializer_class = AuditLogSerializer
-    permission_classes = [IsAuthenticated, IsCockpitAdminOrSuperadmin]
+    permission_classes = [IsAuthenticated, IsCoordinatorOrCockpitAdmin]
+
+
+class NcmCftDirectoryView(APIView):
+    """List active CFT Members in caller's plant for CFT assignment by NCM Coordinator."""
+
+    permission_classes = [IsAuthenticated, HasNcmRole(NcmRole.NCM_COORDINATOR)]
+
+    @extend_schema(
+        summary="List assignable CFT members",
+        responses={200: NcmRoleAssignmentSerializer(many=True), 403: OpenApiResponse(description="NCM Coordinator required")},
+    )
+    def get(self, request):
+        qs = scope_queryset_to_plant(
+            NcmRoleAssignment.objects.filter(
+                active=True,
+                ncm_role=NcmRole.CFT_MEMBER,
+            ),
+            request,
+        ).order_by("username")
+        serializer = NcmRoleAssignmentSerializer(qs, many=True)
+        return Response({"results": serializer.data}, status=status.HTTP_200_OK)

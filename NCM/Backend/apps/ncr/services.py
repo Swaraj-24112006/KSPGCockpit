@@ -20,6 +20,7 @@ from rest_framework.exceptions import APIException, PermissionDenied, Validation
 
 from apps.alerts.services import emit_notification
 from apps.common.context import NcmContext
+from apps.common.models import NcmRole
 from apps.common.services import InvalidPinError, log_audit, verify_signoff_pin
 from apps.masterdata.models import (
     MaterialMasterItem,
@@ -37,12 +38,15 @@ from apps.ncr.models import (
     GateEventOutcome,
     GatePassYearCounter,
     InspectionRecord,
+    NcmCftMeeting,
     NcmItem,
     NcmStatus,
     NcrYearCounter,
+    QaDecision,
     QualitySignOff,
     SeverityLevel,
 )
+from apps.ncr.scoping import require_assigned_cft_member
 
 
 class DuplicateOpenNcrError(APIException):
@@ -65,11 +69,22 @@ class StaleVersionError(APIException):
 
 # Single authoritative NCR state-machine transition table
 ALLOWED_TRANSITIONS: dict[str, set[str]] = {
-    NcmStatus.INWARD_LOGGED: {NcmStatus.INSPECTION_ACTIVE},
-    NcmStatus.INSPECTION_ACTIVE: {NcmStatus.CFT_IN_REVIEW},
+    NcmStatus.INWARD_LOGGED: {NcmStatus.INSPECTION_ACTIVE, NcmStatus.CFT_IN_REVIEW},
+    NcmStatus.INSPECTION_ACTIVE: {NcmStatus.CFT_IN_REVIEW, NcmStatus.PENDING_QA_SIGNOFF},
     NcmStatus.CFT_IN_REVIEW: {NcmStatus.PENDING_QA_SIGNOFF},
-    NcmStatus.PENDING_QA_SIGNOFF: {NcmStatus.QA_APPROVED},
+    NcmStatus.PENDING_QA_SIGNOFF: {
+        NcmStatus.QA_APPROVED,
+        NcmStatus.QA_REJECTED,
+        NcmStatus.QA_HOLD,
+        NcmStatus.CFT_IN_REVIEW,
+    },
+    NcmStatus.QA_HOLD: {
+        NcmStatus.QA_APPROVED,
+        NcmStatus.QA_REJECTED,
+        NcmStatus.CFT_IN_REVIEW,
+    },
     NcmStatus.QA_APPROVED: {NcmStatus.CLEARED_AND_ISSUED},
+    NcmStatus.QA_REJECTED: set(),
     NcmStatus.CLEARED_AND_ISSUED: set(),
 }
 
@@ -334,6 +349,8 @@ def inward_scan_register(
     ip: str | None = None,
 ) -> NcmItem:
     """Register a quarantined non-conforming item from QR scan or manual inward entry."""
+    if ctx.ncm_role != NcmRole.SCANNER:
+        raise PermissionDenied("Only Scanner may perform inward scanning.")
     raw_qr = (data.get("qr_code") or "").strip()
     parsed = (
         parse_qr_payload(raw_qr, default_plant_id=ctx.plant_id or "plant-1")
@@ -511,13 +528,13 @@ def inward_scan_register(
             emit_notification(
                 plant_id=plant_id,
                 ncr_id=item.ncr_number,
-                title=f"QC Inspection Triggered: {item.serial_number}",
+                title=f"CFT Assignment Required: {item.serial_number}",
                 message=(
                     f"Inward scan logged at {item.quarantine_location}. "
-                    f"Material {item.part_number} ({item.part_name}) from {line_code}."
+                    f"Material {item.part_number} ({item.part_name}) from {line_code} awaits CFT assignment."
                 ),
                 severity=item.severity,
-                target_role="qa_lead",
+                target_role=NcmRole.NCM_COORDINATOR,
                 action_type="inspect",
                 category=item.product_category,
             )
@@ -564,34 +581,42 @@ def record_inspection(
     data: dict,
     ip: str | None = None,
 ) -> NcmItem:
-    """Record QC inspection and transition inward_logged -> inspection_active."""
+    """Record CFT containment/inspection findings on an assigned case."""
     with transaction.atomic():
         item = _lock_and_check_item(
             item_pk=item_pk,
             ctx=ctx,
             expected_version=data.get("version"),
         )
+        require_assigned_cft_member(item, ctx)
         if QualitySignOff.objects.filter(ncr_item=item, signed=True).exists():
             raise PermissionDenied("Final disposition is immutable after QA sign-off.")
         before = _snapshot_ncm_item(item)
-        _transition_status(item, NcmStatus.INSPECTION_ACTIVE)
+        if item.status == NcmStatus.INWARD_LOGGED:
+            _transition_status(item, NcmStatus.INSPECTION_ACTIVE)
+        elif item.status in (NcmStatus.INSPECTION_ACTIVE, NcmStatus.CFT_IN_REVIEW):
+            item.version += 1
+        else:
+            _transition_status(item, NcmStatus.INSPECTION_ACTIVE)
 
         defect_category = data.get("defect_category") or item.defect_category
         severity = data.get("severity") or item.severity
         inspected_at = data.get("inspected_at") or timezone.now()
 
-        InspectionRecord.objects.create(
+        InspectionRecord.objects.update_or_create(
             ncr_item=item,
-            inspected_at=inspected_at,
-            inspector_id=ctx.user_id,
-            inspector_name=ctx.username,
-            inspector_badge=ctx.badge_id,
-            visual_defect_confirmed=data.get("visual_defect_confirmed", True),
-            measured_variance=data["measured_variance"].strip(),
-            containment_action=(data.get("containment_action") or "").strip(),
-            notes=(data.get("notes") or "").strip(),
-            defect_category=defect_category,
-            severity=severity,
+            defaults={
+                "inspected_at": inspected_at,
+                "inspector_id": ctx.user_id,
+                "inspector_name": ctx.username,
+                "inspector_badge": ctx.badge_id,
+                "visual_defect_confirmed": data.get("visual_defect_confirmed", True),
+                "measured_variance": data["measured_variance"].strip(),
+                "containment_action": (data.get("containment_action") or "").strip(),
+                "notes": (data.get("notes") or "").strip(),
+                "defect_category": defect_category,
+                "severity": severity,
+            },
         )
 
         item.defect_category = defect_category
@@ -623,10 +648,10 @@ def record_inspection(
         emit_notification(
             plant_id=item.plant_id,
             ncr_id=item.ncr_number,
-            title=f"CFT Review Initiated: {item.ncr_number}",
-            message="QC inspection completed. Cross-Functional Team discussion required for final disposition.",
+            title=f"CFT Review Active: {item.ncr_number}",
+            message="Containment & inspection recorded by CFT. Complete meeting notes and actions.",
             severity=item.severity,
-            target_role="all",
+            target_role=NcmRole.CFT_MEMBER,
             action_type="cft_review",
             category=item.product_category,
         )
@@ -641,26 +666,34 @@ def add_cft_message(
     data: dict,
     ip: str | None = None,
 ) -> tuple[NcmItem, CftMessage]:
-    """Post a CFT discussion message; first message transitions inspection_active -> cft_in_review."""
+    """Post a CFT observation/note (assigned CFT Member only)."""
     with transaction.atomic():
         item = _lock_and_check_item(
             item_pk=item_pk,
             ctx=ctx,
             expected_version=data["version"],
         )
+        require_assigned_cft_member(item, ctx)
         if QualitySignOff.objects.filter(ncr_item=item, signed=True).exists():
             raise PermissionDenied("Final disposition is immutable after QA sign-off.")
         before = _snapshot_ncm_item(item)
 
         first_cft_transition = False
-        if item.status == NcmStatus.INSPECTION_ACTIVE:
+        if item.status in (NcmStatus.INWARD_LOGGED, NcmStatus.INSPECTION_ACTIVE):
             _transition_status(item, NcmStatus.CFT_IN_REVIEW)
             first_cft_transition = True
         elif item.status == NcmStatus.CFT_IN_REVIEW:
             item.version += 1
         else:
-            # Delegate to transition table so invalid states consistently raise 409
-            _transition_status(item, NcmStatus.CFT_IN_REVIEW)
+            raise InvalidTransitionError(
+                detail={
+                    "detail": (
+                        f"Cannot post CFT messages when {item.ncr_number} "
+                        f"is in status '{item.status}'."
+                    ),
+                    "current_status": item.status,
+                }
+            )
 
         cft_msg = CftMessage.objects.create(
             ncr_item=item,
@@ -694,9 +727,9 @@ def add_cft_message(
                 plant_id=item.plant_id,
                 ncr_id=item.ncr_number,
                 title=f"CFT Review Initiated: {item.ncr_number}",
-                message="QC inspection completed. Cross-Functional Team discussion required for final disposition.",
+                message="CFT investigation initiated for disposition recommendation.",
                 severity=item.severity,
-                target_role="all",
+                target_role=NcmRole.CFT_MEMBER,
                 action_type="cft_review",
                 category=item.product_category,
             )
@@ -711,13 +744,14 @@ def save_final_disposition(
     data: dict,
     ip: str | None = None,
 ) -> NcmItem:
-    """Save final disposition and transition cft_in_review -> pending_qa_signoff."""
+    """Save CFT disposition & submit completed CFT outcome to QA (cft_in_review -> pending_qa_signoff)."""
     with transaction.atomic():
         item = _lock_and_check_item(
             item_pk=item_pk,
             ctx=ctx,
             expected_version=data.get("version"),
         )
+        require_assigned_cft_member(item, ctx)
         if QualitySignOff.objects.filter(ncr_item=item, signed=True).exists():
             raise PermissionDenied("Final disposition is immutable after QA sign-off.")
         before = _snapshot_ncm_item(item)
@@ -741,12 +775,29 @@ def save_final_disposition(
                 "proposed_by_username": ctx.username,
             },
         )
+        now = timezone.now()
+        meeting = NcmCftMeeting.objects.filter(ncr_item=item).first()
+        if meeting is not None:
+            meeting.submitted_to_qa_at = now
+            meeting.submitted_by_id = ctx.user_id
+            meeting.submitted_by_username = ctx.username
+            if not meeting.recommendation:
+                meeting.recommendation = disposition_type
+            meeting.save(
+                update_fields=[
+                    "submitted_to_qa_at",
+                    "submitted_by_id",
+                    "submitted_by_username",
+                    "recommendation",
+                    "updated_at",
+                ]
+            )
         item.save(update_fields=["status", "version", "updated_at"])
 
         log_audit(
             entity_type="NcmItem",
             entity_id=item.ncr_number,
-            action="DISPOSITION_SAVED",
+            action="CFT_SUBMITTED_TO_QA",
             actor_id=ctx.user_id,
             actor_username=ctx.username,
             before=before,
@@ -761,13 +812,13 @@ def save_final_disposition(
         emit_notification(
             plant_id=item.plant_id,
             ncr_id=item.ncr_number,
-            title="Mandatory QA Sign-Off Required",
+            title="Mandatory QA Decision Required",
             message=(
-                f"CFT has proposed [{disposition.disposition_type.upper()}] for "
-                f"{item.ncr_number}. Quality sign-off required to finalize."
+                f"CFT submitted [{disposition.disposition_type.upper()}] recommendation for "
+                f"{item.ncr_number}. QA decision required."
             ),
             severity=SeverityLevel.CRITICAL,
-            target_role="qa_lead",
+            target_role=NcmRole.QA,
             action_type="sign_off",
             category=item.product_category,
         )
@@ -993,17 +1044,38 @@ def _finalize_signoff_with_png_bytes(
                 comments=resolved_comments,
             )
 
-            signoff = QualitySignOff.objects.create(
+            signoff_existing = QualitySignOff.objects.select_for_update().filter(
+                ncr_item=item
+            ).first()
+            history = list(signoff_existing.decision_history or []) if signoff_existing else []
+            history.append(
+                {
+                    "decision": QaDecision.APPROVE,
+                    "remarks": resolved_comments,
+                    "actor_id": ctx.user_id,
+                    "actor_username": ctx.username,
+                    "decided_at": signed_at.isoformat(),
+                }
+            )
+            signoff, _ = QualitySignOff.objects.update_or_create(
                 ncr_item=item,
-                signed=True,
-                signed_at=signed_at,
-                signed_by=f"{ctx.username} (Lead QA Inspector)",
-                signed_by_id=ctx.user_id,
-                badge_id=ctx.badge_id,
-                digital_certificate_hash=cert_hash,
-                approval_rationale=resolved_comments,
-                capa_case_number=resolved_capa,
-                signature_storage_key=object_key,
+                defaults={
+                    "decision": QaDecision.APPROVE,
+                    "qa_remarks": resolved_comments,
+                    "reviewed_at": signed_at,
+                    "reviewed_by": f"{ctx.username} (QA)",
+                    "reviewed_by_id": ctx.user_id,
+                    "decision_history": history,
+                    "signed": True,
+                    "signed_at": signed_at,
+                    "signed_by": f"{ctx.username} (QA)",
+                    "signed_by_id": ctx.user_id,
+                    "badge_id": ctx.badge_id,
+                    "digital_certificate_hash": cert_hash,
+                    "approval_rationale": resolved_comments,
+                    "capa_case_number": resolved_capa,
+                    "signature_storage_key": object_key,
+                },
             )
 
             item.save(update_fields=["status", "version", "updated_at"])
@@ -1011,12 +1083,13 @@ def _finalize_signoff_with_png_bytes(
             log_audit(
                 entity_type="NcmItem",
                 entity_id=item.ncr_number,
-                action="QA_SIGNOFF",
+                action="QA_APPROVED",
                 actor_id=ctx.user_id,
                 actor_username=ctx.username,
                 before=before,
                 after={
                     **_snapshot_ncm_item(item),
+                    "decision": QaDecision.APPROVE,
                     "digital_certificate_hash": signoff.digital_certificate_hash,
                     "capa_case_number": signoff.capa_case_number,
                     "signature_storage_key": signoff.signature_storage_key,
@@ -1024,19 +1097,20 @@ def _finalize_signoff_with_png_bytes(
                 ip=ip,
             )
 
-            emit_notification(
-                plant_id=item.plant_id,
-                ncr_id=item.ncr_number,
-                title=f"QA Sign-Off Approved: {item.ncr_number}",
-                message=(
-                    f"Disposition [{disposition.disposition_type.upper()}] approved by "
-                    f"{ctx.username}. Ready for gate exit clearance."
-                ),
-                severity=item.severity,
-                target_role="all",
-                action_type="gate_alert",
-                category=item.product_category,
-            )
+            for notify_role in (NcmRole.SCANNER, NcmRole.NCM_COORDINATOR):
+                emit_notification(
+                    plant_id=item.plant_id,
+                    ncr_id=item.ncr_number,
+                    title=f"QA Approved — Ready for Outward Scan: {item.ncr_number}",
+                    message=(
+                        f"Disposition [{disposition.disposition_type.upper()}] approved by QA "
+                        f"({ctx.username}). Material ready for outward gate release."
+                    ),
+                    severity=item.severity,
+                    target_role=notify_role,
+                    action_type="gate_alert",
+                    category=item.product_category,
+                )
 
             return item
         except Exception:
@@ -1047,6 +1121,102 @@ def _finalize_signoff_with_png_bytes(
             raise
 
 
+def _record_qa_non_approval_decision(
+    *,
+    item_pk: int,
+    ctx: NcmContext,
+    decision: str,
+    remarks: str,
+    expected_version: int | None = None,
+    ip: str | None = None,
+) -> NcmItem:
+    """Record QA Reject, Hold, or Return to CFT decision without unlocking exit gate."""
+    decision_map = {
+        QaDecision.REJECT: (NcmStatus.QA_REJECTED, "QA_REJECTED"),
+        QaDecision.HOLD: (NcmStatus.QA_HOLD, "QA_HOLD"),
+        QaDecision.RETURN_TO_CFT: (NcmStatus.CFT_IN_REVIEW, "QA_RETURNED_TO_CFT"),
+    }
+    target_status, audit_action = decision_map[decision]
+
+    with transaction.atomic():
+        item = _lock_and_check_item(
+            item_pk=item_pk,
+            ctx=ctx,
+            expected_version=expected_version,
+        )
+        if QualitySignOff.objects.filter(ncr_item=item, signed=True).exists():
+            raise InvalidTransitionError(
+                detail={"detail": f"{item.ncr_number} has already been approved."}
+            )
+        before = _snapshot_ncm_item(item)
+        _transition_status(item, target_status)
+
+        now = timezone.now().replace(microsecond=0)
+        existing_so = QualitySignOff.objects.select_for_update().filter(
+            ncr_item=item
+        ).first()
+        history = list(existing_so.decision_history or []) if existing_so else []
+        history.append(
+            {
+                "decision": decision,
+                "remarks": remarks,
+                "actor_id": ctx.user_id,
+                "actor_username": ctx.username,
+                "decided_at": now.isoformat(),
+            }
+        )
+
+        QualitySignOff.objects.update_or_create(
+            ncr_item=item,
+            defaults={
+                "decision": decision,
+                "qa_remarks": remarks,
+                "reviewed_at": now,
+                "reviewed_by": f"{ctx.username} (QA)",
+                "reviewed_by_id": ctx.user_id,
+                "decision_history": history,
+                "signed": False,
+                "badge_id": ctx.badge_id,
+                "approval_rationale": remarks,
+            },
+        )
+        item.save(update_fields=["status", "version", "updated_at"])
+
+        log_audit(
+            entity_type="NcmItem",
+            entity_id=item.ncr_number,
+            action=audit_action,
+            actor_id=ctx.user_id,
+            actor_username=ctx.username,
+            before=before,
+            after={
+                **_snapshot_ncm_item(item),
+                "decision": decision,
+                "qa_remarks": remarks,
+            },
+            ip=ip,
+        )
+
+        notify_roles = (
+            (NcmRole.CFT_MEMBER, NcmRole.NCM_COORDINATOR)
+            if decision == QaDecision.RETURN_TO_CFT
+            else (NcmRole.NCM_COORDINATOR,)
+        )
+        label = dict(QaDecision.choices).get(decision, decision.upper())
+        for notify_role in notify_roles:
+            emit_notification(
+                plant_id=item.plant_id,
+                ncr_id=item.ncr_number,
+                title=f"QA Decision [{label}]: {item.ncr_number}",
+                message=f"QA ({ctx.username}) recorded {label}. Remarks: {remarks}",
+                severity=SeverityLevel.CRITICAL if decision == QaDecision.REJECT else item.severity,
+                target_role=notify_role,
+                action_type="cft_review" if decision == QaDecision.RETURN_TO_CFT else "sign_off",
+                category=item.product_category,
+            )
+        return item
+
+
 def signoff_ncm_item(
     *,
     item_pk: int,
@@ -1054,9 +1224,32 @@ def signoff_ncm_item(
     data: dict,
     ip: str | None = None,
 ) -> NcmItem:
-    """Execute strict QA Lead sign-off: PIN verify, MinIO PNG upload, SHA-256 cert, CAPA gen."""
-    png_bytes = decode_and_validate_png_signature(data["signature"])
+    """Execute strict QA final decision (Approve, Reject, Hold, Return to CFT) with PIN check."""
+    if ctx.ncm_role != NcmRole.QA:
+        raise PermissionDenied("Only QA may record the final quality decision.")
+
+    decision = data.get("decision") or QaDecision.APPROVE
+    remarks = (data.get("remarks") or data.get("comments") or "").strip()
+    raw_sig = (data.get("signature") or "").strip()
     expected_version = data.get("version")
+
+    png_bytes = None
+    if decision == QaDecision.APPROVE:
+        png_bytes = decode_and_validate_png_signature(raw_sig)
+    else:
+        if not remarks:
+            raise ValidationError(
+                {"comments": "Remarks are required for Reject, Hold, or Return to CFT decisions."}
+            )
+        if raw_sig:
+            png_bytes = decode_and_validate_png_signature(raw_sig)
+
+    target_status = {
+        QaDecision.APPROVE: NcmStatus.QA_APPROVED,
+        QaDecision.REJECT: NcmStatus.QA_REJECTED,
+        QaDecision.HOLD: NcmStatus.QA_HOLD,
+        QaDecision.RETURN_TO_CFT: NcmStatus.CFT_IN_REVIEW,
+    }[decision]
 
     # Phase A: verify item state and saved disposition under lock before PIN check
     with transaction.atomic():
@@ -1065,15 +1258,28 @@ def signoff_ncm_item(
             ctx=ctx,
             expected_version=expected_version,
         )
-        if item.status != NcmStatus.PENDING_QA_SIGNOFF:
-            _transition_status(item, NcmStatus.QA_APPROVED)
+        allowed = ALLOWED_TRANSITIONS.get(item.status, set())
+        if target_status not in allowed or item.status not in (
+            NcmStatus.PENDING_QA_SIGNOFF,
+            NcmStatus.QA_HOLD,
+        ):
+            raise InvalidTransitionError(
+                detail={
+                    "detail": (
+                        f"Cannot record QA decision '{decision}' when {item.ncr_number} "
+                        f"is in status '{item.status}'."
+                    ),
+                    "current_status": item.status,
+                    "target_status": target_status,
+                }
+            )
         if not FinalDisposition.objects.filter(ncr_item=item).exists():
             raise InvalidTransitionError(
-                detail={"detail": "Final disposition must be saved before QA sign-off."}
+                detail={"detail": "Completed CFT disposition must be submitted before QA decision."}
             )
         if QualitySignOff.objects.filter(ncr_item=item, signed=True).exists():
             raise InvalidTransitionError(
-                detail={"detail": f"{item.ncr_number} has already been signed off."}
+                detail={"detail": f"{item.ncr_number} has already been approved."}
             )
         ncr_number_for_audit = item.ncr_number
 
@@ -1085,13 +1291,23 @@ def signoff_ncm_item(
         ip=ip,
     )
 
-    # Phase C: upload signature & atomically finalize sign-off
-    return _finalize_signoff_with_png_bytes(
+    # Phase C: execute decision atomically
+    if decision == QaDecision.APPROVE:
+        return _finalize_signoff_with_png_bytes(
+            item_pk=item_pk,
+            ctx=ctx,
+            png_bytes=png_bytes,
+            comments=remarks,
+            capa_case=data.get("capa_case") or "",
+            expected_version=expected_version,
+            ip=ip,
+        )
+
+    return _record_qa_non_approval_decision(
         item_pk=item_pk,
         ctx=ctx,
-        png_bytes=png_bytes,
-        comments=data.get("comments") or "",
-        capa_case=data.get("capa_case") or "",
+        decision=decision,
+        remarks=remarks,
         expected_version=expected_version,
         ip=ip,
     )
@@ -1208,7 +1424,7 @@ def _emit_gate_denial_alerts(
     title: str,
     message: str,
 ) -> None:
-    for role in ("qa_lead", "plant_manager"):
+    for role in (NcmRole.QA, NcmRole.NCM_COORDINATOR):
         emit_notification(
             plant_id=plant_id,
             ncr_id=ncr_id,
@@ -1228,6 +1444,8 @@ def process_exit_scan(
     ip: str | None = None,
 ) -> tuple[dict, int]:
     """Verify QA sign-off and process NCM outward gate exit scan atomically."""
+    if ctx.ncm_role != NcmRole.SCANNER:
+        raise PermissionDenied("Only Scanner may perform outward gate scanning.")
     raw = (identifier or "").strip()
     if not raw:
         raise ValidationError({"identifier": "Scanned identifier is required."})
@@ -1645,8 +1863,22 @@ def bulk_signoff_items(
     data: dict,
     ip: str | None = None,
 ) -> dict:
-    """Batch QA sign-off: validates signature & PIN once, records unique cert hash per item."""
-    png_bytes = decode_and_validate_png_signature(data["signature"])
+    """Batch QA decision: validates PIN (and PNG signature for approve) once, updates each item."""
+    if ctx.ncm_role != NcmRole.QA:
+        raise PermissionDenied("Only QA may record batch quality decisions.")
+
+    decision = data.get("decision") or QaDecision.APPROVE
+    comments = (data.get("remarks") or data.get("comments") or "").strip()
+    raw_sig = (data.get("signature") or "").strip()
+
+    png_bytes = None
+    if decision == QaDecision.APPROVE:
+        png_bytes = decode_and_validate_png_signature(raw_sig)
+    elif not comments:
+        raise ValidationError(
+            {"comments": "Remarks are required for batch Reject, Hold, or Return to CFT decisions."}
+        )
+
     _verify_pin_for_signoff(
         ctx=ctx,
         raw_pin=data["pin"],
@@ -1654,32 +1886,48 @@ def bulk_signoff_items(
         ip=ip,
     )
     versions = data.get("versions") or {}
-    comments = data.get("comments") or ""
     capa_case = data.get("capa_case") or ""
 
     def _handle(item: NcmItem) -> dict:
         expected_version = versions.get(
             str(item.pk), versions.get(item.ncr_number, None)
         )
-        updated = _finalize_signoff_with_png_bytes(
+        if decision == QaDecision.APPROVE:
+            updated = _finalize_signoff_with_png_bytes(
+                item_pk=item.pk,
+                ctx=ctx,
+                png_bytes=png_bytes,
+                comments=comments,
+                capa_case=capa_case,
+                expected_version=expected_version,
+                ip=ip,
+            )
+            signoff = updated.quality_sign_off
+            return {
+                "id": updated.pk,
+                "ncr_number": updated.ncr_number,
+                "status": "success",
+                "ncm_status": updated.status,
+                "version": updated.version,
+                "digital_certificate_hash": signoff.digital_certificate_hash,
+                "capa_case_number": signoff.capa_case_number,
+                "signature_storage_key": signoff.signature_storage_key,
+            }
+
+        updated = _record_qa_non_approval_decision(
             item_pk=item.pk,
             ctx=ctx,
-            png_bytes=png_bytes,
-            comments=comments,
-            capa_case=capa_case,
+            decision=decision,
+            remarks=comments,
             expected_version=expected_version,
             ip=ip,
         )
-        signoff = updated.quality_sign_off
         return {
             "id": updated.pk,
             "ncr_number": updated.ncr_number,
             "status": "success",
             "ncm_status": updated.status,
             "version": updated.version,
-            "digital_certificate_hash": signoff.digital_certificate_hash,
-            "capa_case_number": signoff.capa_case_number,
-            "signature_storage_key": signoff.signature_storage_key,
         }
 
     return _run_batch_item_operation(ids=data["ids"], ctx=ctx, handler=_handle)

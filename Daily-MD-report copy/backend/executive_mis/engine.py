@@ -8,7 +8,7 @@ import copy
 import math
 import re
 from dataclasses import dataclass, field
-from datetime import date
+from datetime import date, datetime, timedelta
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 
 from .constants import (
@@ -215,13 +215,299 @@ def read_workbook_smart_header(
 
 
 # ==============================================================================
+# SAP GERMANY -> INDIA TIMEZONE CONVERSION & 07:30 SHIFT HELPERS (v40)
+# ==============================================================================
+DEFAULT_SHIFT_DAY_START_MIN = 7 * 60 + 30  # 07:30 IST = 450 minutes
+DEFAULT_CET_TO_IST_MIN = 4 * 60 + 30       # Winter CET (UTC+1) -> IST (UTC+5:30) = +4:30
+DEFAULT_CEST_TO_IST_MIN = 3 * 60 + 30      # Summer CEST (UTC+2) -> IST (UTC+5:30) = +3:30
+
+_TZ_SHEET_KEYWORDS = (
+    "tz_config", "tz config", "timezone", "time_zone", "time zone", "dst", "offset", "germany"
+)
+
+
+def is_tz_sheet_name(sheet_name: str) -> bool:
+    low = re.sub(r"\s+", " ", str(sheet_name or "")).strip().lower()
+    return any(k in low for k in _TZ_SHEET_KEYWORDS)
+
+
+def parse_sap_date_value(val: Any) -> Optional[Dict[str, Any]]:
+    if val is None or val == "":
+        return None
+    if isinstance(val, datetime):
+        if val.year < 2000:
+            return None
+        return {"y": val.year, "m": val.month, "d": val.day, "iso": val.strftime("%Y-%m-%d")}
+    if isinstance(val, date):
+        if val.year < 2000:
+            return None
+        return {"y": val.year, "m": val.month, "d": val.day, "iso": val.strftime("%Y-%m-%d")}
+    if isinstance(val, (int, float)) and not isinstance(val, bool) and math.isfinite(val):
+        if 20000 <= val <= 80000:
+            iso = parse_excel_date_to_iso(int(math.floor(val)))
+            if iso:
+                parts = iso.split("-")
+                return {"y": int(parts[0]), "m": int(parts[1]), "d": int(parts[2]), "iso": iso}
+        return None
+
+    s = str(val).strip()
+    if not s or s.lower() in ("nan", "none", "nat", "-"):
+        return None
+
+    m_iso = re.match(r"^(\d{4})[-/](\d{1,2})[-/](\d{1,2})", s)
+    if m_iso:
+        y, m, d = int(m_iso.group(1)), int(m_iso.group(2)), int(m_iso.group(3))
+        if 2000 <= y <= 2100 and 1 <= m <= 12 and 1 <= d <= 31:
+            return {"y": y, "m": m, "d": d, "iso": f"{y:04d}-{m:02d}-{d:02d}"}
+
+    m_dmy = re.match(r"^(\d{1,2})[.\-/](\d{1,2})[.\-/](\d{2,4})", s)
+    if m_dmy:
+        d, m, y = int(m_dmy.group(1)), int(m_dmy.group(2)), int(m_dmy.group(3))
+        if y < 100:
+            y += 2000
+        if 2000 <= y <= 2100 and 1 <= m <= 12 and 1 <= d <= 31:
+            return {"y": y, "m": m, "d": d, "iso": f"{y:04d}-{m:02d}-{d:02d}"}
+
+    fb_iso = parse_excel_date_to_iso(s)
+    if fb_iso:
+        try:
+            y, m, d = (int(x) for x in fb_iso.split("-"))
+            return {"y": y, "m": m, "d": d, "iso": fb_iso}
+        except Exception:
+            return None
+    return None
+
+
+def parse_sap_time_to_seconds(val: Any) -> Optional[int]:
+    if val is None or val == "" or isinstance(val, bool):
+        return None
+    if isinstance(val, datetime):
+        return val.hour * 3600 + val.minute * 60 + val.second
+    if hasattr(val, "hour") and hasattr(val, "minute") and hasattr(val, "second"):
+        return int(val.hour) * 3600 + int(val.minute) * 60 + int(val.second)
+    if isinstance(val, (int, float)) and math.isfinite(val):
+        if 0 <= val < 1:
+            return int(round(val * 86400)) % 86400
+        if val >= 1:
+            frac = val - math.floor(val)
+            return int(round(frac * 86400)) % 86400
+        return None
+
+    s = str(val).strip()
+    if not s or s.lower() in ("nan", "none", "nat", "-"):
+        return None
+
+    m_hm = re.match(r"^(\d{1,2})[:.](\d{2})(?:[:.](\d{2}))?\s*(AM|PM)?$", s, re.IGNORECASE)
+    if m_hm:
+        hh = int(m_hm.group(1))
+        mi = int(m_hm.group(2))
+        ss = int(m_hm.group(3)) if m_hm.group(3) else 0
+        ampm = (m_hm.group(4) or "").upper()
+        if ampm == "PM" and hh < 12:
+            hh += 12
+        elif ampm == "AM" and hh == 12:
+            hh = 0
+        if 0 <= hh <= 23 and 0 <= mi <= 59 and 0 <= ss <= 59:
+            return hh * 3600 + mi * 60 + ss
+
+    m_dt = re.search(r"(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(AM|PM)?", s, re.IGNORECASE)
+    if m_dt:
+        hh = int(m_dt.group(1))
+        mi = int(m_dt.group(2))
+        ss = int(m_dt.group(3)) if m_dt.group(3) else 0
+        ampm = (m_dt.group(4) or "").upper()
+        if ampm == "PM" and hh < 12:
+            hh += 12
+        elif ampm == "AM" and hh == 12:
+            hh = 0
+        if 0 <= hh <= 23 and 0 <= mi <= 59 and 0 <= ss <= 59:
+            return hh * 3600 + mi * 60 + ss
+    return None
+
+
+def parse_offset_to_minutes(val: Any) -> Optional[int]:
+    if val is None or val == "" or isinstance(val, bool):
+        return None
+    if hasattr(val, "hour") and hasattr(val, "minute"):
+        return int(val.hour) * 60 + int(val.minute)
+    if isinstance(val, (int, float)) and math.isfinite(val):
+        if 0 < val < 1:
+            return int(round(val * 1440))
+        if abs(val) <= 14:
+            return int(round(val * 60))
+        return int(round(val))
+
+    s = re.sub(r"HRS?|H", "", str(val).strip().upper()).strip()
+    if not s or s in ("NAN", "NONE", "-"):
+        return None
+    m_col = re.match(r"^([+-]?)(\d{1,2}):(\d{2})(?::\d{2})?$", s)
+    if m_col:
+        sign = -1 if m_col.group(1) == "-" else 1
+        return sign * (int(m_col.group(2)) * 60 + int(m_col.group(3)))
+    try:
+        fv = float(s.replace("+", ""))
+        if math.isfinite(fv):
+            return int(round(fv * 60)) if abs(fv) <= 14 else int(round(fv))
+    except ValueError:
+        return None
+    return None
+
+
+def last_sunday_of_month(year: int, month_1_based: int) -> int:
+    if month_1_based == 12:
+        next_first = date(year + 1, 1, 1)
+    else:
+        next_first = date(year, month_1_based + 1, 1)
+    last_day = next_first - timedelta(days=1)
+    # Python weekday(): Monday=0..Sunday=6 -> days since Sunday = (weekday + 1) % 7
+    return last_day.day - ((last_day.weekday() + 1) % 7)
+
+
+def eu_germany_is_cest(y: int, m: int, d: int, secs_of_day: int) -> bool:
+    dst_start = datetime(y, 3, last_sunday_of_month(y, 3), 2, 0, 0)
+    dst_end = datetime(y, 10, last_sunday_of_month(y, 10), 3, 0, 0)
+    cur = datetime(y, m, d, 0, 0, 0) + timedelta(seconds=secs_of_day)
+    return dst_start <= cur < dst_end
+
+
+def load_tz_config_from_calendar(wb_cal: Optional[Dict[str, Any]]) -> Dict[str, Any]:
+    cfg: Dict[str, Any] = {
+        "rules": [],
+        "source": "Auto Germany CET/CEST DST",
+        "shift_day_start_min": DEFAULT_SHIFT_DAY_START_MIN,
+    }
+    if not wb_cal:
+        return cfg
+    sheet_names = wb_cal.get("SheetNames") or []
+    sheets = wb_cal.get("Sheets") or {}
+    tz_sheet = next((s for s in sheet_names if is_tz_sheet_name(s)), None)
+    if not tz_sheet:
+        return cfg
+
+    aoa = sheets.get(tz_sheet) or []
+    if not aoa:
+        return cfg
+
+    headers, rows = aoa_to_objects(aoa, 0)
+    c_start = find_col(headers, ["Start_Date", "Start Date", "From Date", "From", "Effective From"])
+    c_end = find_col(headers, ["End_Date", "End Date", "To Date", "To", "Effective To"])
+    if not (c_start and c_end):
+        for ri in range(min(15, len(aoa))):
+            vals = [re.sub(r"\s+", " ", str(v or "")).strip().lower() for v in (aoa[ri] or [])]
+            if any("start" in x or "from" in x for x in vals) and any("end" in x or "to" in x for x in vals):
+                headers, rows = aoa_to_objects(aoa, ri)
+                break
+        c_start = find_col(headers, ["Start_Date", "Start Date", "From Date", "From", "Effective From"])
+        c_end = find_col(headers, ["End_Date", "End Date", "To Date", "To", "Effective To"])
+    if not (c_start and c_end):
+        return cfg
+
+    c_off_hr = find_col(headers, ["Offset_Hours", "Offset Hours", "Diff_Hours", "Diff Hours", "Add_Hours", "IST_Offset_Hours"])
+    c_off_hm = find_col(headers, ["Offset_HHMM", "Offset HH:MM", "Time_Diff", "Time Diff", "Offset", "Difference"])
+    c_off_min = find_col(headers, ["Offset_Minutes", "Offset Minutes", "Diff_Minutes"])
+    c_utc = find_col(headers, ["SAP_UTC_Offset", "Germany_UTC", "UTC_Offset", "Timezone"])
+    c_sh_start = find_col(headers, ["Shift_A_Start", "Shift A Start", "Day_Start", "Prod_Day_Start"])
+    c_season = find_col(headers, ["Season", "Timezone", "Label", "Period"])
+
+    rules: List[Dict[str, Any]] = []
+    for r in rows:
+        sd = parse_sap_date_value(r.get(c_start))
+        ed = parse_sap_date_value(r.get(c_end))
+        if not sd or not ed:
+            continue
+
+        off_min: Optional[int] = None
+        if c_off_hr and r.get(c_off_hr) not in (None, ""):
+            off_min = parse_offset_to_minutes(r.get(c_off_hr))
+        if off_min is None and c_off_hm and r.get(c_off_hm) not in (None, ""):
+            off_min = parse_offset_to_minutes(r.get(c_off_hm))
+        if off_min is None and c_off_min and r.get(c_off_min) not in (None, ""):
+            off_min = parse_offset_to_minutes(r.get(c_off_min))
+        if off_min is None and c_utc and r.get(c_utc) not in (None, ""):
+            s_utc = str(r.get(c_utc)).strip()
+            m_utc = re.search(r"UTC\s*([+-]?\d+(?:\.\d+)?)", s_utc, re.IGNORECASE)
+            try:
+                utc_hrs = float(m_utc.group(1)) if m_utc else float(s_utc)
+                if math.isfinite(utc_hrs):
+                    off_min = int(round((5.5 - utc_hrs) * 60))
+            except ValueError:
+                off_min = None
+        if off_min is None:
+            continue
+
+        if c_sh_start and r.get(c_sh_start) not in (None, ""):
+            sh_secs = parse_sap_time_to_seconds(r.get(c_sh_start))
+            if sh_secs is not None:
+                cfg["shift_day_start_min"] = sh_secs // 60
+
+        abs_min = abs(off_min)
+        sign = "-" if off_min < 0 else "+"
+        rules.append({
+            "start": sd["iso"],
+            "end": ed["iso"],
+            "offset_min": off_min,
+            "label": clean_str(r.get(c_season)) if c_season else f"{sign}{abs_min // 60}:{abs_min % 60:02d}",
+        })
+
+    if rules:
+        cfg["rules"] = rules
+        cfg["source"] = f"Calendar ({tz_sheet}: {len(rules)} rules)"
+    return cfg
+
+
+def get_germany_to_ist_offset_minutes(
+    y: int,
+    m: int,
+    d: int,
+    iso: str,
+    secs_of_day: int,
+    tz_cfg: Optional[Dict[str, Any]] = None,
+) -> int:
+    for rule in (tz_cfg or {}).get("rules") or ():
+        if rule["start"] <= iso <= rule["end"]:
+            return int(rule["offset_min"])
+    return DEFAULT_CEST_TO_IST_MIN if eu_germany_is_cest(y, m, d, secs_of_day) else DEFAULT_CET_TO_IST_MIN
+
+
+def classify_ist_shift(ist_hour: int, ist_min: int) -> str:
+    t_min = ist_hour * 60 + ist_min
+    if 450 <= t_min < 960:
+        return "A"  # 07:30 - 15:59:59
+    if t_min >= 960 or t_min < 30:
+        return "B"  # 16:00 - 00:29:59
+    return "C"      # 00:30 - 07:29:59
+
+
+# ==============================================================================
 # CALENDAR, MB51, MB52 LOADERS
 # ==============================================================================
 def load_calendar_records(wb_cal: Optional[Dict[str, Any]]) -> Tuple[List[Dict[str, Any]], int]:
     if not wb_cal:
         return [], 25
-    aoa = _get_first_sheet_aoa(wb_cal)
-    headers, rows = aoa_to_objects(aoa, 0)
+    sheet_names = wb_cal.get("SheetNames") or []
+    sheets = wb_cal.get("Sheets") or {}
+    if not sheet_names:
+        return [], 25
+
+    non_tz_sheets = [s for s in sheet_names if not is_tz_sheet_name(s)]
+    ordered_sheets = non_tz_sheets + [s for s in sheet_names if s not in non_tz_sheets]
+    chosen_sheet = sheet_names[0]
+    headers: List[str] = []
+    rows: List[Dict[str, Any]] = []
+
+    for sh in ordered_sheets:
+        aoa = sheets.get(sh) or []
+        if not aoa:
+            continue
+        sh_headers, sh_rows = aoa_to_objects(aoa, 0)
+        if sh_rows and find_col(sh_headers, ["Date", "Calendar Date", "Day"]):
+            chosen_sheet = sh
+            headers = sh_headers
+            rows = sh_rows
+            break
+    if not rows and chosen_sheet:
+        headers, rows = aoa_to_objects(sheets.get(chosen_sheet) or [], 0)
+
     c_date = find_col(headers, ["Date", "Calendar Date", "Day"])
     c_work = find_col(headers, ["Is_Working", "Working Day", "Working", "Status", "Work"])
     c_week = find_col(headers, ["Week no", "Week No", "Week", "Week_No"])
@@ -230,7 +516,8 @@ def load_calendar_records(wb_cal: Optional[Dict[str, Any]]) -> Tuple[List[Dict[s
 
     parsed: List[Dict[str, Any]] = []
     for r in rows:
-        d_iso = parse_excel_date_to_iso(r.get(c_date))
+        d_parsed = parse_sap_date_value(r.get(c_date))
+        d_iso = d_parsed["iso"] if d_parsed else parse_excel_date_to_iso(r.get(c_date))
         if not d_iso:
             continue
         is_w = 1
@@ -269,18 +556,93 @@ def load_calendar_records(wb_cal: Optional[Dict[str, Any]]) -> Tuple[List[Dict[s
     return records, (cum_work if cum_work > 0 else 25)
 
 
-def load_mb51_records(wb_mb51: Optional[Dict[str, Any]]) -> List[Dict[str, Any]]:
+def load_mb51_records(
+    wb_mb51: Optional[Dict[str, Any]],
+    tz_cfg: Optional[Dict[str, Any]] = None,
+) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
+    day_start_min = int((tz_cfg or {}).get("shift_day_start_min", DEFAULT_SHIFT_DAY_START_MIN))
+    empty_meta: Dict[str, Any] = {
+        "used_time_shift": False,
+        "tz_source": (tz_cfg or {}).get("source", "Auto Germany CET/CEST DST"),
+        "shift_day_start": f"{day_start_min // 60:02d}:{day_start_min % 60:02d}",
+        "total_rows": 0,
+        "shifted_rows": 0,
+        "shift_qty": {"A": 0.0, "B": 0.0, "C": 0.0},
+        "cols": {
+            "part": "",
+            "mvt": "",
+            "qty": "",
+            "pstng_date": "",
+            "entry_date": "",
+            "time": "NOT FOUND",
+        },
+    }
     if not wb_mb51:
-        return []
+        return [], empty_meta
+
     aoa = _get_first_sheet_aoa(wb_mb51)
     headers, rows = aoa_to_objects(aoa, 0)
+    c_part = find_col(headers, ["Material", "Material Number", "Part Number", "Part #", "Product Number"])
+    c_mvt = find_col(headers, ["MvT", "Movement type", "Movement Type", "BWART"])
+    if not (c_part and c_mvt):
+        headers, rows = read_workbook_smart_header(wb_mb51, ["Material", "MvT", "Posting Date", "Entered on", "Qty"])
+
     c_part = find_col(headers, ["Material", "Material Number", "Part Number", "Part #", "Product Number"], True, "Mb51.xlsx")
     c_desc = find_col(headers, ["Material Description", "Description", "Product Name"])
-    c_mvt = find_col(headers, ["Movement type", "Movement Type", "MvT", "BWART"], True, "Mb51.xlsx")
-    c_qty = find_col(headers, ["Quantity in UnE", "Quantity", "Qty in Un. of Entry", "Qty"], True, "Mb51.xlsx")
-    c_pdate = find_col(headers, ["Posting Date", "Date", "Entry Date", "Doc. Date"], True, "Mb51.xlsx")
+    c_mvt = find_col(headers, ["MvT", "Movement type", "Movement Type", "BWART"], True, "Mb51.xlsx")
+    c_qty = find_col(headers, ["Qty in unit of entry", "Quantity in UnE", "Qty in Un. of Entry", "Quantity", "Qty"], True, "Mb51.xlsx")
+    c_pdate = find_col(headers, ["Posting Date", "Pstng Date", "Pstng Dat", "Doc. Date", "Date"])
+    c_ent_on = find_col(headers, ["Entered on", "Entered On", "Entry Date", "Entry Dat", "Created on", "CPUDT"])
+    c_ent_at = find_col(headers, ["Entered at", "Entered At", "Time of Entry", "Time of entry", "Entry Time", "Time", "Created at", "Posting Time", "CPUTM", "Uhrzeit"])
 
-    result: List[Dict[str, Any]] = []
+    # Content-sniff fallback if SAP exported a custom header for time column
+    if not c_ent_at:
+        used_cols = {c for c in (c_part, c_desc, c_mvt, c_qty, c_pdate, c_ent_on) if c}
+        for cand_col in headers:
+            if cand_col in used_cols:
+                continue
+            sample_vals = [
+                r.get(cand_col) for r in rows if r.get(cand_col) not in (None, "")
+            ][:15]
+            if not sample_vals:
+                continue
+            time_hits = 0
+            for sv in sample_vals:
+                if isinstance(sv, (int, float)) and not isinstance(sv, bool) and 0 < float(sv) < 1:
+                    time_hits += 1
+                elif isinstance(sv, datetime) and (sv.year < 1910 or sv.hour or sv.minute or sv.second):
+                    time_hits += 1
+                elif hasattr(sv, "hour") and hasattr(sv, "minute"):
+                    time_hits += 1
+                elif isinstance(sv, str) and (
+                    re.match(r"^\s*\d{1,2}:\d{2}(:\d{2})?(\s*(AM|PM))?\s*$", sv, re.IGNORECASE)
+                    or re.match(r"^\s*\d{4}-\d{2}-\d{2}\s+(?!00:00:00)\d{1,2}:\d{2}", sv)
+                ):
+                    time_hits += 1
+            if time_hits >= max(1, len(sample_vals) // 2):
+                c_ent_at = cand_col
+                break
+
+    if not c_pdate and not c_ent_on:
+        raise ValueError(f"Missing Posting Date / Entered on column in Mb51.xlsx. Columns: {', '.join(headers)}")
+
+    tz_meta = {
+        **empty_meta,
+        "shift_qty": {"A": 0.0, "B": 0.0, "C": 0.0},
+        "cols": {
+            "part": str(c_part or ""),
+            "mvt": str(c_mvt or ""),
+            "qty": str(c_qty or ""),
+            "pstng_date": str(c_pdate or ""),
+            "entry_date": str(c_ent_on or ""),
+            "time": str(c_ent_at or "NOT FOUND"),
+        },
+    }
+
+    records: List[Dict[str, Any]] = []
+    used_time_count = 0
+    shifted_count = 0
+
     for r in rows:
         part = clean_part_no(r.get(c_part))
         mvt = int(round(to_float(r.get(c_mvt))))
@@ -288,10 +650,51 @@ def load_mb51_records(wb_mb51: Optional[Dict[str, Any]]) -> List[Dict[str, Any]]
             continue
         raw_q = abs(to_float(r.get(c_qty)))
         qty = -raw_q if mvt == 102 else raw_q
-        d_iso = parse_excel_date_to_iso(r.get(c_pdate))
         desc = clean_str(r.get(c_desc)) if c_desc else ""
-        result.append({"part": part, "desc": desc, "mvt": mvt, "qty": qty, "date": d_iso})
-    return result
+
+        p_dt = parse_sap_date_value(r.get(c_pdate)) if c_pdate else None
+        e_dt = parse_sap_date_value(r.get(c_ent_on)) if c_ent_on else None
+        e_secs = parse_sap_time_to_seconds(r.get(c_ent_at)) if c_ent_at else None
+
+        base_sap = e_dt or p_dt
+        if not base_sap:
+            records.append({"part": part, "desc": desc, "mvt": mvt, "qty": qty, "date": "", "shift": "", "ist_dt": "", "shifted": False})
+            continue
+
+        if e_secs is not None:
+            used_time_count += 1
+            off_min = get_germany_to_ist_offset_minutes(
+                base_sap["y"], base_sap["m"], base_sap["d"], base_sap["iso"], e_secs, tz_cfg
+            )
+            sap_dt = datetime(base_sap["y"], base_sap["m"], base_sap["d"], 0, 0, 0) + timedelta(seconds=e_secs)
+            ist_dt = sap_dt + timedelta(minutes=off_min)
+            prod_dt = ist_dt - timedelta(minutes=day_start_min)
+            prod_iso = prod_dt.strftime("%Y-%m-%d")
+            ist_str = ist_dt.strftime("%Y-%m-%d %H:%M:%S")
+            sh_lbl = classify_ist_shift(ist_dt.hour, ist_dt.minute)
+            raw_ref_iso = (p_dt or base_sap)["iso"]
+            is_shifted = prod_iso != raw_ref_iso
+            if is_shifted:
+                shifted_count += 1
+            tz_meta["shift_qty"][sh_lbl] = round(tz_meta["shift_qty"][sh_lbl] + qty, 2)
+            records.append({
+                "part": part,
+                "desc": desc,
+                "mvt": mvt,
+                "qty": qty,
+                "date": prod_iso,
+                "shift": sh_lbl,
+                "ist_dt": ist_str,
+                "shifted": is_shifted,
+            })
+        else:
+            ref_iso = (p_dt or base_sap)["iso"]
+            records.append({"part": part, "desc": desc, "mvt": mvt, "qty": qty, "date": ref_iso, "shift": "", "ist_dt": "", "shifted": False})
+
+    tz_meta["used_time_shift"] = used_time_count > 0
+    tz_meta["total_rows"] = len(records)
+    tz_meta["shifted_rows"] = shifted_count
+    return records, tz_meta
 
 
 def load_mb52_plant_stock(wb_mb52: Optional[Dict[str, Any]]) -> Dict[str, float]:
@@ -359,9 +762,10 @@ def read_all_production_plan_sheets(wb_plan: Optional[Dict[str, Any]]) -> List[D
         if not c_part:
             continue
 
-        c_shift_a = next((c for c in headers if c.strip().upper() in ("A", "SHIFT A", "SHIFT_A", "S1", "1ST SHIFT")), None)
-        c_shift_b = next((c for c in headers if c.strip().upper() in ("B", "SHIFT B", "SHIFT_B", "S2", "2ND SHIFT")), None)
-        c_shift_c = next((c for c in headers if c.strip().upper() in ("C", "SHIFT C", "SHIFT_C", "S3", "3RD SHIFT")), None)
+        _norm_sh = lambda col: re.sub(r"[-_\s]+", " ", str(col)).strip().upper()
+        c_shift_a = next((c for c in headers if _norm_sh(c) in ("A", "SHIFT A", "A SHIFT", "SHIFT 1", "1ST SHIFT", "S1", "SHIFT A PLAN", "PLAN A", "SHIFT A QTY")), None)
+        c_shift_b = next((c for c in headers if _norm_sh(c) in ("B", "SHIFT B", "B SHIFT", "SHIFT 2", "2ND SHIFT", "S2", "SHIFT B PLAN", "PLAN B", "SHIFT B QTY")), None)
+        c_shift_c = next((c for c in headers if _norm_sh(c) in ("C", "SHIFT C", "C SHIFT", "SHIFT 3", "3RD SHIFT", "S3", "SHIFT C PLAN", "PLAN C", "SHIFT C QTY")), None)
 
         last_date_iso = ""
         last_mf = sheet.strip()
@@ -628,7 +1032,8 @@ def compute_crm_rollover_data(
     if not cal_records:
         return None
 
-    mb51_rows = load_mb51_records(wb_mb51)
+    tz_cfg = load_tz_config_from_calendar(wb_cal)
+    mb51_rows, _ = load_mb51_records(wb_mb51, tz_cfg)
     valid_dates = sorted({m["date"] for m in mb51_rows if m.get("date")})
     today_iso = ref_date_iso or (valid_dates[-1] if valid_dates else cal_records[0]["date"])
 
@@ -1607,6 +2012,7 @@ def build_strict_data(
     *,
     period_ym: str,
     deviations: Sequence[Dict[str, Any]] = (),
+    today_escalations: Sequence[Dict[str, Any]] = (),
     callouts: Sequence[Dict[str, Any]] = (),
     manpower_actions: Optional[Dict[str, Dict[str, str]]] = None,
     db_plan_rows: Sequence[Dict[str, Any]] = (),
@@ -1632,6 +2038,7 @@ def build_strict_data(
     tl_actuals_list = list(team_leader_actuals or [])
     audit_log_list = list(workflow_audit_log or [])
     filtered_devs = [d for d in (deviations or []) if is_valid_mf(d.get("Mini Factory"))]
+    today_escs_list = list(today_escalations or [])
     callouts_list = list(callouts or [])
 
     missing_core_files: List[str] = []
@@ -1645,6 +2052,7 @@ def build_strict_data(
         missing_core_files.append("Price.xlsx")
 
     cal_records, total_working_days = load_calendar_records(wb_cal)
+    tz_cfg = load_tz_config_from_calendar(wb_cal)
     server_today = get_plant_today_iso()
     store_label = format_period_store_label(period_ym)
 
@@ -1654,6 +2062,7 @@ def build_strict_data(
             if cal_records
             else (default_ref_date_setting.strip() if default_ref_date_setting else "")
         )
+        day_start_min = int(tz_cfg.get("shift_day_start_min", DEFAULT_SHIFT_DAY_START_MIN))
         manpower_payload = build_manpower_payload(
             bundle, period_ym, manpower_actions_map, cal_records, fallback_date
         )
@@ -1664,6 +2073,24 @@ def build_strict_data(
                 "period_label": format_period_label(period_ym),
                 "input_dir": store_label,
                 "default_ref_date": fallback_date,
+                "default_today_date": fallback_date,
+                "plan_dates": [c["date"] for c in cal_records],
+                "tz_info": {
+                    "used_time_shift": False,
+                    "tz_source": tz_cfg.get("source", "Auto Germany CET/CEST DST"),
+                    "shift_day_start": f"{day_start_min // 60:02d}:{day_start_min % 60:02d}",
+                    "total_rows": 0,
+                    "shifted_rows": 0,
+                    "shift_qty": {"A": 0.0, "B": 0.0, "C": 0.0},
+                    "cols": {
+                        "part": "",
+                        "mvt": "",
+                        "qty": "",
+                        "pstng_date": "",
+                        "entry_date": "",
+                        "time": "NOT FOUND",
+                    },
+                },
                 "server_today": server_today,
                 "total_working_days": total_working_days,
                 "minifactories": sorted({r["mf"] for r in merged_plan_rows if is_valid_mf(r.get("mf"))}),
@@ -1679,6 +2106,7 @@ def build_strict_data(
             "daily_events": [],
             "daily_reconciliation": [],
             "deviations": filtered_devs,
+            "today_escalations": today_escs_list,
             "callouts": callouts_list,
             "manpower_actions": manpower_actions_map,
             "planner_rows": merged_plan_rows,
@@ -1744,8 +2172,8 @@ def build_strict_data(
                         "Minifactory": raw_mf if is_valid_mf(raw_mf) else "",
                     }
 
-    # C. MB51
-    mb51_rows = load_mb51_records(wb_mb51)
+    # C. MB51 (with CET/CEST -> IST & 07:30 shift-day conversion)
+    mb51_rows, tz_meta = load_mb51_records(wb_mb51, tz_cfg)
     mb51_desc_map: Dict[str, str] = {}
     for m in mb51_rows:
         if m["desc"] and m["part"] not in mb51_desc_map:
@@ -1787,6 +2215,7 @@ def build_strict_data(
     # E. Production Plan
     plan_part_map: Dict[str, Dict[str, Any]] = {}
     explicit_day_part_map: Dict[str, float] = {}
+    plan_shift_part_map: Dict[str, Dict[str, float]] = {}
     for pr in merged_plan_rows:
         pt = pr["part"]
         if pt not in plan_part_map:
@@ -1807,6 +2236,11 @@ def build_strict_data(
         if pr.get("date"):
             dk = f"{pr['date']}::{pt}"
             explicit_day_part_map[dk] = explicit_day_part_map.get(dk, 0.0) + float(pr.get("plan_qty") or 0.0)
+            if dk not in plan_shift_part_map:
+                plan_shift_part_map[dk] = {"a": 0.0, "b": 0.0, "c": 0.0}
+            plan_shift_part_map[dk]["a"] += float(pr.get("shift_a") or 0.0)
+            plan_shift_part_map[dk]["b"] += float(pr.get("shift_b") or 0.0)
+            plan_shift_part_map[dk]["c"] += float(pr.get("shift_c") or 0.0)
 
     # Default reference date: latest MB51 -> first calendar -> MIS_DEFAULT_REF_DATE -> ""
     valid_mb51_dates = sorted({m["date"] for m in mb51_rows if m.get("date")})
@@ -1818,6 +2252,19 @@ def build_strict_data(
         default_ref_date = default_ref_date_setting.strip()
     else:
         default_ref_date = ""
+
+    # Compute v40 Today's Plan default date and combined plan_dates list
+    valid_plan_dates = sorted({str(pr.get("date") or "").strip() for pr in merged_plan_rows if pr.get("date")})
+    all_plan_dates_list = sorted({c["date"] for c in cal_records if c.get("date")} | set(valid_plan_dates))
+    default_today_date = default_ref_date
+    if server_today and server_today in all_plan_dates_list:
+        default_today_date = server_today
+    elif valid_plan_dates:
+        next_plan_after_ref = next((d for d in valid_plan_dates if d > default_ref_date), None)
+        default_today_date = next_plan_after_ref or valid_plan_dates[-1]
+    elif all_plan_dates_list:
+        next_cal_after_ref = next((d for d in all_plan_dates_list if d > default_ref_date), None)
+        default_today_date = next_cal_after_ref or all_plan_dates_list[-1] or default_ref_date
 
     # E2. CRM Weekly Rollover Payload
     crm_full = build_crm_rollover_payload(
@@ -1904,13 +2351,17 @@ def build_strict_data(
         product_catalog.append(p_obj)
         valid_part_lookup[part_no] = p_obj
 
-    # SAP MB51 day-level posted quantities
+    # SAP MB51 day-level and shift-level posted quantities
     actual_day_part_map: Dict[str, float] = {}
+    actual_shift_part_map: Dict[str, float] = {}
     for m in mb51_rows:
         if not m.get("date") or not m.get("part"):
             continue
         dk = f"{m['date']}::{m['part']}"
         actual_day_part_map[dk] = actual_day_part_map.get(dk, 0.0) + m["qty"]
+        if m.get("shift") in ("A", "B", "C"):
+            sk = f"{dk}::{m['shift']}"
+            actual_shift_part_map[sk] = actual_shift_part_map.get(sk, 0.0) + m["qty"]
         if m["part"] in valid_part_lookup:
             d_act = valid_part_lookup[m["part"]]["daily_act"]
             d_act[m["date"]] = round(d_act.get(m["date"], 0.0) + m["qty"], 2)
@@ -2023,6 +2474,10 @@ def build_strict_data(
         crm_q = float(crm_daily_plan_map.get(dk, 0.0))
         sap_q = round(float(actual_day_part_map.get(dk, 0.0)), 2)
         tl_q = round(float(tl_day_part_map.get(dk, 0.0)), 2)
+        sp_shift = plan_shift_part_map.get(dk) or {"a": 0.0, "b": 0.0, "c": 0.0}
+        act_a = round(float(actual_shift_part_map.get(f"{dk}::A", 0.0)), 2)
+        act_b = round(float(actual_shift_part_map.get(f"{dk}::B", 0.0)), 2)
+        act_c = round(float(actual_shift_part_map.get(f"{dk}::C", 0.0)), 2)
         eff_act_q = sap_q if sap_q > 0 else tl_q
         daily_part_events.append({
             "date": d_str,
@@ -2030,6 +2485,12 @@ def build_strict_data(
             "plan_q": round(sh_q, 2),
             "sheet_plan_q": round(sh_q, 2),
             "crm_plan_q": round(crm_q, 2),
+            "shift_a": round(float(sp_shift.get("a") or 0.0), 2),
+            "shift_b": round(float(sp_shift.get("b") or 0.0), 2),
+            "shift_c": round(float(sp_shift.get("c") or 0.0), 2),
+            "act_shift_a": act_a,
+            "act_shift_b": act_b,
+            "act_shift_c": act_c,
             "act_q": eff_act_q,
             "sap_mb51_q": sap_q,
             "tl_day_q": tl_q,
@@ -2199,6 +2660,9 @@ def build_strict_data(
             "period_label": format_period_label(period_ym),
             "input_dir": store_label,
             "default_ref_date": default_ref_date,
+            "default_today_date": default_today_date,
+            "plan_dates": all_plan_dates_list,
+            "tz_info": tz_meta,
             "server_today": server_today,
             "total_working_days": total_working_days,
             "minifactories": minifactories,
@@ -2214,6 +2678,7 @@ def build_strict_data(
         "daily_events": daily_part_events,
         "daily_reconciliation": daily_reconciliation,
         "deviations": filtered_devs,
+        "today_escalations": today_escs_list,
         "callouts": callouts_list,
         "manpower_actions": manpower_actions_map,
         "planner_rows": merged_plan_rows,
@@ -2342,6 +2807,7 @@ def build_scoped_data_for_user(
                 if mf_matches(assigned_mf, d.get("Mini Factory", ""))
                 and (not d.get("Shift") or d.get("Shift") == "ALL" or shift_matches(assigned_shift, d.get("Shift", "")))
             ],
+            "today_escalations": [],
             "callouts": [],
             "manpower_actions": {},
             "planner_rows": [
@@ -2438,6 +2904,10 @@ def build_scoped_data_for_user(
             "deviations": [
                 d for d in (full_payload.get("deviations") or [])
                 if mf_matches(assigned_mf, d.get("Mini Factory", ""))
+            ],
+            "today_escalations": [
+                e for e in (full_payload.get("today_escalations") or [])
+                if mf_matches(assigned_mf, e.get("Mini Factory", ""))
             ],
             "callouts": list(full_payload.get("callouts") or []),
             "manpower_actions": scoped_mp_actions,

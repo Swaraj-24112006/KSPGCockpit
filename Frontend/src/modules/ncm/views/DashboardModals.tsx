@@ -122,7 +122,7 @@ export const BulkSignoffDialog: React.FC<BulkSignoffDialogProps> = ({
   <Dialog
     open={open}
     onClose={onClose}
-    title={`Batch QA lead sign-off (${selectedCount} items)`}
+    title={`Batch QA sign-off (${selectedCount} items)`}
     size="md"
   >
     <form onSubmit={onSubmit} className="space-y-3">

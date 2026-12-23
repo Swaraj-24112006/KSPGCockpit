@@ -31,8 +31,8 @@ def _assign(user_id: int, username: str, role: str, plant_id: str = "plant-1"):
 
 
 def _create_signed_item(api_client, jwt_factory, serial="SN-GATE-001") -> dict:
-    op_tok = jwt_factory(user_id=10, username="op.marcus", plant_id="plant-1")
-    api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {op_tok}")
+    scan_tok = jwt_factory(user_id=10, username="scan.marcus", plant_id="plant-1")
+    api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {scan_tok}")
     r1 = api_client.post(
         "/api/v1/ncm/items/inward-scan/",
         {
@@ -45,14 +45,23 @@ def _create_signed_item(api_client, jwt_factory, serial="SN-GATE-001") -> dict:
     assert r1.status_code == 201
     ncr_number = r1.json()["ncr_number"]
 
-    qa_tok = jwt_factory(user_id=11, username="qa.sarah", plant_id="plant-1")
-    api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {qa_tok}")
-    api_client.post("/api/v1/ncm/pin/", {"new_pin": "8842"}, format="json")
+    coord_tok = jwt_factory(user_id=14, username="coord.rajiv", plant_id="plant-1")
+    api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {coord_tok}")
+    assert (
+        api_client.put(
+            f"/api/v1/ncm/items/{ncr_number}/cft-assignments/",
+            {"members": [{"user_id": 12, "username": "cft.elena"}]},
+            format="json",
+        ).status_code
+        == 200
+    )
 
+    cft_tok = jwt_factory(user_id=12, username="cft.elena", plant_id="plant-1")
+    api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {cft_tok}")
     assert (
         api_client.post(
             f"/api/v1/ncm/items/{ncr_number}/inspection/",
-            {"version": 1, "measured_variance": "0.5mm"},
+            {"version": 2, "measured_variance": "0.5mm"},
             format="json",
         ).status_code
         == 200
@@ -60,7 +69,7 @@ def _create_signed_item(api_client, jwt_factory, serial="SN-GATE-001") -> dict:
     assert (
         api_client.post(
             f"/api/v1/ncm/items/{ncr_number}/cft-messages/",
-            {"version": 2, "message": "Route to rework"},
+            {"version": 3, "message": "Route to rework"},
             format="json",
         ).status_code
         == 201
@@ -69,7 +78,7 @@ def _create_signed_item(api_client, jwt_factory, serial="SN-GATE-001") -> dict:
         api_client.put(
             f"/api/v1/ncm/items/{ncr_number}/disposition/",
             {
-                "version": 3,
+                "version": 4,
                 "type": "rework",
                 "target_destination": "Rework Buffer · R-01 (Machining Bay)",
             },
@@ -77,10 +86,14 @@ def _create_signed_item(api_client, jwt_factory, serial="SN-GATE-001") -> dict:
         ).status_code
         == 200
     )
+
+    qa_tok = jwt_factory(user_id=11, username="qa.sarah", plant_id="plant-1")
+    api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {qa_tok}")
+    api_client.post("/api/v1/ncm/pin/", {"new_pin": "8842"}, format="json")
     r_so = api_client.post(
         f"/api/v1/ncm/items/{ncr_number}/signoff/",
         {
-            "version": 4,
+            "version": 5,
             "comments": "Cleared for rework",
             "pin": "8842",
             "signature": VALID_PNG_DATA_URL,
@@ -103,14 +116,13 @@ def test_exit_gate_role_gating_unknown_and_unsigned_interlock(
     api_client, jwt_factory, temp_storage
 ):
     call_command("seed_masterdata")
-    _assign(10, "op.marcus", NcmRole.LINE_OPERATOR)
-    _assign(11, "qa.sarah", NcmRole.QA_LEAD)
-    _assign(12, "mfg.elena", NcmRole.MFG_ENGINEER)
-    _assign(13, "des.david", NcmRole.DESIGN_ENGINEER)
-    _assign(14, "pm.rajiv", NcmRole.PLANT_MANAGER)
+    _assign(10, "scan.marcus", NcmRole.SCANNER)
+    _assign(11, "qa.sarah", NcmRole.QA)
+    _assign(12, "cft.elena", NcmRole.CFT_MEMBER)
+    _assign(14, "coord.rajiv", NcmRole.NCM_COORDINATOR)
 
-    # Disallowed roles -> 403
-    for uid, uname in ((12, "mfg.elena"), (13, "des.david")):
+    # Disallowed roles (ONLY Scanner may execute outward gate scanning) -> 403
+    for uid, uname in ((11, "qa.sarah"), (12, "cft.elena"), (14, "coord.rajiv")):
         tok = jwt_factory(user_id=uid, username=uname, plant_id="plant-1")
         api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {tok}")
         assert (
@@ -122,10 +134,10 @@ def test_exit_gate_role_gating_unknown_and_unsigned_interlock(
             == 403
         )
 
-    op_tok = jwt_factory(user_id=10, username="op.marcus", plant_id="plant-1")
-    api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {op_tok}")
+    scan_tok = jwt_factory(user_id=10, username="scan.marcus", plant_id="plant-1")
+    api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {scan_tok}")
 
-    # Unknown identifier -> 404 + GateEvent(unknown) + alerts to qa_lead & plant_manager
+    # Unknown identifier -> 404 + GateEvent(unknown) + alerts to qa & ncm_coordinator
     r_unk = api_client.post(
         "/api/v1/ncm/gate/exit-scan/",
         {"identifier": "SN-DOES-NOT-EXIST"},
@@ -138,10 +150,10 @@ def test_exit_gate_role_gating_unknown_and_unsigned_interlock(
         outcome=GateEventOutcome.UNKNOWN, identifier="SN-DOES-NOT-EXIST"
     ).exists()
     assert NcmNotification.objects.filter(
-        ncr_id="UNKNOWN", action_type="gate_alert", target_role="qa_lead"
+        ncr_id="UNKNOWN", action_type="gate_alert", target_role="qa"
     ).exists()
     assert NcmNotification.objects.filter(
-        ncr_id="UNKNOWN", action_type="gate_alert", target_role="plant_manager"
+        ncr_id="UNKNOWN", action_type="gate_alert", target_role="ncm_coordinator"
     ).exists()
 
     # Unsigned item in inward_logged -> 403 GATE INTERLOCK TRIGGERED + GateEvent + alerts
@@ -172,10 +184,10 @@ def test_exit_gate_role_gating_unknown_and_unsigned_interlock(
         ncr_number=unsigned_ncr, outcome=GateEventOutcome.DENIED
     ).exists()
     assert NcmNotification.objects.filter(
-        ncr_id=unsigned_ncr, action_type="gate_alert", target_role="qa_lead"
+        ncr_id=unsigned_ncr, action_type="gate_alert", target_role="qa"
     ).exists()
     assert NcmNotification.objects.filter(
-        ncr_id=unsigned_ncr, action_type="gate_alert", target_role="plant_manager"
+        ncr_id=unsigned_ncr, action_type="gate_alert", target_role="ncm_coordinator"
     ).exists()
     assert NcmItem.objects.get(ncr_number=unsigned_ncr).status == NcmStatus.INWARD_LOGGED
 
@@ -185,14 +197,16 @@ def test_exit_gate_allowed_and_double_scan_idempotent(
     api_client, jwt_factory, temp_storage
 ):
     call_command("seed_masterdata")
-    _assign(10, "op.marcus", NcmRole.LINE_OPERATOR)
-    _assign(11, "qa.sarah", NcmRole.QA_LEAD)
+    _assign(10, "scan.marcus", NcmRole.SCANNER)
+    _assign(11, "qa.sarah", NcmRole.QA)
+    _assign(12, "cft.elena", NcmRole.CFT_MEMBER)
+    _assign(14, "coord.rajiv", NcmRole.NCM_COORDINATOR)
 
     signed_item = _create_signed_item(api_client, jwt_factory, serial="SN-GATE-OK")
     ncr_number = signed_item["ncr_number"]
 
-    op_tok = jwt_factory(user_id=10, username="op.marcus", plant_id="plant-1")
-    api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {op_tok}")
+    scan_tok = jwt_factory(user_id=10, username="scan.marcus", plant_id="plant-1")
+    api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {scan_tok}")
 
     # First scan succeeds
     r1 = api_client.post(
@@ -248,8 +262,9 @@ from django.core.management import call_command
 from django.db import connections
 import apps.ncr.services as ncr_services
 from apps.common.context import NcmContext
-from apps.common.models import NcmRole
+from apps.common.models import NcmRole, NcmRoleAssignment
 from apps.common.services import set_or_change_signoff_pin
+from apps.ncr import cft_services
 from apps.ncr.models import ExitRecord, GatePassYearCounter
 from apps.ncr.tests.test_step6_quality_signoff import VALID_PNG_DATA_URL
 
@@ -261,24 +276,41 @@ with connections["default"].cursor() as cursor:
     cursor.execute("PRAGMA busy_timeout=30000;")
 connections.close_all()
 
-op_ctx = NcmContext(
+scan_ctx = NcmContext(
     user_id=10,
-    username="op.marcus",
-    ncm_role=NcmRole.LINE_OPERATOR,
+    username="scan.marcus",
+    ncm_role=NcmRole.SCANNER,
     plant_id="plant-1",
-    badge_id="OP-10",
+    badge_id="SC-10",
+)
+coord_ctx = NcmContext(
+    user_id=14,
+    username="coord.rajiv",
+    ncm_role=NcmRole.NCM_COORDINATOR,
+    plant_id="plant-1",
+    badge_id="CO-14",
+)
+cft_ctx = NcmContext(
+    user_id=12,
+    username="cft.elena",
+    ncm_role=NcmRole.CFT_MEMBER,
+    plant_id="plant-1",
+    badge_id="CF-12",
 )
 qa_ctx = NcmContext(
     user_id=11,
     username="qa.sarah",
-    ncm_role=NcmRole.QA_LEAD,
+    ncm_role=NcmRole.QA,
     plant_id="plant-1",
     badge_id="QA-11",
+)
+NcmRoleAssignment.objects.create(
+    user_id=12, username="cft.elena", ncm_role=NcmRole.CFT_MEMBER, plant_id="plant-1", badge_id="CF-12"
 )
 set_or_change_signoff_pin(user_id=11, username="qa.sarah", new_pin="8842")
 
 item = ncr_services.inward_scan_register(
-    ctx=op_ctx,
+    ctx=scan_ctx,
     data={{
         "serial_number": "SN-RACE-GATE",
         "part_number": "PA-8840-E",
@@ -286,26 +318,31 @@ item = ncr_services.inward_scan_register(
         "severity": "Major",
     }},
 )
+item = cft_services.assign_cft_members(
+    item_pk=item.pk,
+    ctx=coord_ctx,
+    data={{"members": [{{"user_id": 12, "username": "cft.elena"}}]}},
+)
 item = ncr_services.record_inspection(
     item_pk=item.pk,
-    ctx=qa_ctx,
-    data={{"version": 1, "measured_variance": "0.2mm"}},
+    ctx=cft_ctx,
+    data={{"version": 2, "measured_variance": "0.2mm"}},
 )
 item, _ = ncr_services.add_cft_message(
     item_pk=item.pk,
-    ctx=op_ctx,
-    data={{"version": 2, "message": "Rework"}},
+    ctx=cft_ctx,
+    data={{"version": 3, "message": "Rework"}},
 )
 item = ncr_services.save_final_disposition(
     item_pk=item.pk,
-    ctx=qa_ctx,
-    data={{"version": 3, "type": "rework", "target_destination": "Rework Bay R-01"}},
+    ctx=cft_ctx,
+    data={{"version": 4, "type": "rework", "target_destination": "Rework Bay R-01"}},
 )
 item = ncr_services.signoff_ncm_item(
     item_pk=item.pk,
     ctx=qa_ctx,
     data={{
-        "version": 4,
+        "version": 5,
         "comments": "Approved",
         "pin": "8842",
         "signature": VALID_PNG_DATA_URL,
@@ -317,7 +354,7 @@ def _gate_worker(_idx: int):
     connections.close_all()
     try:
         payload, status_code = ncr_services.process_exit_scan(
-            ctx=op_ctx,
+            ctx=scan_ctx,
             identifier="SN-RACE-GATE",
         )
         return (status_code, payload["result"], payload.get("gate_pass_id"))

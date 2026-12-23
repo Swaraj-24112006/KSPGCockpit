@@ -68,8 +68,8 @@ def test_inward_scan_master_lookup_critical_escalation_and_duplicate_409(
     api_client, jwt_factory
 ):
     call_command("seed_masterdata")
-    _assign(101, "op.marcus", NcmRole.LINE_OPERATOR, "plant-1")
-    tok = jwt_factory(user_id=101, username="op.marcus", plant_id="plant-1")
+    _assign(101, "scan.marcus", NcmRole.SCANNER, "plant-1")
+    tok = jwt_factory(user_id=101, username="scan.marcus", plant_id="plant-1")
     api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {tok}")
 
     resp = api_client.post(
@@ -102,7 +102,7 @@ def test_inward_scan_master_lookup_critical_escalation_and_duplicate_409(
         entity_type="NcmItem", entity_id=data["ncr_number"], action="INWARD_SCAN"
     ).exists()
     notif = NcmNotification.objects.get(ncr_id=data["ncr_number"])
-    assert notif.target_role == "qa_lead"
+    assert notif.target_role == "ncm_coordinator"
     assert notif.action_type == "inspect"
     assert notif.severity == "Critical"
 
@@ -166,10 +166,10 @@ connections.close_all()
 
 ctx = NcmContext(
     user_id=501,
-    username="op.concurrent",
-    ncm_role=NcmRole.LINE_OPERATOR,
+    username="scan.concurrent",
+    ncm_role=NcmRole.SCANNER,
     plant_id="plant-1",
-    badge_id="OP-501",
+    badge_id="SC-501",
 )
 
 def _worker(idx: int) -> str:
@@ -242,22 +242,22 @@ def test_ncr_list_detail_filters_ageing_plant_scoping_and_soft_delete(
     api_client, jwt_factory
 ):
     call_command("seed_masterdata")
-    _assign(201, "qa.p1", NcmRole.QA_LEAD, "plant-1")
-    _assign(202, "qa.p2", NcmRole.QA_LEAD, "plant-2")
+    _assign(201, "coord.p1", NcmRole.NCM_COORDINATOR, "plant-1")
+    _assign(202, "coord.p2", NcmRole.NCM_COORDINATOR, "plant-2")
 
     ctx_p1 = NcmContext(
-        user_id=201,
-        username="qa.p1",
-        ncm_role=NcmRole.QA_LEAD,
+        user_id=301,
+        username="scan.p1",
+        ncm_role=NcmRole.SCANNER,
         plant_id="plant-1",
-        badge_id="QA-201",
+        badge_id="SC-301",
     )
     ctx_p2 = NcmContext(
-        user_id=202,
-        username="qa.p2",
-        ncm_role=NcmRole.QA_LEAD,
+        user_id=302,
+        username="scan.p2",
+        ncm_role=NcmRole.SCANNER,
         plant_id="plant-2",
-        badge_id="QA-202",
+        badge_id="SC-302",
     )
 
     item1 = inward_scan_register(
@@ -298,7 +298,7 @@ def test_ncr_list_detail_filters_ageing_plant_scoping_and_soft_delete(
         },
     )
 
-    tok_p1 = jwt_factory(user_id=201, username="qa.p1", plant_id="plant-1")
+    tok_p1 = jwt_factory(user_id=201, username="coord.p1", plant_id="plant-1")
     api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {tok_p1}")
 
     # Plant-1 list excludes plant-2 item

@@ -12,6 +12,7 @@ import { ncmClient } from '../api/ncmClient';
 import { NcmApiError } from '../api/ncmRequest';
 import {
   CategoryAgeingThresholdDto,
+  CftDirectoryMemberDto,
   DashboardStatsDto,
   MaterialMasterItemDto,
   MinifactoryLineDto,
@@ -44,6 +45,7 @@ interface NcmApiContextValue {
   stats: DashboardStatsDto | null;
   notifications: NcmNotificationDto[];
   unreadCount: number;
+  cftDirectory: CftDirectoryMemberDto[];
 
   refreshAll: () => Promise<void>;
   refreshItemsAndStats: () => Promise<void>;
@@ -78,6 +80,7 @@ export const NcmApiProvider: React.FC<{
   const [items, setItems] = useState<NcmItemDto[]>([]);
   const [stats, setStats] = useState<DashboardStatsDto | null>(null);
   const [notifications, setNotifications] = useState<NcmNotificationDto[]>([]);
+  const [cftDirectory, setCftDirectory] = useState<CftDirectoryMemberDto[]>([]);
 
   const eventCursorRef = useRef<string | null>(null);
   const notifCursorRef = useRef<string | null>(null);
@@ -137,6 +140,9 @@ export const NcmApiProvider: React.FC<{
         refreshMasterdata(),
         refreshItemsAndStats(),
         refreshNotifications(),
+        me.ncm_role === 'ncm_coordinator'
+          ? ncmClient.listCftDirectory().then(setCftDirectory)
+          : Promise.resolve(setCftDirectory([])),
       ]);
 
       const ev = await ncmClient.listEvents();
@@ -249,6 +255,7 @@ export const NcmApiProvider: React.FC<{
     stats,
     notifications,
     unreadCount,
+    cftDirectory,
     refreshAll,
     refreshItemsAndStats,
     refreshNotifications,

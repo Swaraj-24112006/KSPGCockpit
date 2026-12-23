@@ -201,9 +201,9 @@ export default function LandingPage({
       category: 'scm',
       buttonId: 'launch-daily-md-btn',
       name: 'Daily MD Report',
-      description: 'Executive production summary, 12-view Data Hub, 6-stage workflow escalations, Team Leader shift logs, 4M, RMPM, CRM rollover, and manpower tracking.',
-      countLabel: '12 views',
-      toolsSummary: 'Executive summary · Data Hub · Workflow · TL shift · 4M · RMPM · CRM · Manpower',
+      description: 'Executive production summary, 14-view suite with Morning Plan, Shift Plan vs Actual, Data Hub, 6-stage workflow escalations, Team Leader shift logs, 4M, RMPM, CRM rollover, and manpower tracking.',
+      countLabel: '14 views',
+      toolsSummary: 'Executive summary · Daily report · Shift report · Data Hub · Workflow · TL shift · 4M · RMPM · CRM · Manpower',
       actionLabel: 'Open Daily MD report',
       icon: FileSpreadsheet,
       permitted: dailyMdPermitted,
@@ -281,7 +281,7 @@ export default function LandingPage({
             tone={permittedCount === workspaces.length ? 'ok' : 'neutral'}
             hint={roleBadge.label}
           />
-          <Stat label="Integrated plant tools" value={30} hint="Applications, workflows, and stations" />
+          <Stat label="Integrated plant tools" value={32} hint="Applications, workflows, and stations" />
         </div>
 
         <section className="space-y-4">

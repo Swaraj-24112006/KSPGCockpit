@@ -57,8 +57,8 @@ def _advance_to_pending_signoff(
     serial="SN-SO-001",
     requires_capa_8d=True,
 ):
-    op_tok = jwt_factory(user_id=10, username="op.marcus", plant_id="plant-1")
-    api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {op_tok}")
+    scan_tok = jwt_factory(user_id=10, username="scan.marcus", plant_id="plant-1")
+    api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {scan_tok}")
     r1 = api_client.post(
         "/api/v1/ncm/items/inward-scan/",
         {
@@ -72,18 +72,29 @@ def _advance_to_pending_signoff(
     assert r1.status_code == 201
     ncr_number = r1.json()["ncr_number"]
 
-    qa_tok = jwt_factory(user_id=11, username="qa.sarah", plant_id="plant-1")
-    api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {qa_tok}")
+    coord_tok = jwt_factory(user_id=14, username="coord.rajiv", plant_id="plant-1")
+    api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {coord_tok}")
+    assert (
+        api_client.put(
+            f"/api/v1/ncm/items/{ncr_number}/cft-assignments/",
+            {"members": [{"user_id": 12, "username": "cft.elena"}]},
+            format="json",
+        ).status_code
+        == 200
+    )
+
+    cft_tok = jwt_factory(user_id=12, username="cft.elena", plant_id="plant-1")
+    api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {cft_tok}")
     r2 = api_client.post(
         f"/api/v1/ncm/items/{ncr_number}/inspection/",
-        {"version": 1, "measured_variance": "0.9mm gap"},
+        {"version": 2, "measured_variance": "0.9mm gap"},
         format="json",
     )
     assert r2.status_code == 200
 
     r3 = api_client.post(
         f"/api/v1/ncm/items/{ncr_number}/cft-messages/",
-        {"version": 2, "message": "Needs rework + CAPA", "proposed_disposition": "rework"},
+        {"version": 3, "message": "Needs rework + CAPA", "proposed_disposition": "rework"},
         format="json",
     )
     assert r3.status_code == 201
@@ -91,7 +102,7 @@ def _advance_to_pending_signoff(
     r4 = api_client.put(
         f"/api/v1/ncm/items/{ncr_number}/disposition/",
         {
-            "version": 3,
+            "version": 4,
             "type": "rework",
             "target_destination": "Rework Buffer · R-01 (Machining Bay)",
             "routing_instructions": "Laser re-weld and HiPot test",
@@ -117,10 +128,12 @@ def test_qa_signoff_success_capa_autogen_sha256_and_verify(
     api_client, jwt_factory, temp_storage
 ):
     call_command("seed_masterdata")
-    _assign(10, "op.marcus", NcmRole.LINE_OPERATOR)
-    _assign(11, "qa.sarah", NcmRole.QA_LEAD)
+    _assign(10, "scan.marcus", NcmRole.SCANNER)
+    _assign(11, "qa.sarah", NcmRole.QA)
+    _assign(12, "cft.elena", NcmRole.CFT_MEMBER)
+    _assign(14, "coord.rajiv", NcmRole.NCM_COORDINATOR)
 
-    # Configure QA Lead PIN
+    # Configure QA PIN
     qa_tok = jwt_factory(user_id=11, username="qa.sarah", plant_id="plant-1")
     api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {qa_tok}")
     assert (
@@ -135,7 +148,8 @@ def test_qa_signoff_success_capa_autogen_sha256_and_verify(
     resp = api_client.post(
         f"/api/v1/ncm/items/{ncr_number}/signoff/",
         {
-            "version": 4,
+            "version": 5,
+            "decision": "approve",
             "comments": "Approved with mandatory 8D CAPA",
             "pin": "8842",
             "signature": VALID_PNG_DATA_URL,
@@ -145,7 +159,7 @@ def test_qa_signoff_success_capa_autogen_sha256_and_verify(
     assert resp.status_code == 200
     data = resp.json()
     assert data["status"] == NcmStatus.QA_APPROVED
-    assert data["version"] == 5
+    assert data["version"] == 6
 
     so = data["quality_sign_off"]
     assert so["signed"] is True
@@ -176,16 +190,16 @@ def test_signoff_wrong_role_403_and_wrong_pin_403_lockout(
     api_client, jwt_factory, temp_storage
 ):
     call_command("seed_masterdata")
-    _assign(10, "op.marcus", NcmRole.LINE_OPERATOR)
-    _assign(11, "qa.sarah", NcmRole.QA_LEAD)
-    _assign(12, "mfg.elena", NcmRole.MFG_ENGINEER)
-    _assign(14, "pm.rajiv", NcmRole.PLANT_MANAGER)
+    _assign(10, "scan.marcus", NcmRole.SCANNER)
+    _assign(11, "qa.sarah", NcmRole.QA)
+    _assign(12, "cft.elena", NcmRole.CFT_MEMBER)
+    _assign(14, "coord.rajiv", NcmRole.NCM_COORDINATOR)
 
     item = _advance_to_pending_signoff(api_client, jwt_factory, serial="SN-SO-PIN")
     ncr_number = item["ncr_number"]
 
-    # Wrong role -> 403
-    for uid, uname in ((10, "op.marcus"), (12, "mfg.elena"), (14, "pm.rajiv")):
+    # Wrong role -> 403 (Scanner, CFT Member, and Coordinator cannot bypass QA approval)
+    for uid, uname in ((10, "scan.marcus"), (12, "cft.elena"), (14, "coord.rajiv")):
         tok = jwt_factory(user_id=uid, username=uname, plant_id="plant-1")
         api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {tok}")
         r = api_client.post(
@@ -243,14 +257,18 @@ def test_signoff_missing_or_invalid_signature_and_wrong_state(
     api_client, jwt_factory, temp_storage
 ):
     call_command("seed_masterdata")
-    _assign(10, "op.marcus", NcmRole.LINE_OPERATOR)
-    _assign(11, "qa.sarah", NcmRole.QA_LEAD)
+    _assign(10, "scan.marcus", NcmRole.SCANNER)
+    _assign(11, "qa.sarah", NcmRole.QA)
+    _assign(12, "cft.elena", NcmRole.CFT_MEMBER)
+    _assign(14, "coord.rajiv", NcmRole.NCM_COORDINATOR)
 
     qa_tok = jwt_factory(user_id=11, username="qa.sarah", plant_id="plant-1")
     api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {qa_tok}")
     api_client.post("/api/v1/ncm/pin/", {"new_pin": "8842"}, format="json")
 
-    # Item in inward_logged -> wrong state 409
+    # Item in inward_logged -> QA cannot access or sign off early (403)
+    scan_tok = jwt_factory(user_id=10, username="scan.marcus", plant_id="plant-1")
+    api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {scan_tok}")
     r_inward = api_client.post(
         "/api/v1/ncm/items/inward-scan/",
         {
@@ -263,16 +281,19 @@ def test_signoff_missing_or_invalid_signature_and_wrong_state(
     )
     early_ncr = r_inward.json()["ncr_number"]
 
+    api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {qa_tok}")
     r_early_so = api_client.post(
         f"/api/v1/ncm/items/{early_ncr}/signoff/",
         {"pin": "8842", "comments": "Early", "signature": VALID_PNG_DATA_URL},
         format="json",
     )
-    assert r_early_so.status_code == 409
+    assert r_early_so.status_code == 403
 
     # Pending sign-off item with missing/invalid signatures -> 400
     item = _advance_to_pending_signoff(api_client, jwt_factory, serial="SN-SO-SIG")
     ncr_number = item["ncr_number"]
+
+    api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {qa_tok}")
 
     # Missing signature
     assert (
@@ -317,8 +338,10 @@ def test_tampering_detected_and_post_signoff_mutation_rejected(
     api_client, jwt_factory, temp_storage
 ):
     call_command("seed_masterdata")
-    _assign(10, "op.marcus", NcmRole.LINE_OPERATOR)
-    _assign(11, "qa.sarah", NcmRole.QA_LEAD)
+    _assign(10, "scan.marcus", NcmRole.SCANNER)
+    _assign(11, "qa.sarah", NcmRole.QA)
+    _assign(12, "cft.elena", NcmRole.CFT_MEMBER)
+    _assign(14, "coord.rajiv", NcmRole.NCM_COORDINATOR)
 
     qa_tok = jwt_factory(user_id=11, username="qa.sarah", plant_id="plant-1")
     api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {qa_tok}")
@@ -327,11 +350,12 @@ def test_tampering_detected_and_post_signoff_mutation_rejected(
     item_data = _advance_to_pending_signoff(api_client, jwt_factory, serial="SN-SO-TAMPER")
     ncr_number = item_data["ncr_number"]
 
+    api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {qa_tok}")
     assert (
         api_client.post(
             f"/api/v1/ncm/items/{ncr_number}/signoff/",
             {
-                "version": 4,
+                "version": 5,
                 "comments": "Original approval comment",
                 "pin": "8842",
                 "signature": VALID_PNG_DATA_URL,
@@ -366,17 +390,20 @@ def test_tampering_detected_and_post_signoff_mutation_rejected(
     with pytest.raises(PermissionError):
         FinalDisposition.objects.filter(pk=disp_obj.pk).update(target_destination="Bulk")
 
-    # API disposition mutation after sign-off rejected with 403
+    # API disposition mutation after sign-off rejected (409 for non-CFT or 403)
+    cft_tok = jwt_factory(user_id=12, username="cft.elena", plant_id="plant-1")
+    api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {cft_tok}")
     assert (
         api_client.put(
             f"/api/v1/ncm/items/{ncr_number}/disposition/",
-            {"version": 5, "type": "scrap", "target_destination": "Scrap"},
+            {"version": 6, "type": "scrap", "target_destination": "Scrap"},
             format="json",
         ).status_code
         == 403
     )
 
     # Simulate DB-level tampering bypassing ORM -> verify endpoint detects mismatch
+    api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {qa_tok}")
     with connection.cursor() as cursor:
         cursor.execute(
             "UPDATE ncm_quality_signoffs SET approval_rationale = %s WHERE id = %s",

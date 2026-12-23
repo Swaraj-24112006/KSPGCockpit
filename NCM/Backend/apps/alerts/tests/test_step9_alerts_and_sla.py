@@ -26,13 +26,13 @@ def test_sla_monitor_dedupe_across_repeated_runs_and_escalation():
     call_command("seed_masterdata")
     ctx = NcmContext(
         user_id=10,
-        username="op.marcus",
-        ncm_role=NcmRole.LINE_OPERATOR,
+        username="scan.marcus",
+        ncm_role=NcmRole.SCANNER,
         plant_id="plant-1",
-        badge_id="OP-10",
+        badge_id="SC-10",
     )
 
-    # Power Electronics & Inverters has warning=12h, critical=24h, target_role=qa_lead
+    # Power Electronics & Inverters has warning=12h, critical=24h, target_role=qa
     fresh_item = inward_scan_register(
         ctx=ctx,
         data={
@@ -88,7 +88,7 @@ def test_sla_monitor_dedupe_across_repeated_runs_and_escalation():
     )
     assert warn_notif.dedupe_key == f"notif-warn-{warn_item.ncr_number}-12"
     assert warn_notif.severity == "Major"
-    assert warn_notif.target_role == "qa_lead"
+    assert warn_notif.target_role == "qa"
     assert warn_notif.breached_threshold_hours == 12
 
     crit_notif = NcmNotification.objects.get(
@@ -127,10 +127,10 @@ def test_sla_monitor_dedupe_across_repeated_runs_and_escalation():
 def test_notifications_role_filtering_per_user_read_and_cursor(
     api_client, jwt_factory, django_assert_num_queries
 ):
-    _assign(10, "op.marcus", NcmRole.LINE_OPERATOR, "plant-1")
-    _assign(11, "qa.sarah", NcmRole.QA_LEAD, "plant-1")
-    _assign(12, "qa.two", NcmRole.QA_LEAD, "plant-1")
-    _assign(20, "qa.p2", NcmRole.QA_LEAD, "plant-2")
+    _assign(10, "scan.marcus", NcmRole.SCANNER, "plant-1")
+    _assign(11, "qa.sarah", NcmRole.QA, "plant-1")
+    _assign(12, "qa.two", NcmRole.QA, "plant-1")
+    _assign(20, "qa.p2", NcmRole.QA, "plant-2")
 
     n_all = NcmNotification.objects.create(
         plant_id="plant-1",
@@ -145,15 +145,15 @@ def test_notifications_role_filtering_per_user_read_and_cursor(
         ncr_id="NCR-2026-0002",
         title="QA Only 1",
         message="QA 1",
-        target_role="qa_lead",
+        target_role="qa",
         action_type="sign_off",
     )
-    n_op = NcmNotification.objects.create(
+    n_scan = NcmNotification.objects.create(
         plant_id="plant-1",
         ncr_id="NCR-2026-0003",
-        title="Operator Only",
-        message="Op",
-        target_role="line_operator",
+        title="Scanner Only",
+        message="Scanner",
+        target_role="scanner",
         action_type="gate_alert",
     )
     n_qa2 = NcmNotification.objects.create(
@@ -161,7 +161,7 @@ def test_notifications_role_filtering_per_user_read_and_cursor(
         ncr_id="NCR-2026-0004",
         title="QA Only 2",
         message="QA 2",
-        target_role="qa_lead",
+        target_role="qa",
         action_type="inspect",
     )
     NcmNotification.objects.create(
@@ -169,27 +169,27 @@ def test_notifications_role_filtering_per_user_read_and_cursor(
         ncr_id="NCR-2026-0005",
         title="Plant 2 QA",
         message="Other plant",
-        target_role="qa_lead",
+        target_role="qa",
         action_type="inspect",
     )
 
-    # Line operator sees only 'all' and 'line_operator' in plant-1
-    op_tok = jwt_factory(user_id=10, username="op.marcus", plant_id="plant-1")
-    api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {op_tok}")
+    # Scanner sees only 'all' and 'scanner' in plant-1
+    scan_tok = jwt_factory(user_id=10, username="scan.marcus", plant_id="plant-1")
+    api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {scan_tok}")
     r_op = api_client.get("/api/v1/ncm/notifications/")
     assert r_op.status_code == 200
-    assert {row["id"] for row in r_op.json()["results"]} == {n_all.pk, n_op.pk}
+    assert {row["id"] for row in r_op.json()["results"]} == {n_all.pk, n_scan.pk}
 
-    # QA Lead 1 sees n_all, n_qa1, n_qa2 (cursor-paginated with ?since=0&limit=2)
+    # QA 1 sees QA notifications (n_qa1, n_qa2) plus any 'all' alert matching QA-visible items
     qa1_tok = jwt_factory(user_id=11, username="qa.sarah", plant_id="plant-1")
     api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {qa1_tok}")
 
     with django_assert_num_queries(2):
         # 1 query for NcmRoleAssignment (cached per request) + 1 annotated notification query
-        p1 = api_client.get("/api/v1/ncm/notifications/?since=0&limit=2")
+        p1 = api_client.get("/api/v1/ncm/notifications/?since=0&limit=1")
     assert p1.status_code == 200
     d1 = p1.json()
-    assert [row["id"] for row in d1["results"]] == [n_all.pk, n_qa1.pk]
+    assert [row["id"] for row in d1["results"]] == [n_qa1.pk]
     assert d1["has_more"] is True
     assert d1["next_cursor"] == str(n_qa1.pk)
 
@@ -203,13 +203,12 @@ def test_notifications_role_filtering_per_user_read_and_cursor(
     # Per-user read state: QA1 marks n_qa1 read; QA2 still sees it unread!
     assert api_client.post(f"/api/v1/ncm/notifications/{n_qa1.pk}/read/").status_code == 200
     r_qa1_unread = api_client.get("/api/v1/ncm/notifications/?unread=true")
-    assert {row["id"] for row in r_qa1_unread.json()["results"]} == {n_all.pk, n_qa2.pk}
+    assert {row["id"] for row in r_qa1_unread.json()["results"]} == {n_qa2.pk}
 
     qa2_tok = jwt_factory(user_id=12, username="qa.two", plant_id="plant-1")
     api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {qa2_tok}")
     r_qa2_unread = api_client.get("/api/v1/ncm/notifications/?unread=true")
     assert {row["id"] for row in r_qa2_unread.json()["results"]} == {
-        n_all.pk,
         n_qa1.pk,
         n_qa2.pk,
     }
@@ -218,9 +217,9 @@ def test_notifications_role_filtering_per_user_read_and_cursor(
     api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {qa1_tok}")
     r_all_read = api_client.post("/api/v1/ncm/notifications/read-all/")
     assert r_all_read.status_code == 200
-    assert r_all_read.json()["marked_count"] == 2
+    assert r_all_read.json()["marked_count"] == 1
     assert api_client.get("/api/v1/ncm/notifications/?unread=true").json()["results"] == []
-    assert NotificationRead.objects.filter(user_id=11).count() == 3
+    assert NotificationRead.objects.filter(user_id=11).count() == 2
 
     # New notification appears on next poll using previous cursor
     n_qa3 = NcmNotification.objects.create(
@@ -228,7 +227,7 @@ def test_notifications_role_filtering_per_user_read_and_cursor(
         ncr_id="NCR-2026-0006",
         title="QA Only 3",
         message="New",
-        target_role="qa_lead",
+        target_role="qa",
         action_type="sign_off",
     )
     p3 = api_client.get(f"/api/v1/ncm/notifications/?since={d2['next_cursor']}")
@@ -238,23 +237,24 @@ def test_notifications_role_filtering_per_user_read_and_cursor(
 @pytest.mark.django_db
 def test_dashboard_stats_and_events_polling_cursor(api_client, jwt_factory):
     call_command("seed_masterdata")
-    _assign(10, "op.marcus", NcmRole.LINE_OPERATOR, "plant-1")
-    _assign(11, "qa.sarah", NcmRole.QA_LEAD, "plant-1")
-    _assign(20, "qa.p2", NcmRole.QA_LEAD, "plant-2")
+    _assign(10, "scan.marcus", NcmRole.SCANNER, "plant-1")
+    _assign(12, "cft.elena", NcmRole.CFT_MEMBER, "plant-1")
+    _assign(13, "coord.rajiv", NcmRole.NCM_COORDINATOR, "plant-1")
+    _assign(20, "scan.p2", NcmRole.SCANNER, "plant-2")
 
     ctx_p1 = NcmContext(
         user_id=10,
-        username="op.marcus",
-        ncm_role=NcmRole.LINE_OPERATOR,
+        username="scan.marcus",
+        ncm_role=NcmRole.SCANNER,
         plant_id="plant-1",
-        badge_id="OP-10",
+        badge_id="SC-10",
     )
     ctx_p2 = NcmContext(
         user_id=20,
-        username="qa.p2",
-        ncm_role=NcmRole.QA_LEAD,
+        username="scan.p2",
+        ncm_role=NcmRole.SCANNER,
         plant_id="plant-2",
-        badge_id="QA-20",
+        badge_id="SC-20",
     )
 
     i_fresh = inward_scan_register(
@@ -311,8 +311,8 @@ def test_dashboard_stats_and_events_polling_cursor(api_client, jwt_factory):
         quarantine_timestamp=now - timedelta(hours=60),
     )
 
-    qa_tok = jwt_factory(user_id=11, username="qa.sarah", plant_id="plant-1")
-    api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {qa_tok}")
+    coord_tok = jwt_factory(user_id=13, username="coord.rajiv", plant_id="plant-1")
+    api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {coord_tok}")
 
     stats_resp = api_client.get("/api/v1/ncm/dashboard/stats/")
     assert stats_resp.status_code == 200
@@ -339,11 +339,11 @@ def test_dashboard_stats_and_events_polling_cursor(api_client, jwt_factory):
     assert ev2.status_code == 200
     assert ev2.json()["events"] == []
 
-    # Transition i_fresh -> inspection_active; change feed emits only i_fresh
+    # Coordinator assigns CFT member to i_fresh; change feed emits only i_fresh
     assert (
-        api_client.post(
-            f"/api/v1/ncm/items/{i_fresh.ncr_number}/inspection/",
-            {"version": 1, "measured_variance": "0.15mm"},
+        api_client.put(
+            f"/api/v1/ncm/items/{i_fresh.ncr_number}/cft-assignments/",
+            {"members": [{"user_id": 12, "username": "cft.elena"}]},
             format="json",
         ).status_code
         == 200
@@ -354,5 +354,5 @@ def test_dashboard_stats_and_events_polling_cursor(api_client, jwt_factory):
     e3_events = ev3.json()["events"]
     assert len(e3_events) == 1
     assert e3_events[0]["ncr_number"] == i_fresh.ncr_number
-    assert e3_events[0]["status"] == NcmStatus.INSPECTION_ACTIVE
+    assert e3_events[0]["status"] == NcmStatus.CFT_IN_REVIEW
     assert e3_events[0]["version"] == 2

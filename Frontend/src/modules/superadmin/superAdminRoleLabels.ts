@@ -36,7 +36,7 @@ export function resolveAllowedRolesForModule(rbacMetadata: RbacMetadata | null, 
       'none',
     ];
   }
-  if (moduleCode === 'ncm') return ['qa_lead', 'line_operator', 'mfg_engineer', 'design_engineer', 'plant_manager', 'none'];
+  if (moduleCode === 'ncm') return ['ncm_coordinator', 'scanner', 'cft_member', 'qa', 'none'];
   if (moduleCode === 'safety_desk') return ['initiator', 'committee', 'coordinator', 'medical_officer', 'none'];
   if (moduleCode === 'redflag') return ['initiator', 'action_owner', 'quality_reviewer', 'coordinator', 'none'];
   return ['initiator', 'committee', 'coordinator', 'admin', 'none'];
@@ -119,10 +119,9 @@ export function getRoleBadgeTone(moduleCode: string, roleName: string): BadgeTon
     return 'neutral';
   }
   if (moduleCode === 'ncm') {
-    if (roleName === 'plant_manager') return 'danger';
-    if (roleName === 'qa_lead') return 'info';
-    if (roleName === 'mfg_engineer') return 'ok';
-    if (roleName === 'design_engineer') return 'warn';
+    if (roleName === 'ncm_coordinator') return 'info';
+    if (roleName === 'qa') return 'ok';
+    if (roleName === 'cft_member') return 'warn';
     return 'neutral';
   }
   if (moduleCode === 'safety_desk') {

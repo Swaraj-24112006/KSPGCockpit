@@ -30,6 +30,7 @@ from executive_mis.models import (
     ManpowerAction,
     MisUserScope,
     ReportingPeriod,
+    TodayEscalation,
     WorkflowAuditLog,
 )
 from executive_mis.storage import MisObjectStorage, reset_mis_storage_singleton
@@ -1561,4 +1562,220 @@ class CockpitSsoJwtTests(MisBaseTestCase):
             self.assertEqual(c.get("/api/data-hub/catalog?period=2026-12", **hdr[rname]).status_code, 403)
             self.assertEqual(c.get("/api/input_files?period=2026-12", **hdr[rname]).status_code, 403)
             self.assertEqual(c.get("/api/download_input_file?period=2026-12&path=Master.xlsx", **hdr[rname]).status_code, 403)
+
+    def test_v40_sap_timezone_shift_breakdown_and_today_escalations_rbac(self):
+        """Verify v40 TZ_Config DST, DE->IST 07:30 shift day, shift plan aliases, daily_events shift split, and today_escalations RBAC."""
+        from executive_mis import engine as mis_engine
+        from executive_mis.excel_io import parse_workbook_bytes
+
+        # 1. EU DST boundary check (last Sunday of March 2026 = Mar 29 02:00, last Sunday of Oct 2026 = Oct 25 03:00)
+        self.assertFalse(mis_engine.eu_germany_is_cest(2026, 3, 29, 1 * 3600 + 59 * 60))
+        self.assertTrue(mis_engine.eu_germany_is_cest(2026, 3, 29, 2 * 3600))
+        self.assertTrue(mis_engine.eu_germany_is_cest(2026, 10, 25, 2 * 3600 + 59 * 60))
+        self.assertFalse(mis_engine.eu_germany_is_cest(2026, 10, 25, 3 * 3600))
+
+        # 2. TZ_Config sheet skipped for Calendar + applied for MB51 SAP DE->IST & 07:30 boundary
+        cal_bytes = _xlsx_bytes([
+            ("TZ_Config", [
+                ["Start_Date", "End_Date", "Offset_HHMM", "Season"],
+                ["2026-12-01", "2026-12-31", "+4:30", "Winter CET"],
+            ]),
+            ("Calendar", [
+                ["Date", "Is_Working", "Week no"],
+                ["09.12.2026", 1, "WK02"],
+                ["10.12.2026", 1, "WK02"],
+                ["11.12.2026", 1, "WK02"],
+            ]),
+        ])
+        # Test content-sniff fallback column name ("ClockVal") and DD.MM.YYYY date strings:
+        # 2026-12-10 02:45:00 DE (+4:30) = 07:15:00 IST -> < 07:30 boundary -> prod date shifts to 2026-12-09 Shift C
+        # 2026-12-10 03:15:00 DE (+4:30) = 07:45:00 IST -> 2026-12-10 Shift A
+        # 2026-12-10 19:45:00 DE (+4:30) = 2026-12-11 00:15:00 IST -> prod date stays 2026-12-10 Shift B
+        mb51_bytes = _xlsx_bytes([
+            ("MB51", [
+                ["Posting Date", "Entered on", "ClockVal", "Material", "Material Description", "Movement type", "Qty in unit of entry"],
+                ["10.12.2026", "10.12.2026", "02:45:00", "70010451", "CWA 400 Pump", 101, 40],
+                ["10.12.2026", "10.12.2026", "03:15:00", "70010451", "CWA 400 Pump", 101, 100],
+                ["10.12.2026", "10.12.2026", "19:45:00", "70010451", "CWA 400 Pump", 101, 60],
+            ]),
+        ])
+        # Test flexible production plan shift headers ("SHIFT A PLAN", "2ND SHIFT", "PLAN C")
+        plan_bytes = _xlsx_bytes([
+            ("MF1", [
+                ["Date", "Mini Factory", "Line", "Product Number", "Product Name", "SHIFT A PLAN", "2ND SHIFT", "PLAN C", "Total"],
+                ["10.12.2026", "MF1", "CWA Line 1", "70010451", "CWA 400 Pump", 110, 70, 20, 200],
+                ["11.12.2026", "MF1", "CWA Line 1", "70010451", "CWA 400 Pump", 90, 60, 30, 180],
+            ]),
+        ])
+        fixtures = _build_fixture_workbooks()
+        fixtures["Calendar.xlsx"] = ("Input/Calendar.xlsx", cal_bytes)
+        fixtures["Mb51.xlsx"] = ("Input/Mb51.xlsx", mb51_bytes)
+        fixtures["Production Plan.xlsx"] = ("Input/Production Plan.xlsx", plan_bytes)
+
+        c = Client()
+        tokens = {
+            "DATA_ADMIN": self._make_cockpit_jwt(user_id=501, username="v40_da", daily_md_role="data_admin", daily_md_mf="ALL"),
+            "PLANT_HEAD": self._make_cockpit_jwt(user_id=502, username="v40_ph", daily_md_role="plant_head", daily_md_mf="ALL"),
+            "OPERATION_HEAD": self._make_cockpit_jwt(user_id=503, username="v40_oh", daily_md_role="operation_head", daily_md_mf="ALL"),
+            "PRODUCTION_PLANNER": self._make_cockpit_jwt(user_id=504, username="v40_pl", daily_md_role="production_planner", daily_md_mf="ALL"),
+            "MF_MANAGER": self._make_cockpit_jwt(user_id=505, username="v40_mfm", daily_md_role="mf_manager", daily_md_mf="MF1"),
+            "PRODUCTION_COORDINATOR": self._make_cockpit_jwt(user_id=506, username="v40_pc", daily_md_role="production_coordinator", daily_md_mf="MF2"),
+            "SHIFT_SUPERVISOR": self._make_cockpit_jwt(user_id=507, username="v40_ss", daily_md_role="shift_supervisor", daily_md_mf="ALL", daily_md_shift="A"),
+            "TEAM_LEADER": self._make_cockpit_jwt(user_id=508, username="v40_tl", daily_md_role="team_leader", daily_md_mf="MF1", daily_md_shift="A"),
+        }
+        hdr = {k: {"HTTP_AUTHORIZATION": f"Bearer {v}"} for k, v in tokens.items()}
+
+        r_up = c.post(
+            "/api/upload_input_files",
+            data={
+                "period": "2026-12",
+                "files": [
+                    _uploaded(fname, raw)
+                    for fname, (_, raw) in fixtures.items()
+                ],
+                "relPaths": json.dumps([rp for rp, _ in fixtures.values()]),
+            },
+            **hdr["DATA_ADMIN"],
+        )
+        self.assertEqual(r_up.status_code, 200, r_up.content)
+
+        # Verify payload meta.tz_info, default_today_date, plan_dates, and daily_events shift breakdown
+        r_data = c.get("/api/data?period=2026-12", **hdr["DATA_ADMIN"])
+        self.assertEqual(r_data.status_code, 200)
+        payload = r_data.json()
+        tz_info = payload["meta"]["tz_info"]
+        self.assertTrue(tz_info["used_time_shift"])
+        self.assertEqual(tz_info["cols"]["time"], "ClockVal")
+        self.assertEqual(tz_info["shifted_rows"], 1)  # 02:45 DE -> 07:15 IST shifted to 2026-12-09
+        self.assertEqual(tz_info["shift_qty"], {"A": 100.0, "B": 60.0, "C": 40.0})
+        self.assertIn("2026-12-11", payload["meta"]["plan_dates"])
+        self.assertEqual(payload["meta"]["default_ref_date"], "2026-12-10")
+        self.assertEqual(payload["meta"]["default_today_date"], "2026-12-11")
+
+        ev_map = {f"{e['date']}::{e['part']}": e for e in payload["daily_events"]}
+        self.assertEqual(ev_map["2026-12-09::70010451"]["act_shift_c"], 40.0)
+        self.assertEqual(ev_map["2026-12-10::70010451"]["shift_a"], 110.0)
+        self.assertEqual(ev_map["2026-12-10::70010451"]["shift_b"], 70.0)
+        self.assertEqual(ev_map["2026-12-10::70010451"]["shift_c"], 20.0)
+        self.assertEqual(ev_map["2026-12-10::70010451"]["act_shift_a"], 100.0)
+        self.assertEqual(ev_map["2026-12-10::70010451"]["act_shift_b"], 60.0)
+
+        # Verify /api/save_today_esc & /api/delete_today_esc RBAC, validation & scoping
+        # Missing required Issue -> 400
+        self.assertEqual(
+            c.post(
+                "/api/save_today_esc",
+                data=json.dumps({"period": "2026-12", "Plan_Date": "2026-12-11", "Mini Factory": "MF1", "Issue / Bottleneck": ""}),
+                content_type="application/json",
+                **hdr["DATA_ADMIN"],
+            ).status_code,
+            400,
+        )
+
+        # Disallowed roles on save_today_esc -> 403
+        for rname in ("OPERATION_HEAD", "PRODUCTION_PLANNER", "TEAM_LEADER"):
+            self.assertEqual(
+                c.post(
+                    "/api/save_today_esc",
+                    data=json.dumps({"period": "2026-12", "Plan_Date": "2026-12-11", "Mini Factory": "MF1", "Issue / Bottleneck": "Denied"}),
+                    content_type="application/json",
+                    **hdr[rname],
+                ).status_code,
+                403,
+            )
+
+        # Coordinator (MF2) denied for MF1 (403), allowed for MF2 (200)
+        self.assertEqual(
+            c.post(
+                "/api/save_today_esc",
+                data=json.dumps({"period": "2026-12", "Plan_Date": "2026-12-11", "Mini Factory": "MF1", "Issue / Bottleneck": "Wrong MF"}),
+                content_type="application/json",
+                **hdr["PRODUCTION_COORDINATOR"],
+            ).status_code,
+            403,
+        )
+        r_save_mf2 = c.post(
+            "/api/save_today_esc",
+            data=json.dumps({
+                "period": "2026-12",
+                "Esc_ID": "ESC_MF2_1",
+                "Plan_Date": "2026-12-11",
+                "Mini Factory": "MF2",
+                "Product Number": "70030511",
+                "Risk Category": "BadRisk",
+                "Priority": "Urgent",
+                "Status": "Unknown",
+                "Issue / Bottleneck": "Line sensor fault",
+            }),
+            content_type="application/json",
+            **hdr["PRODUCTION_COORDINATOR"],
+        )
+        self.assertEqual(r_save_mf2.status_code, 200, r_save_mf2.content)
+        rec_mf2 = r_save_mf2.json()["record"]
+        # Allowlists coerce unknown values to safe defaults
+        self.assertEqual(rec_mf2["Risk Category"], "Other")
+        self.assertEqual(rec_mf2["Priority"], "High")
+        self.assertEqual(rec_mf2["Status"], "Escalated")
+
+        # Shift Supervisor can save MF1 escalation (200) + audit written, but CANNOT delete (403)
+        r_save_ss = c.post(
+            "/api/save_today_esc",
+            data=json.dumps({
+                "period": "2026-12",
+                "Esc_ID": "ESC_MF1_SS",
+                "Plan_Date": "2026-12-11",
+                "Mini Factory": "MF1",
+                "Priority": "Critical",
+                "Risk Category": "Machine",
+                "Status": "In Progress",
+                "Issue / Bottleneck": "Coolant leak on Station 3",
+            }),
+            content_type="application/json",
+            **hdr["SHIFT_SUPERVISOR"],
+        )
+        self.assertEqual(r_save_ss.status_code, 200, r_save_ss.content)
+        self.assertTrue(
+            WorkflowAuditLog.objects.filter(
+                period_ym="2026-12", item_type="TODAY_ESCALATION", item_key="ESC_MF1_SS", action="CREATED_TODAY_ESC"
+            ).exists()
+        )
+        self.assertEqual(
+            c.post(
+                "/api/delete_today_esc",
+                data=json.dumps({"period": "2026-12", "Esc_ID": "ESC_MF1_SS"}),
+                content_type="application/json",
+                **hdr["SHIFT_SUPERVISOR"],
+            ).status_code,
+            403,
+        )
+
+        # Scoping in /api/data: TEAM_LEADER sees [], MF_MANAGER sees only MF1, COORD sees only MF2, OH/PL/SS/DA/PH see both
+        self.assertEqual(c.get("/api/data?period=2026-12", **hdr["TEAM_LEADER"]).json()["today_escalations"], [])
+        mfm_escs = c.get("/api/data?period=2026-12", **hdr["MF_MANAGER"]).json()["today_escalations"]
+        self.assertEqual([e["Esc_ID"] for e in mfm_escs], ["ESC_MF1_SS"])
+        pc_escs = c.get("/api/data?period=2026-12", **hdr["PRODUCTION_COORDINATOR"]).json()["today_escalations"]
+        self.assertEqual([e["Esc_ID"] for e in pc_escs], ["ESC_MF2_1"])
+        for rname in ("DATA_ADMIN", "PLANT_HEAD", "OPERATION_HEAD", "PRODUCTION_PLANNER", "SHIFT_SUPERVISOR"):
+            ids = {e["Esc_ID"] for e in c.get("/api/data?period=2026-12", **hdr[rname]).json()["today_escalations"]}
+            self.assertEqual(ids, {"ESC_MF1_SS", "ESC_MF2_1"})
+
+        # Coordinator (MF2) cannot delete MF1 escalation (403); MF_MANAGER (MF1) can (200)
+        self.assertEqual(
+            c.post(
+                "/api/delete_today_esc",
+                data=json.dumps({"period": "2026-12", "Esc_ID": "ESC_MF1_SS"}),
+                content_type="application/json",
+                **hdr["PRODUCTION_COORDINATOR"],
+            ).status_code,
+            403,
+        )
+        r_del_mfm = c.post(
+            "/api/delete_today_esc",
+            data=json.dumps({"period": "2026-12", "Esc_ID": "ESC_MF1_SS"}),
+            content_type="application/json",
+            **hdr["MF_MANAGER"],
+        )
+        self.assertEqual(r_del_mfm.status_code, 200, r_del_mfm.content)
+        self.assertFalse(TodayEscalation.objects.filter(period_ym="2026-12", esc_id="ESC_MF1_SS").exists())
+
 

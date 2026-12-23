@@ -423,10 +423,18 @@ def build_ncr_report_pdf(item: NcmItem) -> bytes:
             except Exception:
                 pass
     else:
+        status_label = (
+            signoff.get_decision_display().upper()
+            if signoff and signoff.decision
+            else "PENDING"
+        )
+        remarks = (signoff.qa_remarks or signoff.approval_rationale) if signoff else ""
+        reviewer = f"<br/><b>Reviewed By:</b> {signoff.reviewed_by}" if signoff and signoff.reviewed_by else ""
         sig_flowables.append(
             Paragraph(
-                "<b>MANDATORY QUALITY SIGN-OFF: PENDING SIGNATURE</b><br/>"
-                "DOCUMENT CANNOT BE CLOSED WITHOUT QUALITY LEAD SIGN-OFF",
+                f"<b>QUALITY DECISION: {status_label}</b>{reviewer}<br/>"
+                + (f"<b>QA Remarks:</b> {remarks}<br/>" if remarks else "")
+                + "MATERIAL CANNOT BE CLEARED WITHOUT QA APPROVAL",
                 body_style,
             )
         )

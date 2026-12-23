@@ -14,7 +14,7 @@ from apps.common.context import get_ncm_context
 from apps.common.models import AuditLog, NcmRole, NcmRoleAssignment, NcmSignoffPin
 from apps.common.permissions import (
     HasNcmRole,
-    IsQaLead,
+    IsQa,
     PlantScoped,
     PlantScopedMixin,
     scope_queryset_to_plant,
@@ -23,16 +23,16 @@ from apps.common.services import log_audit
 
 
 class _QaOnlyView(APIView):
-    permission_classes = [IsAuthenticated, IsQaLead]
+    permission_classes = [IsAuthenticated, IsQa]
 
     def get(self, request):
         return Response({"ok": True})
 
 
-class _EngOnlyView(APIView):
+class _CftOnlyView(APIView):
     permission_classes = [
         IsAuthenticated,
-        HasNcmRole(NcmRole.MFG_ENGINEER, NcmRole.DESIGN_ENGINEER),
+        HasNcmRole(NcmRole.CFT_MEMBER),
     ]
 
     def get(self, request):
@@ -66,9 +66,9 @@ def test_context_resolution_caching_and_missing_assignment_403(
     assignment = NcmRoleAssignment.objects.create(
         user_id=301,
         username="op.one",
-        ncm_role=NcmRole.LINE_OPERATOR,
+        ncm_role=NcmRole.SCANNER,
         plant_id="plant-1",
-        badge_id="OP-301",
+        badge_id="SC-301",
         active=False,
     )
     token_op = jwt_factory(user_id=301, username="op.one", plant_id="plant-1")
@@ -93,37 +93,44 @@ def test_context_resolution_caching_and_missing_assignment_403(
         ctx1 = get_ncm_context(req)
         ctx2 = get_ncm_context(req)
     assert ctx1 is ctx2
-    assert ctx1.ncm_role == NcmRole.LINE_OPERATOR
-    assert ctx1.badge_id == "OP-301"
+    assert ctx1.ncm_role == NcmRole.SCANNER
+    assert ctx1.badge_id == "SC-301"
 
 
 @pytest.mark.django_db
 def test_role_gating_and_superadmin_override(api_client, jwt_factory):
     NcmRoleAssignment.objects.create(
         user_id=401,
-        username="qa.lead",
-        ncm_role=NcmRole.QA_LEAD,
+        username="qa.user",
+        ncm_role=NcmRole.QA,
         plant_id="plant-1",
         badge_id="QA-401",
     )
     NcmRoleAssignment.objects.create(
         user_id=402,
-        username="line.op",
-        ncm_role=NcmRole.LINE_OPERATOR,
+        username="scan.op",
+        ncm_role=NcmRole.SCANNER,
         plant_id="plant-1",
-        badge_id="OP-402",
+        badge_id="SC-402",
     )
     NcmRoleAssignment.objects.create(
         user_id=403,
-        username="mfg.eng",
-        ncm_role=NcmRole.MFG_ENGINEER,
+        username="cft.eng",
+        ncm_role=NcmRole.CFT_MEMBER,
         plant_id="plant-1",
-        badge_id="ME-403",
+        badge_id="CF-403",
+    )
+    NcmRoleAssignment.objects.create(
+        user_id=404,
+        username="coord.pm",
+        ncm_role=NcmRole.NCM_COORDINATOR,
+        plant_id="plant-1",
+        badge_id="CO-404",
     )
 
     rf = APIRequestFactory()
     qa_view = _QaOnlyView.as_view()
-    eng_view = _EngOnlyView.as_view()
+    cft_view = _CftOnlyView.as_view()
 
     def _call(view, user_id, username, role_category="initiator", is_superadmin=False, headers=None):
         req = rf.get("/dummy/", **(headers or {}))
@@ -141,13 +148,14 @@ def test_role_gating_and_superadmin_override(api_client, jwt_factory):
         )
         return view(req)
 
-    assert _call(qa_view, 401, "qa.lead").status_code == 200
-    assert _call(qa_view, 402, "line.op").status_code == 403
-    assert _call(eng_view, 403, "mfg.eng").status_code == 200
-    assert _call(eng_view, 402, "line.op").status_code == 403
+    assert _call(qa_view, 401, "qa.user").status_code == 200
+    assert _call(qa_view, 402, "scan.op").status_code == 403
+    assert _call(qa_view, 404, "coord.pm").status_code == 403
+    assert _call(cft_view, 403, "cft.eng").status_code == 200
+    assert _call(cft_view, 402, "scan.op").status_code == 403
 
-    # Superadmin passes any role by default, and honors explicit X-NCM-Role override
-    assert _call(qa_view, 1, "super", role_category="superadmin", is_superadmin=True).status_code == 200
+    # Unassigned SuperAdmin defaults to ncm_coordinator (cannot bypass QA), and honors X-NCM-Role override
+    assert _call(qa_view, 1, "super", role_category="superadmin", is_superadmin=True).status_code == 403
     assert (
         _call(
             qa_view,
@@ -155,18 +163,18 @@ def test_role_gating_and_superadmin_override(api_client, jwt_factory):
             "super",
             role_category="superadmin",
             is_superadmin=True,
-            headers={"HTTP_X_NCM_ROLE": "line_operator"},
+            headers={"HTTP_X_NCM_ROLE": "qa"},
         ).status_code
-        == 403
+        == 200
     )
     assert (
         _call(
-            eng_view,
+            cft_view,
             1,
             "super",
             role_category="superadmin",
             is_superadmin=True,
-            headers={"HTTP_X_NCM_ROLE": "design_engineer"},
+            headers={"HTTP_X_NCM_ROLE": "cft_member"},
         ).status_code
         == 200
     )
@@ -177,13 +185,13 @@ def test_plant_scoping_queryset_and_object_permission():
     NcmRoleAssignment.objects.create(
         user_id=501,
         username="plant1.user",
-        ncm_role=NcmRole.QA_LEAD,
+        ncm_role=NcmRole.QA,
         plant_id="plant-1",
     )
     NcmRoleAssignment.objects.create(
         user_id=502,
         username="plant2.user",
-        ncm_role=NcmRole.QA_LEAD,
+        ncm_role=NcmRole.QA,
         plant_id="plant-2",
     )
 
@@ -263,7 +271,7 @@ def test_role_assignment_crud_restricted_to_admin_superadmin(api_client, jwt_fac
         {
             "user_id": 701,
             "username": "worker",
-            "ncm_role": "line_operator",
+            "ncm_role": "scanner",
             "plant_id": "plant-2",
             "badge_id": "W-701",
         },
@@ -276,7 +284,7 @@ def test_role_assignment_crud_restricted_to_admin_superadmin(api_client, jwt_fac
         {
             "user_id": 701,
             "username": "worker",
-            "ncm_role": "line_operator",
+            "ncm_role": "scanner",
             "plant_id": "plant-1",
             "badge_id": "W-701",
             "department": "Assembly",
@@ -292,7 +300,7 @@ def test_role_assignment_crud_restricted_to_admin_superadmin(api_client, jwt_fac
         {
             "user_id": 701,
             "username": "worker",
-            "ncm_role": "qa_lead",
+            "ncm_role": "qa",
             "plant_id": "plant-1",
         },
         format="json",
@@ -302,11 +310,11 @@ def test_role_assignment_crud_restricted_to_admin_superadmin(api_client, jwt_fac
     # Update & audit trail
     resp_patch = api_client.patch(
         f"/api/v1/ncm/role-assignments/{assignment_id}/",
-        {"ncm_role": "mfg_engineer"},
+        {"ncm_role": "cft_member"},
         format="json",
     )
     assert resp_patch.status_code == 200
-    assert resp_patch.json()["ncm_role"] == "mfg_engineer"
+    assert resp_patch.json()["ncm_role"] == "cft_member"
     assert AuditLog.objects.filter(
         entity_type="NcmRoleAssignment", entity_id=str(assignment_id), action="UPDATE"
     ).exists()
@@ -324,6 +332,13 @@ def test_role_assignment_crud_restricted_to_admin_superadmin(api_client, jwt_fac
 
 @pytest.mark.django_db
 def test_signoff_pin_set_change_and_5_failure_lockout(api_client, jwt_factory):
+    NcmRoleAssignment.objects.create(
+        user_id=801,
+        username="qa.pin",
+        ncm_role=NcmRole.QA,
+        plant_id="plant-1",
+        badge_id="QA-801",
+    )
     token = jwt_factory(user_id=801, username="qa.pin", plant_id="plant-1")
     api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {token}")
 
@@ -431,21 +446,21 @@ def test_cockpit_jwt_claims_and_deactivated_override_guard(api_client):
     resp_super = api_client.get("/api/v1/ncm/me/")
     assert resp_super.status_code == 200
     assert resp_super.data["is_superadmin"] is True
-    assert resp_super.data["ncm_role"] == NcmRole.QA_LEAD
+    assert resp_super.data["ncm_role"] == NcmRole.NCM_COORDINATOR
 
-    # 2. Cockpit UserModuleRole claim (ncm_role="mfg_engineer") falls back to plant-1 if plant unknown
+    # 2. Cockpit UserModuleRole claim (ncm_role="cft_member") falls back to plant-1 if plant unknown
     eng_token = make_token(
         {
             "user_id": 702,
             "username": "cockpit.eng",
             "plant_id": "KSPG-CHAKAN",
-            "ncm_role": NcmRole.MFG_ENGINEER,
+            "ncm_role": NcmRole.CFT_MEMBER,
         }
     )
     api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {eng_token}")
     resp_eng = api_client.get("/api/v1/ncm/me/")
     assert resp_eng.status_code == 200
-    assert resp_eng.data["ncm_role"] == NcmRole.MFG_ENGINEER
+    assert resp_eng.data["ncm_role"] == NcmRole.CFT_MEMBER
     assert resp_eng.data["plant_id"] == "plant-1"
     assert resp_eng.data["badge_id"] == "COCKPIT-702"
 
@@ -453,7 +468,7 @@ def test_cockpit_jwt_claims_and_deactivated_override_guard(api_client):
     NcmRoleAssignment.objects.create(
         user_id=702,
         username="cockpit.eng",
-        ncm_role=NcmRole.MFG_ENGINEER,
+        ncm_role=NcmRole.CFT_MEMBER,
         plant_id="plant-1",
         badge_id="OP-702",
         active=False,

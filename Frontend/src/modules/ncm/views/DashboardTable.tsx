@@ -19,7 +19,8 @@ interface DashboardTableProps {
   toggleSelect: (id: number) => void;
   toggleSelectAll: () => void;
   openActionRoute: (item: NcmItemDto) => void;
-  onEscalate: (item: NcmItemDto) => Promise<void>;
+  onEscalate?: (item: NcmItemDto) => Promise<void>;
+  showSelection?: boolean;
 }
 
 export const DashboardTable: React.FC<DashboardTableProps> = ({
@@ -29,20 +30,23 @@ export const DashboardTable: React.FC<DashboardTableProps> = ({
   toggleSelectAll,
   openActionRoute,
   onEscalate,
+  showSelection = true,
 }) => (
   <Table>
     <thead>
       <tr>
-        <Th className="w-10">
-          <Checkbox
-            aria-label="Select all visible NCRs"
-            checked={
-              filteredItems.length > 0 &&
-              selectedIds.length === filteredItems.length
-            }
-            onChange={toggleSelectAll}
-          />
-        </Th>
+        {showSelection && (
+          <Th className="w-10">
+            <Checkbox
+              aria-label="Select all visible NCRs"
+              checked={
+                filteredItems.length > 0 &&
+                selectedIds.length === filteredItems.length
+              }
+              onChange={toggleSelectAll}
+            />
+          </Th>
+        )}
         <Th>NCR #</Th>
         <Th>Serial / Part</Th>
         <Th>Line / Bay</Th>
@@ -68,13 +72,15 @@ export const DashboardTable: React.FC<DashboardTableProps> = ({
 
         return (
           <Tr key={item.id} status={rowStatus}>
-            <Td>
-              <Checkbox
-                aria-label={`Select ${item.ncr_number}`}
-                checked={selectedIds.includes(item.id)}
-                onChange={() => toggleSelect(item.id)}
-              />
-            </Td>
+            {showSelection && (
+              <Td>
+                <Checkbox
+                  aria-label={`Select ${item.ncr_number}`}
+                  checked={selectedIds.includes(item.id)}
+                  onChange={() => toggleSelect(item.id)}
+                />
+              </Td>
+            )}
             <Td>
               <div className="flex items-center gap-1.5 flex-wrap">
                 <button
@@ -116,7 +122,9 @@ export const DashboardTable: React.FC<DashboardTableProps> = ({
             </Td>
             <Td className="text-right">
               <div className="inline-flex items-center justify-end gap-1.5">
-                {item.status !== 'cleared_and_issued' &&
+                {onEscalate &&
+                  item.status !== 'cleared_and_issued' &&
+                  item.status !== 'qa_rejected' &&
                   !item.urgent_escalated && (
                     <Button
                       variant="danger"
@@ -140,7 +148,7 @@ export const DashboardTable: React.FC<DashboardTableProps> = ({
       })}
 
       {filteredItems.length === 0 && (
-        <TableEmpty colSpan={8}>
+        <TableEmpty colSpan={showSelection ? 8 : 7}>
           <EmptyState
             title="No quarantine items match the current filter"
             body="Adjust your search query, line selection, or status filter."

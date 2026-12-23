@@ -5,7 +5,7 @@ import csv
 import io
 import math
 import re
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, time as dt_time, timedelta
 from pathlib import PurePosixPath
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
@@ -60,6 +60,13 @@ def parse_excel_date_to_iso(val: Any) -> str:
         if 2000 <= y <= 2100 and 1 <= mo <= 12 and 1 <= d <= 31:
             return f"{y:04d}-{mo:02d}-{d:02d}"
 
+    # DD.MM.YYYY (SAP export dot-separated date)
+    m = re.match(r"^(\d{1,2})\.(\d{1,2})\.(\d{4})(?:\s|$)", s)
+    if m:
+        d, mo, y = int(m.group(1)), int(m.group(2)), int(m.group(3))
+        if 2000 <= y <= 2100 and 1 <= mo <= 12 and 1 <= d <= 31:
+            return f"{y:04d}-{mo:02d}-{d:02d}"
+
     # DD-MMM-YYYY or DD-MMM-YY
     m = re.match(r"^(\d{1,2})[-/\s]([A-Za-z]{3})[-/\s](\d{2,4})", s)
     if m:
@@ -93,7 +100,13 @@ def _serialize_cell(val: Any) -> Any:
         return None
     if isinstance(val, bool):
         return val
+    if isinstance(val, dt_time):
+        return val.strftime("%H:%M:%S")
     if isinstance(val, datetime):
+        if val.year < 1905:
+            return val.strftime("%H:%M:%S")
+        if val.hour or val.minute or val.second:
+            return val.strftime("%Y-%m-%d %H:%M:%S")
         return val.strftime("%Y-%m-%d")
     if isinstance(val, date):
         return val.strftime("%Y-%m-%d")
@@ -189,7 +202,15 @@ def parse_workbook_bytes(data: bytes, filename: str) -> Tuple[Dict[str, Any], in
                     if cell.ctype == xlrd.XL_CELL_DATE:
                         try:
                             dt_tuple = xlrd.xldate_as_tuple(cell.value, book.datemode)
-                            row_vals.append(f"{dt_tuple[0]:04d}-{dt_tuple[1]:02d}-{dt_tuple[2]:02d}")
+                            if dt_tuple[0] == 0 and dt_tuple[1] == 0 and dt_tuple[2] == 0:
+                                row_vals.append(f"{dt_tuple[3]:02d}:{dt_tuple[4]:02d}:{dt_tuple[5]:02d}")
+                            elif dt_tuple[3] or dt_tuple[4] or dt_tuple[5]:
+                                row_vals.append(
+                                    f"{dt_tuple[0]:04d}-{dt_tuple[1]:02d}-{dt_tuple[2]:02d} "
+                                    f"{dt_tuple[3]:02d}:{dt_tuple[4]:02d}:{dt_tuple[5]:02d}"
+                                )
+                            else:
+                                row_vals.append(f"{dt_tuple[0]:04d}-{dt_tuple[1]:02d}-{dt_tuple[2]:02d}")
                         except Exception:
                             row_vals.append(cell.value)
                     elif cell.ctype in (xlrd.XL_CELL_EMPTY, xlrd.XL_CELL_BLANK):
@@ -265,9 +286,12 @@ def validate_parsed_workbook_for_slot(
     first_aoa = all_aoas[0]
 
     if slot == "calendar":
-        ok = _scan_header_match(
-            first_aoa,
-            lambda vals, _r: any("date" in v or v == "day" for v in vals),
+        ok = any(
+            _scan_header_match(
+                aoa,
+                lambda vals, _r: any("date" in v or v == "day" for v in vals),
+            )
+            for aoa in all_aoas
         )
         if not ok:
             raise ValueError(f"Invalid Calendar workbook '{label}': missing 'Date' header column.")
@@ -336,11 +360,11 @@ def validate_parsed_workbook_for_slot(
             lambda vals, _r: any(k in v for v in vals for k in ("material", "part", "product number"))
             and any(k in v for v in vals for k in ("movement", "mvt", "bwart"))
             and any(k in v for v in vals for k in ("quantity", "qty"))
-            and any("date" in v for v in vals),
+            and any("date" in v or "entered on" in v or "cpudt" in v for v in vals),
         )
         if not ok:
             raise ValueError(
-                f"Invalid Mb51 workbook '{label}': required columns Material, Movement type, Quantity, Posting Date."
+                f"Invalid Mb51 workbook '{label}': required columns Material, Movement type, Quantity, Posting Date/Entered on."
             )
         return
 

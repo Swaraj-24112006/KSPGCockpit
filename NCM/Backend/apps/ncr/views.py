@@ -5,6 +5,7 @@ from django.utils.dateparse import parse_date, parse_datetime
 from drf_spectacular.utils import OpenApiExample, OpenApiResponse, extend_schema, extend_schema_view
 from rest_framework import filters, mixins, status, viewsets
 from rest_framework.decorators import action
+from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -13,26 +14,44 @@ from apps.common.context import get_ncm_context
 from apps.common.models import NcmRole
 from apps.common.permissions import (
     HasNcmRole,
-    IsQaLead,
+    IsQa,
     PlantScoped,
     PlantScopedMixin,
+    scope_queryset_to_plant,
 )
 from apps.common.services import get_client_ip
 from apps.common.throttles import GateScanThrottle, SignoffThrottle
+from apps.ncr.cft_services import (
+    assign_cft_members,
+    create_cft_action_item,
+    delete_cft_action_item,
+    delete_cft_evidence,
+    save_cft_meeting,
+    submit_cft_to_qa,
+    update_cft_action_item,
+    upload_cft_evidence,
+)
 from apps.ncr.models import GateEvent, NcmItem
+from apps.ncr.scoping import enforce_item_case_access, scope_ncm_items_for_context
 from apps.ncr.serializers import (
+    AssignCftMembersSerializer,
     BulkDispositionSerializer,
     BulkExitSerializer,
     BulkInspectionSerializer,
     BulkSignoffSerializer,
+    CreateCftActionItemSerializer,
     CreateCftMessageSerializer,
     ExitScanSerializer,
     GateEventSerializer,
     InwardScanSerializer,
     NcmItemSerializer,
     RecordInspectionSerializer,
+    SaveCftMeetingSerializer,
     SaveDispositionSerializer,
     SignoffSerializer,
+    SubmitToQaSerializer,
+    UpdateCftActionItemSerializer,
+    UploadCftEvidenceSerializer,
 )
 from apps.ncr.services import (
     add_cft_message,
@@ -78,11 +97,17 @@ class NcmItemViewSet(
     queryset = (
         NcmItem.objects.select_related(
             "inspection",
+            "cft_meeting",
             "final_disposition",
             "quality_sign_off",
             "exit_record",
         )
-        .prefetch_related("cft_messages")
+        .prefetch_related(
+            "cft_assignments",
+            "cft_action_items",
+            "cft_evidence",
+            "cft_messages",
+        )
         .all()
     )
     serializer_class = NcmItemSerializer
@@ -107,6 +132,12 @@ class NcmItemViewSet(
     )
     ordering = ("-quarantine_timestamp", "-id")
 
+    def get_serializer_context(self):
+        ctx = super().get_serializer_context()
+        if getattr(self.request, "user", None) and getattr(self.request.user, "is_authenticated", False):
+            ctx["ncm_role"] = get_ncm_context(self.request).ncm_role
+        return ctx
+
     def get_throttles(self):
         if self.action in ("signoff", "bulk_signoff"):
             return [SignoffThrottle()]
@@ -115,67 +146,66 @@ class NcmItemViewSet(
         return super().get_throttles()
 
     def get_permissions(self):
-        if self.action in ("inspection", "bulk_inspection"):
+        if self.action == "inward_scan":
             perms = [
                 IsAuthenticated,
                 PlantScoped,
-                HasNcmRole(NcmRole.QA_LEAD, NcmRole.MFG_ENGINEER),
+                HasNcmRole(NcmRole.SCANNER),
             ]
-        elif self.action == "cft_messages":
+        elif self.action == "cft_assignments":
             perms = [
                 IsAuthenticated,
                 PlantScoped,
-                HasNcmRole(*NcmRole.values),
+                HasNcmRole(NcmRole.NCM_COORDINATOR),
             ]
-        elif self.action in ("disposition", "bulk_disposition"):
+        elif self.action in (
+            "cft_meeting",
+            "cft_actions",
+            "cft_action_detail",
+            "cft_evidence",
+            "cft_evidence_detail",
+            "submit_to_qa",
+            "inspection",
+            "bulk_inspection",
+            "cft_messages",
+            "disposition",
+            "bulk_disposition",
+        ):
             perms = [
                 IsAuthenticated,
                 PlantScoped,
-                HasNcmRole(
-                    NcmRole.QA_LEAD,
-                    NcmRole.MFG_ENGINEER,
-                    NcmRole.PLANT_MANAGER,
-                ),
+                HasNcmRole(NcmRole.CFT_MEMBER),
             ]
         elif self.action in ("signoff", "bulk_signoff"):
             perms = [
                 IsAuthenticated,
                 PlantScoped,
-                IsQaLead,
+                IsQa,
             ]
         elif self.action == "bulk_exit":
             perms = [
                 IsAuthenticated,
                 PlantScoped,
-                HasNcmRole(
-                    NcmRole.LINE_OPERATOR,
-                    NcmRole.QA_LEAD,
-                    NcmRole.PLANT_MANAGER,
-                ),
+                HasNcmRole(NcmRole.SCANNER),
             ]
         elif self.action == "signoff_verify":
             perms = [
                 IsAuthenticated,
                 PlantScoped,
-                HasNcmRole(*NcmRole.values),
+                HasNcmRole(NcmRole.NCM_COORDINATOR, NcmRole.QA),
+            ]
+        elif self.action == "destroy":
+            perms = [
+                IsAuthenticated,
+                PlantScoped,
+                HasNcmRole(NcmRole.NCM_COORDINATOR),
             ]
         else:
             perms = self.permission_classes
         return [p() for p in perms]
 
-    def get_object(self):
-        lookup = self.kwargs.get(self.lookup_url_kwarg or self.lookup_field)
-        qs = self.filter_queryset(self.get_queryset())
-        if lookup is not None and not str(lookup).isdigit():
-            obj = qs.filter(ncr_number=str(lookup)).first()
-            if obj is None:
-                raise Http404("NCR item not found.")
-            self.check_object_permissions(self.request, obj)
-            return obj
-        return super().get_object()
-
-    def get_queryset(self):
-        qs = super().get_queryset()
+    def _base_filtered_queryset(self):
+        qs = scope_queryset_to_plant(self.queryset, self.request)
         params = self.request.query_params
 
         active_param = params.get("active", "true").strip().lower()
@@ -229,6 +259,27 @@ class NcmItemViewSet(
 
         return qs
 
+    def get_object(self):
+        lookup = self.kwargs.get(self.lookup_url_kwarg or self.lookup_field)
+        qs = self.filter_queryset(self._base_filtered_queryset())
+        if lookup is not None and not str(lookup).isdigit():
+            obj = qs.filter(ncr_number=str(lookup)).first()
+        elif lookup is not None:
+            obj = qs.filter(pk=int(lookup)).first()
+        else:
+            obj = None
+        if obj is None:
+            raise Http404("NCR item not found.")
+        self.check_object_permissions(self.request, obj)
+        ctx = get_ncm_context(self.request)
+        enforce_item_case_access(obj, ctx)
+        return obj
+
+    def get_queryset(self):
+        qs = self._base_filtered_queryset()
+        ctx = get_ncm_context(self.request)
+        return scope_ncm_items_for_context(qs, ctx)
+
     @extend_schema(
         summary="Log inward quarantine scan",
         request=InwardScanSerializer,
@@ -261,14 +312,34 @@ class NcmItemViewSet(
             data=serializer.validated_data,
             ip=get_client_ip(request),
         )
-        return Response(NcmItemSerializer(item).data, status=status.HTTP_201_CREATED)
+        return Response(self.get_serializer(item).data, status=status.HTTP_201_CREATED)
 
     @extend_schema(
-        summary="Record QC inspection (inward_logged -> inspection_active)",
+        summary="Assign CFT members to NCM case (NCM Coordinator only)",
+        request=AssignCftMembersSerializer,
+        responses={200: NcmItemSerializer, 403: OpenApiResponse(description="NCM Coordinator required")},
+    )
+    @action(detail=True, methods=["put", "post"], url_path="cft-assignments")
+    def cft_assignments(self, request, pk=None):
+        item = self.get_object()
+        serializer = AssignCftMembersSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        ctx = get_ncm_context(request)
+        updated = assign_cft_members(
+            item_pk=item.pk,
+            ctx=ctx,
+            data=serializer.validated_data,
+            ip=get_client_ip(request),
+        )
+        refreshed = self.queryset.get(pk=updated.pk)
+        return Response(self.get_serializer(refreshed).data, status=status.HTTP_200_OK)
+
+    @extend_schema(
+        summary="Record CFT containment/inspection findings (assigned CFT Member only)",
         request=RecordInspectionSerializer,
         responses={
             200: NcmItemSerializer,
-            403: OpenApiResponse(description="Requires qa_lead or mfg_engineer"),
+            403: OpenApiResponse(description="Requires assigned CFT Member"),
             409: OpenApiResponse(description="Invalid state transition or stale version"),
         },
     )
@@ -284,11 +355,122 @@ class NcmItemViewSet(
             data=serializer.validated_data,
             ip=get_client_ip(request),
         )
-        refreshed = self.get_queryset().get(pk=updated.pk)
-        return Response(NcmItemSerializer(refreshed).data, status=status.HTTP_200_OK)
+        refreshed = self.queryset.get(pk=updated.pk)
+        return Response(self.get_serializer(refreshed).data, status=status.HTTP_200_OK)
 
     @extend_schema(
-        summary="Add CFT discussion message (inspection_active -> cft_in_review)",
+        summary="Record or update CFT meeting & observations (assigned CFT Member only)",
+        request=SaveCftMeetingSerializer,
+        responses={200: NcmItemSerializer, 403: OpenApiResponse(description="Requires assigned CFT Member")},
+    )
+    @action(detail=True, methods=["put", "post"], url_path="cft-meeting")
+    def cft_meeting(self, request, pk=None):
+        item = self.get_object()
+        serializer = SaveCftMeetingSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        ctx = get_ncm_context(request)
+        updated = save_cft_meeting(
+            item_pk=item.pk,
+            ctx=ctx,
+            data=serializer.validated_data,
+            ip=get_client_ip(request),
+        )
+        refreshed = self.queryset.get(pk=updated.pk)
+        return Response(self.get_serializer(refreshed).data, status=status.HTTP_200_OK)
+
+    @extend_schema(
+        summary="Create CFT action item (assigned CFT Member only)",
+        request=CreateCftActionItemSerializer,
+        responses={201: NcmItemSerializer, 403: OpenApiResponse(description="Requires assigned CFT Member")},
+    )
+    @action(detail=True, methods=["post"], url_path="cft-actions")
+    def cft_actions(self, request, pk=None):
+        item = self.get_object()
+        serializer = CreateCftActionItemSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        ctx = get_ncm_context(request)
+        updated, _action = create_cft_action_item(
+            item_pk=item.pk,
+            ctx=ctx,
+            data=serializer.validated_data,
+            ip=get_client_ip(request),
+        )
+        refreshed = self.queryset.get(pk=updated.pk)
+        return Response(self.get_serializer(refreshed).data, status=status.HTTP_201_CREATED)
+
+    @extend_schema(
+        summary="Update or delete CFT action item (assigned CFT Member only)",
+        request=UpdateCftActionItemSerializer,
+        responses={200: NcmItemSerializer, 403: OpenApiResponse(description="Requires assigned CFT Member")},
+    )
+    @action(detail=True, methods=["patch", "delete"], url_path=r"cft-actions/(?P<action_id>\d+)")
+    def cft_action_detail(self, request, pk=None, action_id: str = ""):
+        item = self.get_object()
+        ctx = get_ncm_context(request)
+        if request.method == "DELETE":
+            updated = delete_cft_action_item(
+                item_pk=item.pk,
+                action_id=int(action_id),
+                ctx=ctx,
+                ip=get_client_ip(request),
+            )
+        else:
+            serializer = UpdateCftActionItemSerializer(data=request.data, partial=True)
+            serializer.is_valid(raise_exception=True)
+            updated = update_cft_action_item(
+                item_pk=item.pk,
+                action_id=int(action_id),
+                ctx=ctx,
+                data=serializer.validated_data,
+                ip=get_client_ip(request),
+            )
+        refreshed = self.queryset.get(pk=updated.pk)
+        return Response(self.get_serializer(refreshed).data, status=status.HTTP_200_OK)
+
+    @extend_schema(
+        summary="Attach CFT evidence file (assigned CFT Member only)",
+        request=UploadCftEvidenceSerializer,
+        responses={201: NcmItemSerializer, 403: OpenApiResponse(description="Requires assigned CFT Member")},
+    )
+    @action(
+        detail=True,
+        methods=["post"],
+        url_path="cft-evidence",
+        parser_classes=[MultiPartParser, FormParser],
+    )
+    def cft_evidence(self, request, pk=None):
+        item = self.get_object()
+        serializer = UploadCftEvidenceSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        ctx = get_ncm_context(request)
+        updated, _ev = upload_cft_evidence(
+            item_pk=item.pk,
+            ctx=ctx,
+            data=serializer.validated_data,
+            ip=get_client_ip(request),
+        )
+        refreshed = self.queryset.get(pk=updated.pk)
+        return Response(self.get_serializer(refreshed).data, status=status.HTTP_201_CREATED)
+
+    @extend_schema(
+        summary="Remove CFT evidence attachment (assigned CFT Member only)",
+        responses={200: NcmItemSerializer, 403: OpenApiResponse(description="Requires assigned CFT Member")},
+    )
+    @action(detail=True, methods=["delete"], url_path=r"cft-evidence/(?P<evidence_id>\d+)")
+    def cft_evidence_detail(self, request, pk=None, evidence_id: str = ""):
+        item = self.get_object()
+        ctx = get_ncm_context(request)
+        updated = delete_cft_evidence(
+            item_pk=item.pk,
+            evidence_id=int(evidence_id),
+            ctx=ctx,
+            ip=get_client_ip(request),
+        )
+        refreshed = self.queryset.get(pk=updated.pk)
+        return Response(self.get_serializer(refreshed).data, status=status.HTTP_200_OK)
+
+    @extend_schema(
+        summary="Add CFT discussion message (assigned CFT Member only)",
         request=CreateCftMessageSerializer,
         responses={
             201: NcmItemSerializer,
@@ -308,15 +490,15 @@ class NcmItemViewSet(
             data=serializer.validated_data,
             ip=get_client_ip(request),
         )
-        refreshed = self.get_queryset().get(pk=updated.pk)
-        return Response(NcmItemSerializer(refreshed).data, status=status.HTTP_201_CREATED)
+        refreshed = self.queryset.get(pk=updated.pk)
+        return Response(self.get_serializer(refreshed).data, status=status.HTTP_201_CREATED)
 
     @extend_schema(
-        summary="Save final disposition (cft_in_review -> pending_qa_signoff)",
+        summary="Save final disposition and submit CFT outcome to QA (assigned CFT Member only)",
         request=SaveDispositionSerializer,
         responses={
             200: NcmItemSerializer,
-            403: OpenApiResponse(description="Requires qa_lead, mfg_engineer, or plant_manager; or immutable after signoff"),
+            403: OpenApiResponse(description="Requires assigned CFT Member; or immutable after signoff"),
             409: OpenApiResponse(description="Invalid state transition or stale version"),
         },
     )
@@ -332,16 +514,36 @@ class NcmItemViewSet(
             data=serializer.validated_data,
             ip=get_client_ip(request),
         )
-        refreshed = self.get_queryset().get(pk=updated.pk)
-        return Response(NcmItemSerializer(refreshed).data, status=status.HTTP_200_OK)
+        refreshed = self.queryset.get(pk=updated.pk)
+        return Response(self.get_serializer(refreshed).data, status=status.HTTP_200_OK)
 
     @extend_schema(
-        summary="QA Lead digital sign-off (pending_qa_signoff -> qa_approved)",
+        summary="Submit completed CFT meeting outcome to QA (assigned CFT Member only)",
+        request=SubmitToQaSerializer,
+        responses={200: NcmItemSerializer, 403: OpenApiResponse(description="Requires assigned CFT Member")},
+    )
+    @action(detail=True, methods=["post"], url_path="submit-to-qa")
+    def submit_to_qa(self, request, pk=None):
+        item = self.get_object()
+        serializer = SubmitToQaSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        ctx = get_ncm_context(request)
+        updated = submit_cft_to_qa(
+            item_pk=item.pk,
+            ctx=ctx,
+            data=serializer.validated_data,
+            ip=get_client_ip(request),
+        )
+        refreshed = self.queryset.get(pk=updated.pk)
+        return Response(self.get_serializer(refreshed).data, status=status.HTTP_200_OK)
+
+    @extend_schema(
+        summary="QA final decision: Approve, Reject, Hold, or Return to CFT (QA only)",
         request=SignoffSerializer,
         responses={
             200: NcmItemSerializer,
-            400: OpenApiResponse(description="Invalid or missing PNG signature"),
-            403: OpenApiResponse(description="Requires qa_lead and valid PIN"),
+            400: OpenApiResponse(description="Invalid/missing PNG signature or missing remarks"),
+            403: OpenApiResponse(description="Requires qa role and valid PIN"),
             409: OpenApiResponse(description="Invalid state or stale version"),
             423: OpenApiResponse(description="PIN locked for 15 minutes"),
             429: OpenApiResponse(description="Rate limit exceeded"),
@@ -359,8 +561,8 @@ class NcmItemViewSet(
             data=serializer.validated_data,
             ip=get_client_ip(request),
         )
-        refreshed = self.get_queryset().get(pk=updated.pk)
-        return Response(NcmItemSerializer(refreshed).data, status=status.HTTP_200_OK)
+        refreshed = self.queryset.get(pk=updated.pk)
+        return Response(self.get_serializer(refreshed).data, status=status.HTTP_200_OK)
 
     @extend_schema(
         summary="Verify QA sign-off SHA-256 certificate integrity",
@@ -415,12 +617,12 @@ class NcmItemViewSet(
         return Response(report, status=status.HTTP_200_OK)
 
     @extend_schema(
-        summary="Bulk QA Lead sign-off (max 100 items, individual SHA-256 cert per item)",
+        summary="Bulk QA final decision (max 100 items)",
         request=BulkSignoffSerializer,
         responses={
             200: OpenApiResponse(description="Per-item batch results"),
             400: OpenApiResponse(description=">100 ids or invalid PNG signature"),
-            403: OpenApiResponse(description="Requires qa_lead and valid PIN"),
+            403: OpenApiResponse(description="Requires qa role and valid PIN"),
             423: OpenApiResponse(description="PIN locked"),
             429: OpenApiResponse(description="Rate limit exceeded"),
         },
@@ -464,16 +666,12 @@ class NcmItemViewSet(
 
 
 class GateExitScanView(APIView):
-    """Outward gate exit verification & gate-pass issuance."""
+    """Outward gate exit verification & gate-pass issuance (Scanner only)."""
 
     permission_classes = [
         IsAuthenticated,
         PlantScoped,
-        HasNcmRole(
-            NcmRole.LINE_OPERATOR,
-            NcmRole.QA_LEAD,
-            NcmRole.PLANT_MANAGER,
-        ),
+        HasNcmRole(NcmRole.SCANNER),
     ]
     throttle_classes = [GateScanThrottle]
 
@@ -514,7 +712,9 @@ class GateExitScanView(APIView):
         item_pk = payload.pop("item_pk", None)
         if item_pk is not None:
             item_obj = NcmItemViewSet.queryset.get(pk=item_pk)
-            payload["item"] = NcmItemSerializer(item_obj).data
+            payload["item"] = NcmItemSerializer(
+                item_obj, context={"request": request, "ncm_role": ctx.ncm_role}
+            ).data
         else:
             payload["item"] = None
         return Response(payload, status=http_status)
@@ -524,11 +724,15 @@ class GateExitScanView(APIView):
     list=extend_schema(summary="List outward gate scan events", responses={200: GateEventSerializer(many=True)}),
 )
 class GateEventViewSet(PlantScopedMixin, mixins.ListModelMixin, viewsets.GenericViewSet):
-    """Read-only plant-scoped list of outward gate scan events."""
+    """Read-only plant-scoped list of outward gate scan events (Scanner & NCM Coordinator)."""
 
     queryset = GateEvent.objects.all()
     serializer_class = GateEventSerializer
-    permission_classes = [IsAuthenticated, PlantScoped]
+    permission_classes = [
+        IsAuthenticated,
+        PlantScoped,
+        HasNcmRole(NcmRole.SCANNER, NcmRole.NCM_COORDINATOR),
+    ]
     filter_backends = [filters.SearchFilter, filters.OrderingFilter]
     search_fields = ("ncr_number", "identifier", "gate_pass_id", "actor_username")
     ordering = ("-created_at", "-id")

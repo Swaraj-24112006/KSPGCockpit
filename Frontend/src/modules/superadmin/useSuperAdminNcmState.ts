@@ -16,7 +16,7 @@ export function useSuperAdminNcmState(isTabActive: boolean) {
   const [updatingNcmUserId, setUpdatingNcmUserId] = useState<number | null>(null);
   const [showNcmModal, setShowNcmModal] = useState(false);
   const [selectedUserForNcm, setSelectedUserForNcm] = useState<UserRow | null>(null);
-  const [newNcmRole, setNewNcmRole] = useState<string>('line_operator');
+  const [newNcmRole, setNewNcmRole] = useState<string>('scanner');
   const [newNcmMf, setNewNcmMf] = useState<string>('MF1');
 
   const fetchNcmUsers = useCallback(

@@ -1302,6 +1302,56 @@ class Phase8RealShapedUsersProtectionTests(TestCase):
         self.assertEqual(get_field(dm_sum, 'plant_head', 'plantHead'), 1)
         self.assertEqual(get_field(dm_sum, 'data_admin', 'dataAdmin'), 1)
 
+    def test_iis_forwarded_for_with_port_does_not_fail_audit_inet(self):
+        """
+        Verify IIS ARR X-Forwarded-For values including client port (`10.23.64.142:64985`)
+        or bracketed IPv6 (`[::1]:64985`) strip the port cleanly so Postgres `inet`
+        AuditLog creation succeeds when creating and updating users.
+        """
+        from audit.models import AuditLog, create_audit_log
+        from core.ratelimit import normalize_ip_address
+
+        self.assertEqual(normalize_ip_address('10.23.64.142:64985'), '10.23.64.142')
+        self.assertEqual(normalize_ip_address('[2001:db8::1]:64985'), '2001:db8::1')
+        self.assertEqual(normalize_ip_address('fe80::1%12'), 'fe80::1')
+        self.assertIsNone(normalize_ip_address('not-an-ip'))
+
+        self.client.force_authenticate(user=self.superadmin)
+        res = self.client.post(
+            '/api/v1/auth/superadmin/users/',
+            data={
+                'username': 'Dailyreportadmin',
+                'employee_id': '0000',
+                'password': 'Password@123',
+                'daily_md_role': 'data_admin',
+            },
+            format='json',
+            HTTP_X_FORWARDED_FOR='10.23.64.142:64985, 127.0.0.1',
+        )
+        self.assertEqual(res.status_code, 201, res.content.decode())
+        created = CustomUser.objects.get(username='Dailyreportadmin')
+        audit_row = AuditLog.objects.filter(target_user=created, action='user_create').order_by('-id').first()
+        self.assertIsNotNone(audit_row)
+        self.assertEqual(audit_row.ip_address, '10.23.64.142')
+
+        # Direct create_audit_log defensive fallback for malformed / IP:port strings
+        log_direct = create_audit_log(
+            user=self.superadmin,
+            target_user=created,
+            action='user_update',
+            remarks='Direct IP sanitizer check',
+            ip_address='10.23.64.142:51234',
+        )
+        self.assertEqual(log_direct.ip_address, '10.23.64.142')
+        log_bad = create_audit_log(
+            user=self.superadmin,
+            target_user=created,
+            action='user_update',
+            remarks='Malformed IP sanitizer check',
+            ip_address='bad-ip-value',
+        )
+        self.assertIsNone(log_bad.ip_address)
+
 
 
 

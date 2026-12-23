@@ -105,6 +105,9 @@ def create_audit_log(user, action, kaizen=None, target_user=None, previous_value
     Utility function to create an audit log entry.
     Call this from views whenever a significant action occurs.
     """
+    from core.ratelimit import normalize_ip_address
+
+    safe_ip = normalize_ip_address(ip_address)
     return AuditLog.objects.create(
         user=user,
         target_user=target_user,
@@ -113,5 +116,5 @@ def create_audit_log(user, action, kaizen=None, target_user=None, previous_value
         previous_value=json.dumps(previous_value) if (previous_value and not isinstance(previous_value, str)) else (previous_value or ''),
         new_value=json.dumps(new_value) if (new_value and not isinstance(new_value, str)) else (new_value or ''),
         remarks=remarks,
-        ip_address=ip_address,
+        ip_address=safe_ip,
     )

@@ -76,7 +76,17 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     Record<number, ThresholdDraft>
   >({});
 
+  const role = ncmMe?.ncm_role;
+  const isCoordinator = role === 'ncm_coordinator';
+  const isCftMember = role === 'cft_member';
+  const isQa = role === 'qa';
+  const isScanner = role === 'scanner';
+
   useEffect(() => {
+    if (!isCoordinator) {
+      setAnalytics(null);
+      return;
+    }
     let active = true;
     ncmClient
       .getAnalyticsSummary()
@@ -84,12 +94,12 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         if (active) setAnalytics(res);
       })
       .catch(() => {
-        // Optional analytics card; ignore transient error
+        // Ignore transient analytics error
       });
     return () => {
       active = false;
     };
-  }, [items.length]);
+  }, [items.length, isCoordinator]);
 
   useEffect(() => {
     const map: Record<number, ThresholdDraft> = {};
@@ -242,19 +252,18 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     await refreshMasterdata();
   };
 
-  const canManageThresholds =
-    ncmMe?.ncm_role === 'qa_lead' ||
-    ncmMe?.ncm_role === 'plant_manager' ||
-    ncmMe?.is_superadmin;
+  const canManageThresholds = isCoordinator;
 
   const openActionRoute = (item: NcmItemDto) => {
     onSelectNcr(item.ncr_number);
-    if (item.status === 'pending_qa_signoff') {
+    if (isQa) {
       onNavigateTab('qa_signoff');
-    } else if (item.status === 'qa_approved') {
+    } else if (isScanner) {
       onNavigateTab('exit_gate');
-    } else if (item.status === 'cleared_and_issued') {
+    } else if (isCoordinator && item.status === 'cleared_and_issued') {
       onNavigateTab('documentation');
+    } else if (isCoordinator && (item.status === 'pending_qa_signoff' || item.status === 'qa_hold')) {
+      onNavigateTab('qa_signoff');
     } else {
       onNavigateTab('cft_workflow');
     }
@@ -268,11 +277,25 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   return (
     <div className="space-y-5">
       <PageHeader
-        title="Quarantine dwell & SLA ageing"
-        description="Real-time server metrics, category SLA breaches, defect pareto, and batch containment actions."
+        title={
+          isCftMember
+            ? 'Assigned CFT case dashboard'
+            : isQa
+              ? 'QA decision overview'
+              : isScanner
+                ? 'Scanner station summary'
+                : 'Quarantine dwell & SLA ageing'
+        }
+        description={
+          isCftMember
+            ? 'Scoped strictly to NCM cases assigned to you for CFT review.'
+            : isQa
+              ? 'Completed CFT submissions and QA review decisions. QA cannot modify CFT actions.'
+              : 'Real-time plant NCM metrics, CFT progress, and SLA ageing monitor.'
+        }
         actions={
-          <div className="flex flex-wrap items-center gap-2">
-            {canManageThresholds && (
+          canManageThresholds ? (
+            <div className="flex flex-wrap items-center gap-2">
               <Button
                 variant="secondary"
                 size="sm"
@@ -281,16 +304,16 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               >
                 SLA thresholds
               </Button>
-            )}
-            <Button
-              variant="primary"
-              size="sm"
-              icon={Download}
-              onClick={() => void ncmClient.downloadAuditCsv()}
-            >
-              Export audit CSV
-            </Button>
-          </div>
+              <Button
+                variant="primary"
+                size="sm"
+                icon={Download}
+                onClick={() => void ncmClient.downloadAuditCsv()}
+              >
+                Export audit CSV
+              </Button>
+            </div>
+          ) : undefined
         }
       />
 
@@ -323,7 +346,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         />
       </div>
 
-      <DashboardAnalytics analytics={analytics} />
+      {isCoordinator && <DashboardAnalytics analytics={analytics} />}
 
       {actionError && (
         <Banner tone="danger" title="Batch operation failed">
@@ -413,47 +436,55 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </Select>
         </div>
 
-        {selectedIds.length > 0 && (
+        {selectedIds.length > 0 && !isCoordinator && (
           <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-line">
             <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-brand-ink">
               <CheckSquare className="w-4 h-4" />
               {selectedIds.length} selected (max 100)
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <Button
-                variant="secondary"
-                size="sm"
-                loading={busyAction === 'inspection'}
-                disabled={Boolean(busyAction)}
-                onClick={() => void handleBulkInspection()}
-              >
-                Batch inspect
-              </Button>
-              <Button
-                variant="secondary"
-                size="sm"
-                disabled={Boolean(busyAction)}
-                onClick={() => setBulkDispOpen(true)}
-              >
-                Batch disposition
-              </Button>
-              <Button
-                variant="primary"
-                size="sm"
-                disabled={Boolean(busyAction)}
-                onClick={() => setBulkSignoffOpen(true)}
-              >
-                Batch QA sign-off
-              </Button>
-              <Button
-                variant="secondary"
-                size="sm"
-                loading={busyAction === 'exit'}
-                disabled={Boolean(busyAction)}
-                onClick={() => void handleBulkExit()}
-              >
-                Batch exit gate
-              </Button>
+              {isCftMember && (
+                <>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    loading={busyAction === 'inspection'}
+                    disabled={Boolean(busyAction)}
+                    onClick={() => void handleBulkInspection()}
+                  >
+                    Batch inspect
+                  </Button>
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    disabled={Boolean(busyAction)}
+                    onClick={() => setBulkDispOpen(true)}
+                  >
+                    Batch submit to QA
+                  </Button>
+                </>
+              )}
+              {isQa && (
+                <Button
+                  variant="primary"
+                  size="sm"
+                  disabled={Boolean(busyAction)}
+                  onClick={() => setBulkSignoffOpen(true)}
+                >
+                  Batch QA approve
+                </Button>
+              )}
+              {isScanner && (
+                <Button
+                  variant="primary"
+                  size="sm"
+                  loading={busyAction === 'exit'}
+                  disabled={Boolean(busyAction)}
+                  onClick={() => void handleBulkExit()}
+                >
+                  Batch outward exit
+                </Button>
+              )}
             </div>
           </div>
         )}
@@ -465,7 +496,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         toggleSelect={toggleSelect}
         toggleSelectAll={toggleSelectAll}
         openActionRoute={openActionRoute}
-        onEscalate={handleEscalate}
+        onEscalate={isCoordinator ? handleEscalate : undefined}
+        showSelection={!isCoordinator}
       />
 
       <BulkDispositionDialog

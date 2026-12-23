@@ -183,7 +183,7 @@ export function useSuperAdminModuleActions(s: SuperAdminState) {
     setSelectedUserForNcm(user);
     const ncmEntry = user.module_roles?.find((r) => r.module_code === 'ncm');
     const existing = ncmEntry?.role_name || 'none';
-    setNewNcmRole(existing !== 'none' ? existing : 'line_operator');
+    setNewNcmRole(existing !== 'none' ? existing : 'scanner');
     setNewNcmMf(ncmEntry?.mini_factory || user.mini_factory || 'MF1');
     setShowNcmModal(true);
   };

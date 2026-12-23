@@ -2,6 +2,8 @@ import {
   AnalyticsSummaryDto,
   BatchResponseDto,
   CategoryAgeingThresholdDto,
+  CftActionStatus,
+  CftDirectoryMemberDto,
   ChangeEventDto,
   DashboardStatsDto,
   DefectCategory,
@@ -18,6 +20,7 @@ import {
   PdfArtifactResponseDto,
   PlantSiteDto,
   ProductCategory,
+  QaDecision,
   QuarantineLocationDto,
   SeverityLevel,
   SignoffVerifyDto,
@@ -251,6 +254,158 @@ export const ncmClient = {
     return data;
   },
 
+  listCftDirectory: async (): Promise<CftDirectoryMemberDto[]> => {
+    const merged = new Map<number, CftDirectoryMemberDto>();
+    try {
+      const token = getCockpitAccessToken();
+      const headers = new Headers();
+      if (token) headers.set('Authorization', `Bearer ${token}`);
+      const resp = await fetch('/api/v1/auth/ncm/cft-members/', {
+        headers,
+        credentials: 'include',
+      });
+      if (resp.ok) {
+        const json = await resp.json();
+        const rows = Array.isArray(json?.data) ? json.data : [];
+        rows.forEach((r: CftDirectoryMemberDto) => {
+          if (r && typeof r.user_id === 'number') {
+            merged.set(r.user_id, r);
+          }
+        });
+      }
+    } catch {
+      // Fall back to NCM service directory
+    }
+    try {
+      const { data } = await ncmRequest<{ results: CftDirectoryMemberDto[] }>('/cft-directory/');
+      unwrapList<CftDirectoryMemberDto>(data).forEach((r) => {
+        if (r && typeof r.user_id === 'number' && !merged.has(r.user_id)) {
+          merged.set(r.user_id, r);
+        }
+      });
+    } catch {
+      // Ignore if unavailable
+    }
+    return Array.from(merged.values());
+  },
+
+  assignCftMembers: async (
+    idOrNcr: number | string,
+    payload: {
+      version?: number;
+      members: { user_id: number; username: string; full_name?: string; department?: string }[];
+    }
+  ) => {
+    const { data } = await ncmRequest<NcmItemDto>(
+      `/items/${encodeURIComponent(String(idOrNcr))}/cft-assignments/`,
+      { method: 'PUT', body: JSON.stringify(payload) }
+    );
+    return data;
+  },
+
+  saveCftMeeting: async (
+    idOrNcr: number | string,
+    payload: {
+      version?: number;
+      meeting_date?: string;
+      attendees?: string;
+      observations: string;
+      root_cause?: string;
+      recommendation?: DispositionType | '';
+      meeting_notes?: string;
+    }
+  ) => {
+    const { data } = await ncmRequest<NcmItemDto>(
+      `/items/${encodeURIComponent(String(idOrNcr))}/cft-meeting/`,
+      { method: 'PUT', body: JSON.stringify(payload) }
+    );
+    return data;
+  },
+
+  createCftAction: async (
+    idOrNcr: number | string,
+    payload: {
+      title: string;
+      description?: string;
+      owner_name?: string;
+      due_date?: string | null;
+      status?: CftActionStatus;
+      completion_notes?: string;
+    }
+  ) => {
+    const { data } = await ncmRequest<NcmItemDto>(
+      `/items/${encodeURIComponent(String(idOrNcr))}/cft-actions/`,
+      { method: 'POST', body: JSON.stringify(payload) }
+    );
+    return data;
+  },
+
+  updateCftAction: async (
+    idOrNcr: number | string,
+    actionId: number,
+    payload: {
+      title?: string;
+      description?: string;
+      owner_name?: string;
+      due_date?: string | null;
+      status?: CftActionStatus;
+      completion_notes?: string;
+    }
+  ) => {
+    const { data } = await ncmRequest<NcmItemDto>(
+      `/items/${encodeURIComponent(String(idOrNcr))}/cft-actions/${actionId}/`,
+      { method: 'PATCH', body: JSON.stringify(payload) }
+    );
+    return data;
+  },
+
+  deleteCftAction: async (idOrNcr: number | string, actionId: number) => {
+    const { data } = await ncmRequest<NcmItemDto>(
+      `/items/${encodeURIComponent(String(idOrNcr))}/cft-actions/${actionId}/`,
+      { method: 'DELETE' }
+    );
+    return data;
+  },
+
+  uploadCftEvidence: async (
+    idOrNcr: number | string,
+    form: FormData
+  ) => {
+    const { data } = await ncmRequest<NcmItemDto>(
+      `/items/${encodeURIComponent(String(idOrNcr))}/cft-evidence/`,
+      { method: 'POST', body: form }
+    );
+    return data;
+  },
+
+  deleteCftEvidence: async (idOrNcr: number | string, evidenceId: number) => {
+    const { data } = await ncmRequest<NcmItemDto>(
+      `/items/${encodeURIComponent(String(idOrNcr))}/cft-evidence/${evidenceId}/`,
+      { method: 'DELETE' }
+    );
+    return data;
+  },
+
+  submitToQa: async (
+    idOrNcr: number | string,
+    payload: {
+      version?: number;
+      type?: DispositionType;
+      target_destination?: string;
+      routing_instructions?: string;
+      estimated_hours?: number | string;
+      estimated_cost?: number | string;
+      requires_capa_8d?: boolean;
+      deviation_permit_number?: string;
+    }
+  ) => {
+    const { data } = await ncmRequest<NcmItemDto>(
+      `/items/${encodeURIComponent(String(idOrNcr))}/submit-to-qa/`,
+      { method: 'POST', body: JSON.stringify(payload) }
+    );
+    return data;
+  },
+
   saveDisposition: async (
     idOrNcr: number | string,
     payload: {
@@ -275,10 +430,11 @@ export const ncmClient = {
     idOrNcr: number | string,
     payload: {
       version: number;
+      decision?: QaDecision;
       comments: string;
       pin: string;
       capa_case?: string;
-      signature: string;
+      signature?: string;
     }
   ) => {
     const { data } = await ncmRequest<NcmItemDto>(
@@ -334,10 +490,11 @@ export const ncmClient = {
 
   bulkSignOff: async (payload: {
     ids: (string | number)[];
+    decision?: QaDecision;
     comments: string;
     pin: string;
     capa_case?: string;
-    signature: string;
+    signature?: string;
   }) => {
     const { data } = await ncmRequest<BatchResponseDto>('/items/bulk/signoff/', {
       method: 'POST',

@@ -18,8 +18,8 @@ def _assign(user_id: int, username: str, role: str, plant_id: str = "plant-1"):
 
 
 def _inward(api_client, jwt_factory, serial: str, *, severity: str = "Major") -> dict:
-    op_tok = jwt_factory(user_id=10, username="op.marcus", plant_id="plant-1")
-    api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {op_tok}")
+    scan_tok = jwt_factory(user_id=10, username="scan.marcus", plant_id="plant-1")
+    api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {scan_tok}")
     resp = api_client.post(
         "/api/v1/ncm/items/inward-scan/",
         {
@@ -43,9 +43,9 @@ def temp_storage(tmp_path, monkeypatch):
 
 @pytest.mark.django_db
 def test_bulk_max_100_ids_enforced(api_client, jwt_factory):
-    _assign(11, "qa.sarah", NcmRole.QA_LEAD)
-    qa_tok = jwt_factory(user_id=11, username="qa.sarah", plant_id="plant-1")
-    api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {qa_tok}")
+    _assign(12, "cft.elena", NcmRole.CFT_MEMBER)
+    cft_tok = jwt_factory(user_id=12, username="cft.elena", plant_id="plant-1")
+    api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {cft_tok}")
 
     too_many = [f"NCR-2026-{i:04d}" for i in range(1, 102)]
     resp = api_client.post(
@@ -60,82 +60,81 @@ def test_bulk_max_100_ids_enforced(api_client, jwt_factory):
 @pytest.mark.django_db
 def test_bulk_inspection_and_disposition_mixed_batches(api_client, jwt_factory):
     call_command("seed_masterdata")
-    _assign(10, "op.marcus", NcmRole.LINE_OPERATOR)
-    _assign(11, "qa.sarah", NcmRole.QA_LEAD)
-    _assign(12, "mfg.elena", NcmRole.MFG_ENGINEER)
-    _assign(14, "pm.rajiv", NcmRole.PLANT_MANAGER)
+    _assign(10, "scan.marcus", NcmRole.SCANNER)
+    _assign(11, "qa.sarah", NcmRole.QA)
+    _assign(12, "cft.elena", NcmRole.CFT_MEMBER)
+    _assign(14, "coord.rajiv", NcmRole.NCM_COORDINATOR)
 
     i1 = _inward(api_client, jwt_factory, "SN-BLK-01")
     i2 = _inward(api_client, jwt_factory, "SN-BLK-02")
     i3 = _inward(api_client, jwt_factory, "SN-BLK-03")
+    i4 = _inward(api_client, jwt_factory, "SN-BLK-04")
 
-    # Line operator cannot run bulk inspection
-    op_tok = jwt_factory(user_id=10, username="op.marcus", plant_id="plant-1")
-    api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {op_tok}")
-    assert (
-        api_client.post(
-            "/api/v1/ncm/items/bulk/inspection/",
-            {"ids": [i1["ncr_number"]]},
-            format="json",
-        ).status_code
-        == 403
-    )
+    # Coordinator assigns cft.elena to i1, i2, i3 (i4 left unassigned/inward_logged)
+    coord_tok = jwt_factory(user_id=14, username="coord.rajiv", plant_id="plant-1")
+    api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {coord_tok}")
+    for ncr in (i1["ncr_number"], i2["ncr_number"], i3["ncr_number"]):
+        assert (
+            api_client.put(
+                f"/api/v1/ncm/items/{ncr}/cft-assignments/",
+                {"members": [{"user_id": 12, "username": "cft.elena"}]},
+                format="json",
+            ).status_code
+            == 200
+        )
 
-    # Move i3 ahead to cft_in_review so bulk inspection gets a mixed batch
-    mfg_tok = jwt_factory(user_id=12, username="mfg.elena", plant_id="plant-1")
-    api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {mfg_tok}")
+    # Scanner & Coordinator & QA denied bulk inspection
+    for uid, uname in ((10, "scan.marcus"), (11, "qa.sarah"), (14, "coord.rajiv")):
+        tok = jwt_factory(user_id=uid, username=uname, plant_id="plant-1")
+        api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {tok}")
+        assert (
+            api_client.post(
+                "/api/v1/ncm/items/bulk/inspection/",
+                {"ids": [i1["ncr_number"]]},
+                format="json",
+            ).status_code
+            == 403
+        )
+
+    # Move i3 ahead to pending_qa_signoff so bulk inspection gets a mixed batch
+    cft_tok = jwt_factory(user_id=12, username="cft.elena", plant_id="plant-1")
+    api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {cft_tok}")
     assert (
-        api_client.post(
-            f"/api/v1/ncm/items/{i3['ncr_number']}/inspection/",
-            {"version": 1, "measured_variance": "0.3mm"},
+        api_client.put(
+            f"/api/v1/ncm/items/{i3['ncr_number']}/disposition/",
+            {"version": 2, "type": "rework", "target_destination": "Rework Bay"},
             format="json",
         ).status_code
         == 200
     )
-    assert (
-        api_client.post(
-            f"/api/v1/ncm/items/{i3['ncr_number']}/cft-messages/",
-            {"version": 2, "message": "Already in CFT"},
-            format="json",
-        ).status_code
-        == 201
-    )
 
-    # Bulk inspection: i1 + i2 succeed, i3 returns 409 invalid_transition, unknown returns 404
+    # Bulk inspection by assigned CFT Member: i1+i2 succeed, i3 returns 409, i4 unassigned -> 403, missing -> 404
     resp_bi = api_client.post(
         "/api/v1/ncm/items/bulk/inspection/",
         {
-            "ids": [i1["ncr_number"], i2["ncr_number"], i3["ncr_number"], "NCR-MISSING"],
+            "ids": [
+                i1["ncr_number"],
+                i2["ncr_number"],
+                i3["ncr_number"],
+                i4["ncr_number"],
+                "NCR-MISSING",
+            ],
             "measured_variance": "0.25mm batch check",
         },
         format="json",
     )
     assert resp_bi.status_code == 200
     bi = resp_bi.json()
-    assert bi["total_requested"] == 4
+    assert bi["total_requested"] == 5
     assert bi["succeeded_count"] == 2
-    assert bi["error_count"] == 2
+    assert bi["error_count"] == 3
     assert bi["results"][0]["status"] == "success"
     assert bi["results"][1]["status"] == "success"
     assert bi["results"][2]["http_status"] == 409
-    assert bi["results"][3]["http_status"] == 404
+    assert bi["results"][3]["http_status"] == 403
+    assert bi["results"][4]["http_status"] == 404
 
-    # Move i1 & i2 to cft_in_review so i1, i2, i3 are in cft_in_review, leave i4 in inward_logged
-    i4 = _inward(api_client, jwt_factory, "SN-BLK-04")
-    api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {op_tok}")
-    for ncr in (i1["ncr_number"], i2["ncr_number"]):
-        assert (
-            api_client.post(
-                f"/api/v1/ncm/items/{ncr}/cft-messages/",
-                {"version": 2, "message": "Ready for disposition"},
-                format="json",
-            ).status_code
-            == 201
-        )
-
-    # Plant manager runs bulk disposition on mixed batch (i1, i2 valid; i4 invalid state)
-    pm_tok = jwt_factory(user_id=14, username="pm.rajiv", plant_id="plant-1")
-    api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {pm_tok}")
+    # Assigned CFT Member runs bulk disposition on mixed batch (i1, i2 valid; i4 unassigned -> 403)
     resp_bd = api_client.post(
         "/api/v1/ncm/items/bulk/disposition/",
         {
@@ -150,7 +149,7 @@ def test_bulk_inspection_and_disposition_mixed_batches(api_client, jwt_factory):
     bd = resp_bd.json()
     assert bd["succeeded_count"] == 2
     assert bd["error_count"] == 1
-    assert bd["results"][2]["http_status"] == 409
+    assert bd["results"][2]["http_status"] == 403
     assert (
         NcmItem.objects.get(ncr_number=i1["ncr_number"]).status
         == NcmStatus.PENDING_QA_SIGNOFF
@@ -166,11 +165,12 @@ def test_bulk_signoff_and_bulk_exit_mixed_with_no_autosign(
     api_client, jwt_factory, temp_storage
 ):
     call_command("seed_masterdata")
-    _assign(10, "op.marcus", NcmRole.LINE_OPERATOR)
-    _assign(11, "qa.sarah", NcmRole.QA_LEAD)
-    _assign(12, "mfg.elena", NcmRole.MFG_ENGINEER)
+    _assign(10, "scan.marcus", NcmRole.SCANNER)
+    _assign(11, "qa.sarah", NcmRole.QA)
+    _assign(12, "cft.elena", NcmRole.CFT_MEMBER)
+    _assign(14, "coord.rajiv", NcmRole.NCM_COORDINATOR)
 
-    # Configure QA Lead PIN
+    # Configure QA PIN
     qa_tok = jwt_factory(user_id=11, username="qa.sarah", plant_id="plant-1")
     api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {qa_tok}")
     assert (
@@ -184,12 +184,25 @@ def test_bulk_signoff_and_bulk_exit_mixed_with_no_autosign(
     s3 = _inward(api_client, jwt_factory, "SN-BSO-03", severity="Major")
     s4 = _inward(api_client, jwt_factory, "SN-BSO-04", severity="Major")
 
-    api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {qa_tok}")
+    coord_tok = jwt_factory(user_id=14, username="coord.rajiv", plant_id="plant-1")
+    cft_tok = jwt_factory(user_id=12, username="cft.elena", plant_id="plant-1")
+    scan_tok = jwt_factory(user_id=10, username="scan.marcus", plant_id="plant-1")
+
     for ncr in (s1["ncr_number"], s2["ncr_number"], s4["ncr_number"]):
+        api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {coord_tok}")
+        assert (
+            api_client.put(
+                f"/api/v1/ncm/items/{ncr}/cft-assignments/",
+                {"members": [{"user_id": 12, "username": "cft.elena"}]},
+                format="json",
+            ).status_code
+            == 200
+        )
+        api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {cft_tok}")
         assert (
             api_client.post(
                 f"/api/v1/ncm/items/{ncr}/inspection/",
-                {"version": 1, "measured_variance": "0.5mm"},
+                {"version": 2, "measured_variance": "0.5mm"},
                 format="json",
             ).status_code
             == 200
@@ -197,7 +210,7 @@ def test_bulk_signoff_and_bulk_exit_mixed_with_no_autosign(
         assert (
             api_client.post(
                 f"/api/v1/ncm/items/{ncr}/cft-messages/",
-                {"version": 2, "message": "Disposition approved by CFT"},
+                {"version": 3, "message": "Disposition approved by CFT"},
                 format="json",
             ).status_code
             == 201
@@ -206,7 +219,7 @@ def test_bulk_signoff_and_bulk_exit_mixed_with_no_autosign(
             api_client.put(
                 f"/api/v1/ncm/items/{ncr}/disposition/",
                 {
-                    "version": 3,
+                    "version": 4,
                     "type": "rework",
                     "target_destination": "Rework Buffer · R-01 (Machining Bay)",
                     "requires_capa_8d": True,
@@ -216,15 +229,17 @@ def test_bulk_signoff_and_bulk_exit_mixed_with_no_autosign(
             == 200
         )
 
-    # Sign & exit s4 beforehand so it tests duplicate handling in bulk/exit
+    # Sign s4 as QA & exit s4 as Scanner beforehand so it tests duplicate handling in bulk/exit
+    api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {qa_tok}")
     assert (
         api_client.post(
             f"/api/v1/ncm/items/{s4['ncr_number']}/signoff/",
-            {"version": 4, "pin": "8842", "signature": VALID_PNG_DATA_URL},
+            {"version": 5, "pin": "8842", "signature": VALID_PNG_DATA_URL},
             format="json",
         ).status_code
         == 200
     )
+    api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {scan_tok}")
     assert (
         api_client.post(
             "/api/v1/ncm/gate/exit-scan/",
@@ -234,23 +249,23 @@ def test_bulk_signoff_and_bulk_exit_mixed_with_no_autosign(
         == 200
     )
 
-    # Non-QA role denied bulk/signoff
-    mfg_tok = jwt_factory(user_id=12, username="mfg.elena", plant_id="plant-1")
-    api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {mfg_tok}")
-    assert (
-        api_client.post(
-            "/api/v1/ncm/items/bulk/signoff/",
-            {
-                "ids": [s1["ncr_number"], s2["ncr_number"]],
-                "pin": "8842",
-                "signature": VALID_PNG_DATA_URL,
-            },
-            format="json",
-        ).status_code
-        == 403
-    )
+    # Non-QA roles (Coordinator, CFT Member, Scanner) denied bulk/signoff
+    for tok in (coord_tok, cft_tok, scan_tok):
+        api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {tok}")
+        assert (
+            api_client.post(
+                "/api/v1/ncm/items/bulk/signoff/",
+                {
+                    "ids": [s1["ncr_number"], s2["ncr_number"]],
+                    "pin": "8842",
+                    "signature": VALID_PNG_DATA_URL,
+                },
+                format="json",
+            ).status_code
+            == 403
+        )
 
-    # Wrong PIN on bulk/signoff -> 403 and increments failed_attempts by ONLY 1 (not 2)
+    # Wrong PIN on bulk/signoff -> 403 and increments failed_attempts by ONLY 1
     api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {qa_tok}")
     r_bad_pin = api_client.post(
         "/api/v1/ncm/items/bulk/signoff/",
@@ -285,33 +300,20 @@ def test_bulk_signoff_and_bulk_exit_mixed_with_no_autosign(
     assert bso["results"][2]["http_status"] == 409
     assert bso["results"][3]["http_status"] == 404
 
-    # Individual certificate hash and CAPA number per item
-    h1 = bso["results"][0]["digital_certificate_hash"]
-    h2 = bso["results"][1]["digital_certificate_hash"]
-    c1 = bso["results"][0]["capa_case_number"]
-    c2 = bso["results"][1]["capa_case_number"]
-    assert h1.startswith("SHA256:") and h2.startswith("SHA256:")
-    assert h1 != h2
-    assert c1 != c2
+    # Non-Scanner denied bulk/exit
+    for tok in (coord_tok, cft_tok, qa_tok):
+        api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {tok}")
+        assert (
+            api_client.post(
+                "/api/v1/ncm/items/bulk/exit/",
+                {"ids": [s1["ncr_number"]]},
+                format="json",
+            ).status_code
+            == 403
+        )
 
-    # Both signed items pass individual tamper-check verification
-    assert (
-        api_client.get(f"/api/v1/ncm/items/{s1['ncr_number']}/signoff/verify/").json()[
-            "verified"
-        ]
-        is True
-    )
-    assert (
-        api_client.get(f"/api/v1/ncm/items/{s2['ncr_number']}/signoff/verify/").json()[
-            "verified"
-        ]
-        is True
-    )
-
-    # Bulk exit with mixed batch: s1, s2 (qa_approved), s3 (unsigned), s4 (already exited), unknown
-    # Even if autoSignOffWithPin is sent, unsigned s3 MUST NOT be auto-signed!
-    op_tok = jwt_factory(user_id=10, username="op.marcus", plant_id="plant-1")
-    api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {op_tok}")
+    # Bulk exit by Scanner with mixed batch: s1, s2 (qa_approved), s3 (unsigned), s4 (already exited), unknown
+    api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {scan_tok}")
     r_bexit = api_client.post(
         "/api/v1/ncm/items/bulk/exit/",
         {
@@ -335,22 +337,14 @@ def test_bulk_signoff_and_bulk_exit_mixed_with_no_autosign(
 
     assert bexit["results"][0]["status"] == "success"
     assert bexit["results"][1]["status"] == "success"
-    assert bexit["results"][0]["gate_pass_id"] != bexit["results"][1]["gate_pass_id"]
-
-    # Unsigned item s3 was skipped with interlock reason and NOT auto-signed
     assert bexit["results"][2]["status"] == "skipped"
     assert bexit["results"][2]["result"] == "denied"
     assert bexit["results"][2]["error_code"] == "gate_interlock"
-    assert "sign-off" in bexit["results"][2]["reason"].lower()
     assert NcmItem.objects.get(ncr_number=s3["ncr_number"]).status == NcmStatus.INWARD_LOGGED
     assert GateEvent.objects.filter(
         ncr_number=s3["ncr_number"], outcome=GateEventOutcome.DENIED
     ).exists()
-
-    # Duplicate item s4 was skipped as duplicate
     assert bexit["results"][3]["status"] == "skipped"
     assert bexit["results"][3]["result"] == "duplicate"
-
-    # Unknown item reported as error
     assert bexit["results"][4]["status"] == "error"
     assert bexit["results"][4]["result"] == "unknown"

@@ -12,7 +12,22 @@ class NcmStatus(models.TextChoices):
     CFT_IN_REVIEW = "cft_in_review", "CFT In Review"
     PENDING_QA_SIGNOFF = "pending_qa_signoff", "Pending QA Sign-off"
     QA_APPROVED = "qa_approved", "QA Approved"
+    QA_HOLD = "qa_hold", "QA Hold"
+    QA_REJECTED = "qa_rejected", "QA Rejected"
     CLEARED_AND_ISSUED = "cleared_and_issued", "Cleared & Issued"
+
+
+class QaDecision(models.TextChoices):
+    APPROVE = "approve", "Approve"
+    REJECT = "reject", "Reject"
+    HOLD = "hold", "Hold"
+    RETURN_TO_CFT = "return_to_cft", "Return to CFT"
+
+
+class CftActionStatus(models.TextChoices):
+    OPEN = "open", "Open"
+    IN_PROGRESS = "in_progress", "In Progress"
+    COMPLETED = "completed", "Completed"
 
 
 class SeverityLevel(models.TextChoices):
@@ -282,6 +297,16 @@ class QualitySignOff(models.Model):
         on_delete=models.PROTECT,
         related_name="quality_sign_off",
     )
+    decision = models.CharField(
+        max_length=24,
+        choices=QaDecision.choices,
+        default=QaDecision.APPROVE,
+    )
+    qa_remarks = models.TextField(blank=True, default="")
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+    reviewed_by = models.CharField(max_length=150, blank=True, default="")
+    reviewed_by_id = models.IntegerField(db_index=True, default=0)
+    decision_history = models.JSONField(default=list, blank=True)
     signed = models.BooleanField(default=False)
     signed_at = models.DateTimeField(null=True, blank=True)
     signed_by = models.CharField(max_length=150, blank=True, default="")
@@ -368,3 +393,122 @@ class GateEvent(models.Model):
     class Meta:
         db_table = "ncm_gate_events"
         ordering = ["-created_at", "-id"]
+
+
+class NcmCftAssignment(models.Model):
+    """Assigned CFT Member per NCM case (managed solely by NCM Coordinator)."""
+
+    ncr_item = models.ForeignKey(
+        NcmItem,
+        on_delete=models.PROTECT,
+        related_name="cft_assignments",
+    )
+    user_id = models.IntegerField(db_index=True)
+    username = models.CharField(max_length=150)
+    full_name = models.CharField(max_length=200, blank=True, default="")
+    department = models.CharField(max_length=128, blank=True, default="")
+    assigned_by_id = models.IntegerField(db_index=True, default=0)
+    assigned_by_username = models.CharField(max_length=150, blank=True, default="")
+    active = models.BooleanField(default=True, db_index=True)
+    assigned_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "ncm_cft_assignments"
+        ordering = ["id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["ncr_item", "user_id"],
+                name="uniq_cft_assignment_per_item_user",
+            )
+        ]
+
+
+class NcmCftMeeting(models.Model):
+    """Structured CFT meeting record & findings per NCM case (managed by assigned CFT Members)."""
+
+    ncr_item = models.OneToOneField(
+        NcmItem,
+        on_delete=models.PROTECT,
+        related_name="cft_meeting",
+    )
+    meeting_date = models.DateTimeField(default=timezone.now)
+    attendees = models.TextField(blank=True, default="")
+    observations = models.TextField(blank=True, default="")
+    root_cause = models.TextField(blank=True, default="")
+    recommendation = models.CharField(
+        max_length=32,
+        choices=DispositionType.choices,
+        blank=True,
+        default="",
+    )
+    meeting_notes = models.TextField(blank=True, default="")
+    recorded_by_id = models.IntegerField(db_index=True, default=0)
+    recorded_by_username = models.CharField(max_length=150, blank=True, default="")
+    submitted_to_qa_at = models.DateTimeField(null=True, blank=True)
+    submitted_by_id = models.IntegerField(null=True, blank=True)
+    submitted_by_username = models.CharField(max_length=150, blank=True, default="")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "ncm_cft_meetings"
+
+
+class NcmCftActionItem(models.Model):
+    """Action item managed by assigned CFT Members during CFT meeting/review."""
+
+    ncr_item = models.ForeignKey(
+        NcmItem,
+        on_delete=models.PROTECT,
+        related_name="cft_action_items",
+    )
+    title = models.CharField(max_length=255)
+    description = models.TextField(blank=True, default="")
+    owner_name = models.CharField(max_length=150, blank=True, default="")
+    due_date = models.DateField(null=True, blank=True)
+    status = models.CharField(
+        max_length=24,
+        choices=CftActionStatus.choices,
+        default=CftActionStatus.OPEN,
+        db_index=True,
+    )
+    completion_notes = models.TextField(blank=True, default="")
+    created_by_id = models.IntegerField(db_index=True, default=0)
+    created_by_username = models.CharField(max_length=150, blank=True, default="")
+    active = models.BooleanField(default=True, db_index=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "ncm_cft_action_items"
+        ordering = ["id"]
+
+
+class NcmCftEvidence(models.Model):
+    """Evidence attachment stored in MinIO/S3 by assigned CFT Members."""
+
+    ncr_item = models.ForeignKey(
+        NcmItem,
+        on_delete=models.PROTECT,
+        related_name="cft_evidence",
+    )
+    title = models.CharField(max_length=255)
+    notes = models.TextField(blank=True, default="")
+    file_name = models.CharField(max_length=255)
+    content_type = models.CharField(
+        max_length=128,
+        blank=True,
+        default="application/octet-stream",
+    )
+    byte_size = models.PositiveIntegerField(default=0)
+    sha256 = models.CharField(max_length=64, blank=True, default="")
+    storage_key = models.CharField(max_length=512, unique=True)
+    uploaded_by_id = models.IntegerField(db_index=True, default=0)
+    uploaded_by_username = models.CharField(max_length=150, blank=True, default="")
+    active = models.BooleanField(default=True, db_index=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "ncm_cft_evidence"
+        ordering = ["id"]

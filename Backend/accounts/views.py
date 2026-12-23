@@ -6,6 +6,7 @@ from rest_framework import generics, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework.permissions import AllowAny, IsAuthenticated
+from rest_framework.views import APIView
 from rest_framework_simplejwt.tokens import RefreshToken, AccessToken
 from rest_framework_simplejwt.serializers import TokenRefreshSerializer
 from rest_framework_simplejwt.views import TokenRefreshView
@@ -18,7 +19,7 @@ from django.conf import settings
 from django.utils.decorators import method_decorator
 from django_ratelimit.decorators import ratelimit
 
-from .models import CustomUser, Role, PasswordResetOTP
+from .models import CustomUser, Role, PasswordResetOTP, UserModuleRole
 from .serializers import (
     UserRegistrationSerializer,
     UserProfileSerializer,
@@ -1032,3 +1033,60 @@ class RoleViewSet(viewsets.ModelViewSet):
         queryset = self.get_queryset()
         serializer = self.get_serializer(queryset, many=True)
         return Response({'success': True, 'data': serializer.data})
+
+
+class NcmCftMemberDirectoryView(APIView):
+    """
+    GET /api/v1/auth/ncm/cft-members/
+    Returns active users holding the NCM CFT Member role so NCM Coordinators
+    can assign them to NCM cases. Restricted to NCM Coordinator or SuperAdmin.
+    """
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        user = request.user
+        is_coord = UserModuleRole.objects.filter(
+            user=user,
+            module_code='ncm',
+            role_name='ncm_coordinator',
+        ).exists()
+        if not (user.is_superadmin or is_coord):
+            return Response(
+                {
+                    'success': False,
+                    'error': {
+                        'message': 'Only NCM Coordinator can view the assignable CFT member directory.'
+                    },
+                },
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        requester_plant = (user.plant or '').strip() or 'plant-1'
+        cft_roles = (
+            UserModuleRole.objects.select_related('user')
+            .filter(
+                module_code='ncm',
+                role_name='cft_member',
+                user__is_active=True,
+                user__is_active_employee=True,
+            )
+            .order_by('user__first_name', 'user__last_name', 'user__username')
+        )
+
+        members = []
+        for mr in cft_roles:
+            u = mr.user
+            u_plant = (u.plant or '').strip() or 'plant-1'
+            if not user.is_superadmin and u_plant.lower() != requester_plant.lower():
+                continue
+            members.append({
+                'user_id': u.pk,
+                'username': u.username,
+                'full_name': u.get_full_name() or u.username,
+                'employee_id': u.employee_id,
+                'department': u.department or '',
+                'mini_factory': mr.mini_factory or u.mini_factory or '',
+                'email': u.email or '',
+            })
+
+        return Response({'success': True, 'data': members})

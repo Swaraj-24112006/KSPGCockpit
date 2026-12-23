@@ -448,6 +448,99 @@ def delete_4m(request: HttpRequest) -> JsonResponse:
 
 
 @mis_csrf_policy
+def save_today_esc(request: HttpRequest) -> JsonResponse:
+    err = _method_guard(request, ("POST",))
+    if err:
+        return err
+    st, err_payload, user_obj, actor = permissions.check_plant_roles(
+        request,
+        ("DATA_ADMIN", "PLANT_HEAD", "PRODUCTION_COORDINATOR", "MF_MANAGER", "SHIFT_SUPERVISOR"),
+    )
+    if err_payload:
+        return JsonResponse(err_payload, status=st)
+
+    body, parse_err = _parse_json_body(request)
+    if parse_err:
+        return parse_err
+    period_ym = _resolve_period(request, body)
+    entry = dict(body)
+    role = str((actor or {}).get("role") or "").upper()
+    assigned_mf = str((actor or {}).get("assigned_mf") or "ALL")
+    target_mf = str(entry.get("Mini Factory") or "").strip()
+
+    if role in ("PRODUCTION_COORDINATOR", "MF_MANAGER"):
+        if not mf_matches(assigned_mf, target_mf):
+            return _json_error(
+                f"You can only log/edit morning escalations for {assigned_mf}.",
+                status=403,
+            )
+        entry["Mini Factory"] = assigned_mf
+
+    try:
+        res_status, result = services.save_today_escalation(
+            period_ym, entry, actor=actor, user_obj=user_obj
+        )
+        if res_status != 200:
+            return JsonResponse(result, status=res_status)
+        scoped_payload = services.get_live_dashboard_payload(
+            period_ym, safe_user=None if user_obj is None else actor
+        )
+        return JsonResponse({
+            **result,
+            "today_escalations": scoped_payload.get("today_escalations", []),
+            "payload": scoped_payload,
+        })
+    except Exception as exc:
+        logger.exception("Error in /api/save_today_esc")
+        return _json_error(str(exc) or "Error saving morning escalation.", status=500)
+
+
+@mis_csrf_policy
+def delete_today_esc(request: HttpRequest) -> JsonResponse:
+    err = _method_guard(request, ("POST",))
+    if err:
+        return err
+    st, err_payload, user_obj, actor = permissions.check_plant_roles(
+        request,
+        ("DATA_ADMIN", "PLANT_HEAD", "PRODUCTION_COORDINATOR", "MF_MANAGER"),
+    )
+    if err_payload:
+        return JsonResponse(err_payload, status=st)
+
+    body, parse_err = _parse_json_body(request)
+    if parse_err:
+        return parse_err
+    period_ym = _resolve_period(request, body)
+    esc_id = str(body.get("Esc_ID") or "").strip()
+    if not esc_id:
+        return _json_error("Missing Esc_ID", status=400)
+
+    role = str((actor or {}).get("role") or "").upper()
+    assigned_mf = str((actor or {}).get("assigned_mf") or "ALL")
+    if role in ("PRODUCTION_COORDINATOR", "MF_MANAGER"):
+        found = next((e for e in services.get_today_escalations(period_ym) if e["Esc_ID"] == esc_id), None)
+        if found and not mf_matches(assigned_mf, found.get("Mini Factory", "")):
+            return _json_error(
+                f"You can only delete morning escalations for {assigned_mf}.",
+                status=403,
+            )
+
+    try:
+        res = services.delete_today_escalation(period_ym, esc_id)
+        scoped_payload = services.get_live_dashboard_payload(
+            period_ym, safe_user=None if user_obj is None else actor
+        )
+        return JsonResponse({
+            **res,
+            "today_escalations": scoped_payload.get("today_escalations", []),
+            "payload": scoped_payload,
+        })
+    except Exception as exc:
+        logger.exception("Error in /api/delete_today_esc")
+        return _json_error(str(exc) or "Error deleting morning escalation.", status=500)
+
+
+@mis_csrf_policy
 def save_callout(request: HttpRequest) -> JsonResponse:
     err = _method_guard(request, ("POST",))
     if err:

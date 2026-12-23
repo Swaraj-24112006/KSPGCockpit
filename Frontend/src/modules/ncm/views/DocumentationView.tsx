@@ -60,7 +60,8 @@ export const DocumentationView: React.FC<DocumentationViewProps> = ({
   selectedNcrNumber,
   onSelectNcr,
 }) => {
-  const { items } = useNcmApi();
+  const { ncmMe, items } = useNcmApi();
+  const isCoordinator = ncmMe?.ncm_role === 'ncm_coordinator';
   const [selectedFields, setSelectedFields] = useState<string[]>(CSV_FIELD_OPTIONS);
   const [csvStatusFilter, setCsvStatusFilter] = useState<string>('');
   const [busyPdf, setBusyPdf] = useState<string | null>(null);
@@ -119,6 +120,20 @@ export const DocumentationView: React.FC<DocumentationViewProps> = ({
       setErrorMsg(err instanceof Error ? err.message : 'CSV export failed');
     }
   };
+
+  if (!isCoordinator) {
+    return (
+      <div className="space-y-4">
+        <PageHeader
+          title="Automated NCR reports, hold tags & streaming CSV"
+          description="NCM reporting, hold tags, and full IATF audit export."
+        />
+        <Banner tone="danger" title="NCM Coordinator role required">
+          Only NCM Coordinator can view or export NCM audit reports and analytics.
+        </Banner>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-5">
@@ -259,9 +274,11 @@ export const DocumentationView: React.FC<DocumentationViewProps> = ({
               <option value="inward_logged">Inward logged</option>
               <option value="inspection_active">Inspection active</option>
               <option value="cft_in_review">CFT review</option>
-              <option value="pending_qa_signoff">Pending QA sign-off</option>
+              <option value="pending_qa_signoff">Pending QA decision</option>
               <option value="qa_approved">QA approved</option>
-              <option value="cleared_and_issued">Cleared & issued</option>
+              <option value="qa_hold">QA hold</option>
+              <option value="qa_rejected">QA rejected</option>
+              <option value="cleared_and_issued">Cleared &amp; issued</option>
             </Select>
             <Button
               variant="primary"

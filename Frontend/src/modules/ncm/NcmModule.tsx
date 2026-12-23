@@ -6,7 +6,7 @@ import { NcmHeader } from './components/NcmHeader';
 import { NcmSidebar } from './components/NcmSidebar';
 import { NotificationDrawer } from './components/NotificationDrawer';
 import { NcmApiProvider, useNcmApi } from './context/NcmApiContext';
-import type { NcmModuleProps, NcmTabId } from './types';
+import type { NcmModuleProps, NcmRole, NcmTabId } from './types';
 import { CftWorkflowView } from './views/CftWorkflowView';
 import { DashboardView } from './views/DashboardView';
 import { DocumentationView } from './views/DocumentationView';
@@ -25,19 +25,45 @@ const VALID_NCM_TABS = new Set<NcmTabId>([
   'documentation',
 ]);
 
+const ALLOWED_TABS_BY_ROLE: Record<NcmRole, Set<NcmTabId>> = {
+  ncm_coordinator: new Set<NcmTabId>([
+    'dashboard',
+    'material_master',
+    'cft_workflow',
+    'qa_signoff',
+    'documentation',
+  ]),
+  scanner: new Set<NcmTabId>([
+    'inward_scanner',
+    'exit_gate',
+    'material_master',
+  ]),
+  cft_member: new Set<NcmTabId>(['dashboard', 'cft_workflow']),
+  qa: new Set<NcmTabId>(['dashboard', 'qa_signoff']),
+};
+
+const DEFAULT_TAB_BY_ROLE: Record<NcmRole, NcmTabId> = {
+  ncm_coordinator: 'dashboard',
+  scanner: 'inward_scanner',
+  cft_member: 'cft_workflow',
+  qa: 'qa_signoff',
+};
+
 const NcmShell: React.FC<NcmModuleProps> = ({
   onBackToLanding,
   onLogout,
   onNavigateToSuperadmin,
 }) => {
-  const { loading, meError, refreshAll } = useNcmApi();
+  const { ncmMe, loading, meError, refreshAll } = useNcmApi();
   const { tab } = useParams<{ tab?: string }>();
   const navigate = useNavigate();
 
-  const activeTab: NcmTabId =
-    tab && VALID_NCM_TABS.has(tab as NcmTabId)
-      ? (tab as NcmTabId)
-      : 'dashboard';
+  const role: NcmRole = ncmMe?.ncm_role || 'ncm_coordinator';
+  const defaultTab = DEFAULT_TAB_BY_ROLE[role] || 'dashboard';
+  const allowedTabs = ALLOWED_TABS_BY_ROLE[role] || ALLOWED_TABS_BY_ROLE.ncm_coordinator;
+  const requestedTab = tab && VALID_NCM_TABS.has(tab as NcmTabId) ? (tab as NcmTabId) : null;
+  const activeTab: NcmTabId = requestedTab || defaultTab;
+  const tabPermitted = allowedTabs.has(activeTab);
 
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
@@ -99,7 +125,13 @@ const NcmShell: React.FC<NcmModuleProps> = ({
 
   const handleOpenNcrFromNotification = (ncrId: string) => {
     setSelectedNcrNumber(ncrId);
-    setActiveTab('cft_workflow');
+    if (role === 'scanner') {
+      setActiveTab('exit_gate');
+    } else if (role === 'qa') {
+      setActiveTab('qa_signoff');
+    } else {
+      setActiveTab('cft_workflow');
+    }
   };
 
   return (
@@ -124,40 +156,56 @@ const NcmShell: React.FC<NcmModuleProps> = ({
 
         <main className="flex-1 overflow-y-auto p-4 sm:p-6 bg-canvas text-ink">
           <div className="max-w-7xl mx-auto">
-            {activeTab === 'dashboard' && (
-              <DashboardView
-                onSelectNcr={setSelectedNcrNumber}
-                onNavigateTab={setActiveTab}
-              />
-            )}
-            {activeTab === 'material_master' && <MaterialMasterView />}
-            {activeTab === 'inward_scanner' && (
-              <InwardScannerView
-                onOpenNcr={(ncr) => {
-                  setSelectedNcrNumber(ncr);
-                  setActiveTab('cft_workflow');
-                }}
-              />
-            )}
-            {activeTab === 'cft_workflow' && (
-              <CftWorkflowView
-                selectedNcrNumber={selectedNcrNumber}
-                onSelectNcr={setSelectedNcrNumber}
-                onProceedToSignoff={() => setActiveTab('qa_signoff')}
-              />
-            )}
-            {activeTab === 'qa_signoff' && (
-              <QualitySignOffView
-                selectedNcrNumber={selectedNcrNumber}
-                onSelectNcr={setSelectedNcrNumber}
-              />
-            )}
-            {activeTab === 'exit_gate' && <ExitGateScannerView />}
-            {activeTab === 'documentation' && (
-              <DocumentationView
-                selectedNcrNumber={selectedNcrNumber}
-                onSelectNcr={setSelectedNcrNumber}
-              />
+            {!tabPermitted ? (
+              <Card stripe="danger" className="max-w-lg mx-auto space-y-4">
+                <Banner tone="danger" title="Section restricted for your NCM role">
+                  Your current NCM role does not have permission to view this section.
+                </Banner>
+                <div className="flex justify-end">
+                  <Button variant="primary" size="sm" onClick={() => setActiveTab(defaultTab)}>
+                    Go to permitted workspace
+                  </Button>
+                </div>
+              </Card>
+            ) : (
+              <>
+                {activeTab === 'dashboard' && (
+                  <DashboardView
+                    onSelectNcr={setSelectedNcrNumber}
+                    onNavigateTab={setActiveTab}
+                  />
+                )}
+                {activeTab === 'material_master' && <MaterialMasterView />}
+                {activeTab === 'inward_scanner' && (
+                  <InwardScannerView
+                    onOpenExitGate={() => setActiveTab('exit_gate')}
+                  />
+                )}
+                {activeTab === 'cft_workflow' && (
+                  <CftWorkflowView
+                    selectedNcrNumber={selectedNcrNumber}
+                    onSelectNcr={setSelectedNcrNumber}
+                    onProceedToSignoff={
+                      allowedTabs.has('qa_signoff')
+                        ? () => setActiveTab('qa_signoff')
+                        : undefined
+                    }
+                  />
+                )}
+                {activeTab === 'qa_signoff' && (
+                  <QualitySignOffView
+                    selectedNcrNumber={selectedNcrNumber}
+                    onSelectNcr={setSelectedNcrNumber}
+                  />
+                )}
+                {activeTab === 'exit_gate' && <ExitGateScannerView />}
+                {activeTab === 'documentation' && (
+                  <DocumentationView
+                    selectedNcrNumber={selectedNcrNumber}
+                    onSelectNcr={setSelectedNcrNumber}
+                  />
+                )}
+              </>
             )}
           </div>
         </main>

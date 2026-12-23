@@ -69,9 +69,9 @@ def test_denied_attempts_create_security_audit_logs(api_client, jwt_factory):
     NcmRoleAssignment.objects.create(
         user_id=701,
         username="op.701",
-        ncm_role=NcmRole.LINE_OPERATOR,
+        ncm_role=NcmRole.SCANNER,
         plant_id="plant-1",
-        badge_id="OP-701",
+        badge_id="SC-701",
     )
     op_tok = jwt_factory(user_id=701, username="op.701", plant_id="plant-1")
     api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {op_tok}")
@@ -90,12 +90,20 @@ def test_throttling_on_gate_and_signoff_endpoints(api_client, jwt_factory):
     NcmRoleAssignment.objects.create(
         user_id=702,
         username="qa.throttle",
-        ncm_role=NcmRole.QA_LEAD,
+        ncm_role=NcmRole.QA,
         plant_id="plant-1",
         badge_id="QA-702",
     )
+    NcmRoleAssignment.objects.create(
+        user_id=703,
+        username="scan.throttle",
+        ncm_role=NcmRole.SCANNER,
+        plant_id="plant-1",
+        badge_id="SC-703",
+    )
     qa_tok = jwt_factory(user_id=702, username="qa.throttle", plant_id="plant-1")
-    api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {qa_tok}")
+    scan_tok = jwt_factory(user_id=703, username="scan.throttle", plant_id="plant-1")
+    api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {scan_tok}")
 
     cache.clear()
     try:
@@ -137,6 +145,7 @@ def test_throttling_on_gate_and_signoff_endpoints(api_client, jwt_factory):
             assert r_gate_429.status_code == 429
 
             # Signoff throttle (1/min) -> 2nd call hits 429
+            api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {qa_tok}")
             api_client.post(
                 "/api/v1/ncm/items/NCR-MISSING/signoff/",
                 {"pin": "1234", "signature": "x"},

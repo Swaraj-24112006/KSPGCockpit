@@ -2,11 +2,10 @@ from django.db import models
 
 
 class NcmRole(models.TextChoices):
-    QA_LEAD = "qa_lead", "QA Lead"
-    LINE_OPERATOR = "line_operator", "Line Operator"
-    MFG_ENGINEER = "mfg_engineer", "Manufacturing Engineer"
-    DESIGN_ENGINEER = "design_engineer", "Design Engineer"
-    PLANT_MANAGER = "plant_manager", "Plant Manager"
+    NCM_COORDINATOR = "ncm_coordinator", "NCM Coordinator"
+    SCANNER = "scanner", "Scanner"
+    CFT_MEMBER = "cft_member", "CFT Member"
+    QA = "qa", "QA"
 
 
 class NcmRoleAssignment(models.Model):

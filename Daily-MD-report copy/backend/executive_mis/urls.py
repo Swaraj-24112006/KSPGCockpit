@@ -23,9 +23,11 @@ urlpatterns = [
     path("periods/create", views.periods_create, name="periods_create"),
     path("data", views.dashboard_data, name="dashboard_data"),
 
-    # 4M Deviations, Callouts & Manpower Actions
+    # 4M Deviations, Morning Escalations, Callouts & Manpower Actions
     path("save_4m", views.save_4m, name="save_4m"),
     path("delete_4m", views.delete_4m, name="delete_4m"),
+    path("save_today_esc", views.save_today_esc, name="save_today_esc"),
+    path("delete_today_esc", views.delete_today_esc, name="delete_today_esc"),
     path("save_callout", views.save_callout, name="save_callout"),
     path("delete_callout", views.delete_callout, name="delete_callout"),
     path("save_manpower_action", views.save_manpower_action, name="save_manpower_action"),

@@ -1,7 +1,6 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   CheckCircle2,
-  FileDown,
   QrCode,
   ScanLine,
 } from 'lucide-react';
@@ -35,13 +34,14 @@ const DEFECT_CATEGORIES: DefectCategory[] = [
 ];
 
 interface InwardScannerViewProps {
-  onOpenNcr?: (ncrNumber: string) => void;
+  onOpenExitGate?: () => void;
 }
 
 export const InwardScannerView: React.FC<InwardScannerViewProps> = ({
-  onOpenNcr,
+  onOpenExitGate,
 }) => {
-  const { lines, materials, locations, refreshItemsAndStats } = useNcmApi();
+  const { ncmMe, lines, materials, locations, items, refreshItemsAndStats } = useNcmApi();
+  const isScanner = ncmMe?.ncm_role === 'scanner';
 
   const [qrCode, setQrCode] = useState('');
   const [serialNumber, setSerialNumber] = useState('');
@@ -60,7 +60,8 @@ export const InwardScannerView: React.FC<InwardScannerViewProps> = ({
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [createdItem, setCreatedItem] = useState<NcmItemDto | null>(null);
-  const [pdfLoading, setPdfLoading] = useState(false);
+
+  const recentInwardScans = useMemo(() => items.slice(0, 12), [items]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -99,24 +100,25 @@ export const InwardScannerView: React.FC<InwardScannerViewProps> = ({
     }
   };
 
-  const handleOpenHoldTag = async () => {
-    if (!createdItem) return;
-    setPdfLoading(true);
-    try {
-      const res = await ncmClient.getHoldTagPdf(createdItem.id);
-      window.open(res.url, '_blank', 'noopener,noreferrer');
-    } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Hold tag PDF failed');
-    } finally {
-      setPdfLoading(false);
-    }
-  };
-
   const fillDemoQr = () => {
     const samplePart = materials[0]?.material_code || 'PN-STATOR-80';
     const suffix = String(Date.now()).slice(-5);
     setQrCode(`VORTEX:SN-${suffix}:${samplePart}:LOT-04B:PLANT1:${lineId}`);
   };
+
+  if (!isScanner) {
+    return (
+      <div className="space-y-4">
+        <PageHeader
+          title="Inward quarantine QR scanner"
+          description="Register incoming non-conforming material into quarantine."
+        />
+        <Banner tone="danger" title="Scanner role required">
+          Only users assigned the Scanner role can perform inward quarantine scanning.
+        </Banner>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-5">
@@ -295,22 +297,13 @@ export const InwardScannerView: React.FC<InwardScannerViewProps> = ({
                 </div>
               </div>
               <div className="space-y-2">
-                <Button
-                  variant="secondary"
-                  icon={FileDown}
-                  loading={pdfLoading}
-                  onClick={() => void handleOpenHoldTag()}
-                  className="w-full justify-center"
-                >
-                  Download hold tag PDF
-                </Button>
-                {onOpenNcr && (
+                {onOpenExitGate && (
                   <Button
-                    variant="primary"
-                    onClick={() => onOpenNcr(createdItem.ncr_number)}
+                    variant="secondary"
+                    onClick={onOpenExitGate}
                     className="w-full justify-center"
                   >
-                    Proceed to CFT workflow
+                    Open outward exit gate
                   </Button>
                 )}
               </div>
@@ -318,11 +311,48 @@ export const InwardScannerView: React.FC<InwardScannerViewProps> = ({
           ) : (
             <EmptyState
               title="Awaiting inward scan"
-              body="Scan or submit an item to generate a sequenced NCR identifier and printable PDF hold tag."
+              body="Scan or submit an item to generate a sequenced NCR identifier and quarantine QR."
             />
           )}
         </Card>
       </div>
+
+      <Card className="space-y-3">
+        <div className="text-sm font-semibold text-ink">
+          Recent inward scan history ({recentInwardScans.length})
+        </div>
+        {recentInwardScans.length === 0 ? (
+          <EmptyState
+            title="No inward scans logged yet"
+            body="Inward scan records will appear here once registered."
+          />
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5">
+            {recentInwardScans.map((rec) => (
+              <div
+                key={rec.id}
+                className="p-3 rounded-md bg-sunken border border-line text-xs space-y-1"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-code font-semibold text-brand-ink">
+                    {rec.ncr_number}
+                  </span>
+                  <Badge tone={SEVERITY_TONE[rec.severity]}>{rec.severity}</Badge>
+                </div>
+                <div className="font-medium text-ink truncate">
+                  {rec.part_number} · {rec.part_name}
+                </div>
+                <div className="text-ink-muted truncate">
+                  Serial {rec.serial_number} · {rec.quarantine_location}
+                </div>
+                <div className="text-ink-muted tabular-nums">
+                  {new Date(rec.quarantine_timestamp).toLocaleString()}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </Card>
     </div>
   );
 };

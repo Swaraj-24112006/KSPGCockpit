@@ -95,7 +95,7 @@ DEFAULT_CATEGORY_THRESHOLDS = [
         "warning_hours": 12,
         "critical_hours": 24,
         "auto_alert_enabled": True,
-        "target_role": NcmRole.QA_LEAD,
+        "target_role": NcmRole.QA,
         "description": "High-value SiC modules, gate driver boards, and DC link capacitors. Vulnerable to moisture and thermal oxidation.",
     },
     {
@@ -104,7 +104,7 @@ DEFAULT_CATEGORY_THRESHOLDS = [
         "warning_hours": 8,
         "critical_hours": 18,
         "auto_alert_enabled": True,
-        "target_role": NcmRole.QA_LEAD,
+        "target_role": NcmRole.QA,
         "description": "High-voltage cell packs, laser-welded busbars, and BMS links. High safety criticality and cell balance degradation risks.",
     },
     {
@@ -131,7 +131,7 @@ DEFAULT_CATEGORY_THRESHOLDS = [
         "warning_hours": 24,
         "critical_hours": 48,
         "auto_alert_enabled": True,
-        "target_role": NcmRole.QA_LEAD,
+        "target_role": NcmRole.QA,
         "description": "Die-cast crash structures, endplates, and stator housings. Supplier containment and metallurgy review dependent.",
     },
 ]

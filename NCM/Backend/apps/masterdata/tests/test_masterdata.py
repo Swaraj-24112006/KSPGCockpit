@@ -44,7 +44,7 @@ def test_seed_masterdata_idempotent_and_audited():
     assert battery_sla.warning_hours == 8
     assert battery_sla.critical_hours == 18
     assert battery_sla.auto_alert_enabled is True
-    assert battery_sla.target_role == NcmRole.QA_LEAD
+    assert battery_sla.target_role == NcmRole.QA
 
     # Idempotent re-run
     out = io.StringIO()
@@ -57,10 +57,10 @@ def test_seed_masterdata_idempotent_and_audited():
 @pytest.mark.django_db
 def test_masterdata_read_write_role_gating(api_client, jwt_factory):
     call_command("seed_masterdata")
-    _assign(10, "op.user", NcmRole.LINE_OPERATOR, "plant-1")
-    _assign(11, "eng.user", NcmRole.MFG_ENGINEER, "plant-1")
-    _assign(12, "qa.user", NcmRole.QA_LEAD, "plant-1")
-    _assign(13, "pm.user", NcmRole.PLANT_MANAGER, "plant-1")
+    _assign(10, "scan.user", NcmRole.SCANNER, "plant-1")
+    _assign(11, "cft.user", NcmRole.CFT_MEMBER, "plant-1")
+    _assign(12, "qa.user", NcmRole.QA, "plant-1")
+    _assign(13, "coord.user", NcmRole.NCM_COORDINATOR, "plant-1")
 
     threshold = CategoryAgeingThreshold.objects.get(
         plant_id="plant-1",
@@ -73,18 +73,38 @@ def test_masterdata_read_write_role_gating(api_client, jwt_factory):
     api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {unassigned_tok}")
     assert api_client.get("/api/v1/ncm/masterdata/materials/").status_code == 403
 
-    # Any NCM role can read all 5 endpoints
-    op_tok = jwt_factory(user_id=10, username="op.user", plant_id="plant-1")
-    api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {op_tok}")
+    # Any NCM role can read all 5 endpoints (Scanner views material details)
+    scan_tok = jwt_factory(user_id=10, username="scan.user", plant_id="plant-1")
+    api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {scan_tok}")
     for path in ("plants", "lines", "materials", "locations", "thresholds"):
         resp = api_client.get(f"/api/v1/ncm/masterdata/{path}/")
         assert resp.status_code == 200, f"Read failed on {path}"
         assert "results" in resp.json()
 
-    # Line operator & mfg engineer cannot write materials or thresholds
-    for uid, uname in ((10, "op.user"), (11, "eng.user")):
+    # Scanner, CFT Member, and QA CANNOT write materials, locations, or thresholds
+    for uid, uname in ((10, "scan.user"), (11, "cft.user"), (12, "qa.user")):
         tok = jwt_factory(user_id=uid, username=uname, plant_id="plant-1")
         api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {tok}")
+        assert (
+            api_client.post(
+                "/api/v1/ncm/masterdata/materials/",
+                {
+                    "material_code": "HACK-100",
+                    "material_description": "Unauthorized",
+                    "product_category": ProductCategory.POWER_ELECTRONICS,
+                },
+                format="json",
+            ).status_code
+            == 403
+        )
+        assert (
+            api_client.patch(
+                f"/api/v1/ncm/masterdata/materials/{material.pk}/",
+                {"material_description": "Hacked"},
+                format="json",
+            ).status_code
+            == 403
+        )
         assert (
             api_client.post(
                 "/api/v1/ncm/masterdata/locations/",
@@ -102,25 +122,10 @@ def test_masterdata_read_write_role_gating(api_client, jwt_factory):
             == 403
         )
 
-    # QA lead CANNOT write materials/lines/locations/plants, CAN write thresholds
-    qa_tok = jwt_factory(user_id=12, username="qa.user", plant_id="plant-1")
-    api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {qa_tok}")
-    assert (
-        api_client.patch(
-            f"/api/v1/ncm/masterdata/materials/{material.pk}/",
-            {"material_description": "Hacked"},
-            format="json",
-        ).status_code
-        == 403
-    )
-    assert (
-        api_client.post(
-            "/api/v1/ncm/masterdata/locations/",
-            {"name": "Bay Q"},
-            format="json",
-        ).status_code
-        == 403
-    )
+    # NCM Coordinator can write thresholds, materials, locations, and soft-delete
+    coord_tok = jwt_factory(user_id=13, username="coord.user", plant_id="plant-1")
+    api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {coord_tok}")
+
     # Threshold validation: warning >= critical -> 400
     assert (
         api_client.patch(
@@ -130,29 +135,24 @@ def test_masterdata_read_write_role_gating(api_client, jwt_factory):
         ).status_code
         == 400
     )
-    # Valid threshold update by QA lead -> 200 + audit
-    resp_qa = api_client.patch(
+    resp_th = api_client.patch(
         f"/api/v1/ncm/masterdata/thresholds/{threshold.pk}/",
         {"warning_hours": 10, "critical_hours": 22},
         format="json",
     )
-    assert resp_qa.status_code == 200
-    assert resp_qa.json()["warning_hours"] == 10
+    assert resp_th.status_code == 200
+    assert resp_th.json()["warning_hours"] == 10
     assert AuditLog.objects.filter(
         entity_type="CategoryAgeingThreshold",
         entity_id=str(threshold.pk),
         action="UPDATE",
     ).exists()
 
-    # Reset thresholds by QA lead -> 200
     resp_reset = api_client.post("/api/v1/ncm/masterdata/thresholds/reset/", {}, format="json")
     assert resp_reset.status_code == 200
     threshold.refresh_from_db()
     assert threshold.warning_hours == 12
 
-    # Plant manager can create/update/soft-delete materials and lines
-    pm_tok = jwt_factory(user_id=13, username="pm.user", plant_id="plant-1")
-    api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {pm_tok}")
     resp_mat = api_client.post(
         "/api/v1/ncm/masterdata/materials/",
         {
@@ -167,11 +167,6 @@ def test_masterdata_read_write_role_gating(api_client, jwt_factory):
     assert resp_mat.status_code == 201
     new_mat_id = resp_mat.json()["id"]
 
-    # Cockpit admin can also write within their plant
-    admin_tok = jwt_factory(
-        user_id=14, username="plant1.admin", role_category="admin", plant_id="plant-1"
-    )
-    api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {admin_tok}")
     resp_loc = api_client.post(
         "/api/v1/ncm/masterdata/locations/",
         {"name": "Bay D · Rack 01", "code": "BAY-D-01"},
@@ -223,11 +218,12 @@ def test_masterdata_soft_delete_blocks_hard_delete_and_plant_scoping(
     assert resp_p2.status_code == 201
     p2_id = resp_p2.json()["id"]
 
-    # Plant-1 admin cannot see or mutate plant-2 material
-    admin_p1_tok = jwt_factory(
-        user_id=20, username="p1.admin", role_category="admin", plant_id="plant-1"
+    # Plant-1 coordinator cannot see or mutate plant-2 material
+    _assign(20, "p1.coord", NcmRole.NCM_COORDINATOR, "plant-1")
+    coord_p1_tok = jwt_factory(
+        user_id=20, username="p1.coord", plant_id="plant-1"
     )
-    api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {admin_p1_tok}")
+    api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {coord_p1_tok}")
     assert api_client.get(f"/api/v1/ncm/masterdata/materials/{p2_id}/").status_code == 404
     assert (
         api_client.post(
@@ -247,7 +243,7 @@ def test_masterdata_soft_delete_blocks_hard_delete_and_plant_scoping(
 @pytest.mark.django_db
 def test_masterdata_search_and_filtering(api_client, jwt_factory):
     call_command("seed_masterdata")
-    _assign(30, "reader", NcmRole.DESIGN_ENGINEER, "plant-1")
+    _assign(30, "reader", NcmRole.CFT_MEMBER, "plant-1")
     tok = jwt_factory(user_id=30, username="reader", plant_id="plant-1")
     api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {tok}")
 
@@ -266,11 +262,11 @@ def test_masterdata_search_and_filtering(api_client, jwt_factory):
 @pytest.mark.django_db
 def test_material_csv_bulk_import_validation_report_and_upsert(api_client, jwt_factory):
     call_command("seed_masterdata")
-    _assign(40, "qa.lead", NcmRole.QA_LEAD, "plant-1")
-    _assign(41, "pm.user", NcmRole.PLANT_MANAGER, "plant-1")
+    _assign(40, "qa.user", NcmRole.QA, "plant-1")
+    _assign(41, "coord.user", NcmRole.NCM_COORDINATOR, "plant-1")
 
-    # QA Lead denied bulk import
-    qa_tok = jwt_factory(user_id=40, username="qa.lead", plant_id="plant-1")
+    # QA denied bulk import
+    qa_tok = jwt_factory(user_id=40, username="qa.user", plant_id="plant-1")
     api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {qa_tok}")
     assert (
         api_client.post(
@@ -281,8 +277,8 @@ def test_material_csv_bulk_import_validation_report_and_upsert(api_client, jwt_f
         == 403
     )
 
-    pm_tok = jwt_factory(user_id=41, username="pm.user", plant_id="plant-1")
-    api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {pm_tok}")
+    coord_tok = jwt_factory(user_id=41, username="coord.user", plant_id="plant-1")
+    api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {coord_tok}")
 
     csv_body = (
         "material_code,material_description,product_category,default_line_id,uom,standard_cost_usd\n"

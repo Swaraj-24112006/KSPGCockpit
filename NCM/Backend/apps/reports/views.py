@@ -25,7 +25,11 @@ from apps.reports.services import (
 
 
 class _BaseItemPdfView(APIView):
-    permission_classes = [IsAuthenticated, PlantScoped]
+    permission_classes = [
+        IsAuthenticated,
+        PlantScoped,
+        HasNcmRole(NcmRole.NCM_COORDINATOR),
+    ]
     report_type: str = ReportType.NCR_REPORT
 
     def get(self, request, pk: str):
@@ -73,16 +77,12 @@ class HoldTagPdfView(_BaseItemPdfView):
 
 
 class AuditCsvExportView(APIView):
-    """Streaming CSV export of NCM audit register (role-gated, constant memory)."""
+    """Streaming CSV export of NCM audit register (NCM Coordinator only, constant memory)."""
 
     permission_classes = [
         IsAuthenticated,
         PlantScoped,
-        HasNcmRole(
-            NcmRole.QA_LEAD,
-            NcmRole.PLANT_MANAGER,
-            NcmRole.MFG_ENGINEER,
-        ),
+        HasNcmRole(NcmRole.NCM_COORDINATOR),
     ]
 
     @extend_schema(
@@ -94,7 +94,7 @@ class AuditCsvExportView(APIView):
         ],
         responses={
             200: OpenApiResponse(description="Streaming UTF-8 BOM CSV"),
-            403: OpenApiResponse(description="Requires qa_lead, plant_manager, or mfg_engineer"),
+            403: OpenApiResponse(description="Requires ncm_coordinator"),
         },
     )
     def get(self, request):
@@ -114,7 +114,11 @@ class AuditCsvExportView(APIView):
 
 
 class AnalyticsAgeingBucketsView(APIView):
-    permission_classes = [IsAuthenticated, PlantScoped]
+    permission_classes = [
+        IsAuthenticated,
+        PlantScoped,
+        HasNcmRole(NcmRole.NCM_COORDINATOR),
+    ]
 
     @extend_schema(summary="Ageing buckets analytics", responses={200: OpenApiResponse(description="Ageing buckets")})
     def get(self, request):
@@ -126,7 +130,11 @@ class AnalyticsAgeingBucketsView(APIView):
 
 
 class AnalyticsDwellByCategoryView(APIView):
-    permission_classes = [IsAuthenticated, PlantScoped]
+    permission_classes = [
+        IsAuthenticated,
+        PlantScoped,
+        HasNcmRole(NcmRole.NCM_COORDINATOR),
+    ]
 
     @extend_schema(summary="Dwell time by product category analytics", responses={200: OpenApiResponse(description="Category dwell metrics")})
     def get(self, request):
@@ -138,7 +146,11 @@ class AnalyticsDwellByCategoryView(APIView):
 
 
 class AnalyticsDefectParetoView(APIView):
-    permission_classes = [IsAuthenticated, PlantScoped]
+    permission_classes = [
+        IsAuthenticated,
+        PlantScoped,
+        HasNcmRole(NcmRole.NCM_COORDINATOR),
+    ]
 
     @extend_schema(summary="Defect Pareto analytics", responses={200: OpenApiResponse(description="Defect Pareto distribution")})
     def get(self, request):
@@ -150,7 +162,11 @@ class AnalyticsDefectParetoView(APIView):
 
 
 class AnalyticsCostByLineView(APIView):
-    permission_classes = [IsAuthenticated, PlantScoped]
+    permission_classes = [
+        IsAuthenticated,
+        PlantScoped,
+        HasNcmRole(NcmRole.NCM_COORDINATOR),
+    ]
 
     @extend_schema(summary="Scrap and rework cost by line analytics", responses={200: OpenApiResponse(description="Cost by line")})
     def get(self, request):
@@ -162,7 +178,11 @@ class AnalyticsCostByLineView(APIView):
 
 
 class AnalyticsRepeatDefectLinesView(APIView):
-    permission_classes = [IsAuthenticated, PlantScoped]
+    permission_classes = [
+        IsAuthenticated,
+        PlantScoped,
+        HasNcmRole(NcmRole.NCM_COORDINATOR),
+    ]
 
     @extend_schema(summary="Repeat-defect lines analytics", responses={200: OpenApiResponse(description="Repeat defect hotspots")})
     def get(self, request):
@@ -174,7 +194,11 @@ class AnalyticsRepeatDefectLinesView(APIView):
 
 
 class AnalyticsSummaryView(APIView):
-    permission_classes = [IsAuthenticated, PlantScoped]
+    permission_classes = [
+        IsAuthenticated,
+        PlantScoped,
+        HasNcmRole(NcmRole.NCM_COORDINATOR),
+    ]
 
     @extend_schema(summary="Combined analytics summary", responses={200: OpenApiResponse(description="All analytics datasets")})
     def get(self, request):

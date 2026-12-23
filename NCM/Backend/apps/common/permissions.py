@@ -5,7 +5,7 @@ from apps.common.models import NcmRole
 
 
 def HasNcmRole(*roles: str):
-    """Permission factory requiring one of the specified NCM roles (or superadmin)."""
+    """Permission factory requiring one of the specified NCM roles."""
     allowed_roles = set(roles)
 
     class _HasNcmRolePermission(BasePermission):
@@ -13,24 +13,20 @@ def HasNcmRole(*roles: str):
 
         def has_permission(self, request, view) -> bool:
             ctx = get_ncm_context(request)
-            if ctx.is_superadmin and not ctx.has_role_override:
-                return True
             return ctx.ncm_role in allowed_roles
 
     _HasNcmRolePermission.__name__ = f"HasNcmRole_{'_'.join(roles)}"
     return _HasNcmRolePermission
 
 
-class IsQaLead(BasePermission):
-    """Allows access only to users with the qa_lead NCM role (or superadmin)."""
+class IsQa(BasePermission):
+    """Allows access only to users with the qa NCM role."""
 
-    message = "Only a QA Lead can perform this action."
+    message = "Only QA can perform this action."
 
     def has_permission(self, request, view) -> bool:
         ctx = get_ncm_context(request)
-        if ctx.is_superadmin and not ctx.has_role_override:
-            return True
-        return ctx.ncm_role == NcmRole.QA_LEAD
+        return ctx.ncm_role == NcmRole.QA
 
 
 class PlantScoped(BasePermission):
@@ -85,3 +81,19 @@ class IsCockpitAdminOrSuperadmin(BasePermission):
             getattr(user, "is_superadmin", False)
             or role_category in ("admin", "superadmin")
         )
+
+
+class IsCoordinatorOrCockpitAdmin(BasePermission):
+    """Allows NCM Coordinator or Cockpit admin/superadmin to view NCM audit logs."""
+
+    message = "Only NCM Coordinator or Admin can view audit logs."
+
+    def has_permission(self, request, view) -> bool:
+        user = getattr(request, "user", None)
+        if not user or not getattr(user, "is_authenticated", False):
+            return False
+        role_category = getattr(user, "role_category", "")
+        if getattr(user, "is_superadmin", False) or role_category in ("admin", "superadmin"):
+            return True
+        ctx = get_ncm_context(request)
+        return ctx.ncm_role == NcmRole.NCM_COORDINATOR

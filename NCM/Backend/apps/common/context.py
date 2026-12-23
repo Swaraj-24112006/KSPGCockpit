@@ -74,7 +74,7 @@ def get_ncm_context(request) -> NcmContext:
             user_id=user_id,
             username=username or (assignment.username if assignment else ""),
             ncm_role=role_override
-            or (assignment.ncm_role if assignment else NcmRole.QA_LEAD),
+            or (assignment.ncm_role if assignment else NcmRole.NCM_COORDINATOR),
             plant_id=target_plant or (assignment.plant_id if assignment else ""),
             badge_id=assignment.badge_id if assignment else "SUPERADMIN",
             department=(
