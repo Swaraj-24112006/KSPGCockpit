@@ -3,7 +3,7 @@
   IIS + Application Request Routing (ARR) URL Rewrite config for Daily-MD-report.
   Copy this file to the IIS site root (serving the built Vite dist/ folder) as web.config.
   Ensure ARR Proxy is enabled and preserveHostHeader is set to true in IIS Server Proxy Settings.
-  Django runs locally via Waitress: waitress-serve - -listen=127.0.0.1:8006 config.wsgi:application
+  Django runs locally via Waitress: waitress-serve --listen=127.0.0.1:8008 config.wsgi:application
 -->
 <configuration>
   <system.webServer>
@@ -22,7 +22,7 @@
             <set name="HTTP_X_FORWARDED_HOST" value="{HTTP_HOST}" />
             <set name="HTTP_X_FORWARDED_PROTO" value="{REQUEST_SCHEME}" />
           </serverVariables>
-          <action type="Rewrite" url="http://127.0.0.1:8006/api/{R:1}" appendQueryString="true" />
+          <action type="Rewrite" url="http://127.0.0.1:8008/api/{R:1}" appendQueryString="true" />
         </rule>
 
         <rule name="Proxy_Django_Admin" stopProcessing="true">
@@ -31,7 +31,7 @@
             <set name="HTTP_X_FORWARDED_HOST" value="{HTTP_HOST}" />
             <set name="HTTP_X_FORWARDED_PROTO" value="{REQUEST_SCHEME}" />
           </serverVariables>
-          <action type="Rewrite" url="http://127.0.0.1:8006/admin/{R:1}" appendQueryString="true" />
+          <action type="Rewrite" url="http://127.0.0.1:8008/admin/{R:1}" appendQueryString="true" />
         </rule>
 
         <rule name="React_SPA_Fallback" stopProcessing="true">
