@@ -223,8 +223,10 @@ class UserModuleRole(models.Model):
     )
     module_code = models.CharField(max_length=50, choices=MODULE_CHOICES)
     role_name = models.CharField(max_length=50, choices=ROLE_CHOICES, default='initiator')
-    mini_factory = models.CharField(max_length=50, choices=MINI_FACTORY_CHOICES, default='MF1')
-    shift = models.CharField(max_length=10, choices=SHIFT_CHOICES, default='ALL')
+    mini_factory = models.CharField(max_length=64, default='MF1')
+    mini_factories = models.JSONField(default=list, blank=True)
+    shift = models.CharField(max_length=16, default='ALL')
+    shifts = models.JSONField(default=list, blank=True)
     assigned_at = models.DateTimeField(auto_now=True)
     assigned_by = models.ForeignKey(
         CustomUser,
@@ -238,6 +240,24 @@ class UserModuleRole(models.Model):
         db_table = 'user_module_roles'
         unique_together = ('user', 'module_code')
         ordering = ['user', 'module_code']
+
+    def get_mini_factories(self) -> list[str]:
+        vals = [str(v).strip() for v in (self.mini_factories or []) if str(v).strip()]
+        if vals:
+            return vals
+        raw = (self.mini_factory or '').strip()
+        if not raw:
+            return ['MF1']
+        return [part.strip() for part in raw.split(',') if part.strip()] or ['MF1']
+
+    def get_shifts(self) -> list[str]:
+        vals = [str(v).strip().upper() for v in (self.shifts or []) if str(v).strip()]
+        if vals:
+            return vals
+        raw = (self.shift or '').strip().upper()
+        if not raw:
+            return ['ALL']
+        return [part.strip() for part in raw.split(',') if part.strip()] or ['ALL']
 
     def __str__(self):
         sh = f", Shift {self.shift}" if self.shift and self.shift != 'ALL' else ''

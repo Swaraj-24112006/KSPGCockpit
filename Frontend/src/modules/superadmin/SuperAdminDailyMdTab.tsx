@@ -95,7 +95,7 @@ export function SuperAdminDailyMdTab({
               <strong>Mini-Factory Scoped:</strong> Mini-Factory Manager (4M/manpower/shift entry + R Data Hub) and Production Coordinator (4M/manpower/shift entry + own-MF attendance upload).
             </li>
             <li>
-              <strong>Shift Scoped (Shift A / B / C):</strong> Shift Supervisor (plant-wide MFs, shift-scoped entries) and Team Leader (assigned MF &amp; Shift entry portal).
+              <strong>Shift Scoped (Shift A / B / C / All):</strong> Shift Supervisor and Team Leader operate within their assigned Mini-Factory and selected shift(s), including All shifts.
             </li>
           </ul>
         </Banner>
@@ -249,8 +249,18 @@ export function SuperAdminDailyMdTab({
                 const badge = dmRole ? getDailyMdRoleBadge(dmRole.role_name as DailyMdRole) : null;
                 const isUpdating = updatingUserId === u.id;
                 const initial = (u.first_name?.[0] || u.username?.[0] || '?').toUpperCase();
-                const mfScope = dmRole?.mini_factory || u.mini_factory || 'MF1';
-                const shiftScope = (dmRole?.shift && dmRole.shift !== 'ALL') ? dmRole.shift : '';
+                const mfList = dmRole?.mini_factories || dmRole?.miniFactories;
+                const mfScope = Array.isArray(mfList) && mfList.length > 0
+                  ? mfList.join(', ')
+                  : (dmRole?.mini_factory || u.mini_factory || 'MF1');
+                const shList = dmRole?.shifts;
+                const rawShift = Array.isArray(shList) && shList.length > 0
+                  ? shList.join(', ')
+                  : (dmRole?.shift || 'ALL');
+                const isShiftScopedRole = ['shift_supervisor', 'team_leader'].includes(dmRole?.role_name || '');
+                const shiftScope = isShiftScopedRole
+                  ? (rawShift === 'ALL' ? 'All shifts' : `Shift ${rawShift}`)
+                  : '';
                 const curRoleVal = dmRole?.role_name || 'none';
 
                 return (
@@ -283,7 +293,7 @@ export function SuperAdminDailyMdTab({
                       <div className="flex flex-wrap items-center gap-1">
                         <Badge tone="info">{mfScope}</Badge>
                         {shiftScope && (
-                          <Badge tone="warn">Shift {shiftScope}</Badge>
+                          <Badge tone="warn">{shiftScope}</Badge>
                         )}
                       </div>
                     </Td>

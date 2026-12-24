@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  IIS + Application Request Routing (ARR) URL Rewrite config for Daily-MD-report.
+  Copy this file to the IIS site root (serving the built Vite dist/ folder) as web.config.
+  Ensure ARR Proxy is enabled and preserveHostHeader is set to true in IIS Server Proxy Settings.
+  Django runs locally via Waitress: waitress-serve - -listen=127.0.0.1:8006 config.wsgi:application
+-->
+<configuration>
+  <system.webServer>
+    <security>
+      <requestFiltering>
+        <!-- 30 MB max upload size matching Django FILE_UPLOAD_MAX_MEMORY_SIZE -->
+        <requestLimits maxAllowedContentLength="31457280" />
+      </requestFiltering>
+    </security>
+
+    <rewrite>
+      <rules>
+        <rule name="Proxy_MIS_API_to_Django" stopProcessing="true">
+          <match url="^api/(.*)" />
+          <serverVariables>
+            <set name="HTTP_X_FORWARDED_HOST" value="{HTTP_HOST}" />
+            <set name="HTTP_X_FORWARDED_PROTO" value="{REQUEST_SCHEME}" />
+          </serverVariables>
+          <action type="Rewrite" url="http://127.0.0.1:8006/api/{R:1}" appendQueryString="true" />
+        </rule>
+
+        <rule name="Proxy_Django_Admin" stopProcessing="true">
+          <match url="^admin/?(.*)" />
+          <serverVariables>
+            <set name="HTTP_X_FORWARDED_HOST" value="{HTTP_HOST}" />
+            <set name="HTTP_X_FORWARDED_PROTO" value="{REQUEST_SCHEME}" />
+          </serverVariables>
+          <action type="Rewrite" url="http://127.0.0.1:8006/admin/{R:1}" appendQueryString="true" />
+        </rule>
+
+        <rule name="React_SPA_Fallback" stopProcessing="true">
+          <match url=".*" />
+          <conditions logicalGrouping="MatchAll">
+            <add input="{REQUEST_FILENAME}" matchType="IsFile" negate="true" />
+            <add input="{REQUEST_FILENAME}" matchType="IsDirectory" negate="true" />
+            <add input="{REQUEST_URI}" pattern="^/(api|admin)" negate="true" />
+          </conditions>
+          <action type="Rewrite" url="/index.html" />
+        </rule>
+      </rules>
+    </rewrite>
+
+    <staticContent>
+      <remove fileExtension=".json" />
+      <mimeMap fileExtension=".json" mimeType="application/json" />
+      <remove fileExtension=".woff2" />
+      <mimeMap fileExtension=".woff2" mimeType="font/woff2" />
+    </staticContent>
+  </system.webServer>
+</configuration>

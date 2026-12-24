@@ -173,11 +173,15 @@ export function useSuperAdminUserActions(s: SuperAdminState, currentUser: AuthUs
     if (createForm.redflag_role && createForm.redflag_role !== 'none') payload.redflag_role = createForm.redflag_role;
     if (createForm.daily_md_role && createForm.daily_md_role !== 'none') {
       payload.daily_md_role = createForm.daily_md_role;
-      if (['mf_manager', 'production_coordinator', 'team_leader'].includes(createForm.daily_md_role) && createForm.daily_md_mf) {
-        payload.daily_md_mf = createForm.daily_md_mf;
+      if (['mf_manager', 'production_coordinator', 'shift_supervisor', 'team_leader'].includes(createForm.daily_md_role)) {
+        const mfStr = createForm.daily_md_mf || createForm.mini_factory || 'MF1';
+        payload.daily_md_mf = mfStr;
+        payload.daily_md_mfs = mfStr.split(',').map((s) => s.trim()).filter(Boolean);
       }
       if (['shift_supervisor', 'team_leader'].includes(createForm.daily_md_role)) {
-        payload.daily_md_shift = createForm.daily_md_shift || 'A';
+        const shStr = createForm.daily_md_shift || 'A';
+        payload.daily_md_shift = shStr;
+        payload.daily_md_shifts = shStr.split(',').map((s) => s.trim().toUpperCase()).filter(Boolean);
       }
     }
     if (createForm.ncm_role && createForm.ncm_role !== 'none') payload.ncm_role = createForm.ncm_role;
@@ -262,7 +266,15 @@ export function useSuperAdminUserActions(s: SuperAdminState, currentUser: AuthUs
       operator: 'operation_head',
     };
     const dmRole = dmAlias[dmRoleRaw] || dmRoleRaw;
-    const dmShiftRaw = String(dmEntry?.shift || 'ALL').toUpperCase();
+    const dmMfsList = dmEntry?.mini_factories || dmEntry?.miniFactories;
+    const dmMfJoined = Array.isArray(dmMfsList) && dmMfsList.length > 0
+      ? dmMfsList.join(',')
+      : (dmEntry?.mini_factory || fullUser.mini_factory || 'MF1');
+    const dmShiftsList = dmEntry?.shifts;
+    const dmShiftRaw = Array.isArray(dmShiftsList) && dmShiftsList.length > 0
+      ? dmShiftsList.map((s) => String(s).toUpperCase()).join(',')
+      : String(dmEntry?.shift || 'ALL').toUpperCase();
+    const dmShiftClean = ['A', 'B', 'C', 'ALL'].some((t) => dmShiftRaw.split(',').includes(t)) ? dmShiftRaw : 'ALL';
     const initial = {
       first_name: fullUser.first_name || '',
       last_name: fullUser.last_name || '',
@@ -281,8 +293,8 @@ export function useSuperAdminUserActions(s: SuperAdminState, currentUser: AuthUs
       safety_desk_role: getModuleRoleForUser(fullUser, 'safety_desk'),
       redflag_role: getModuleRoleForUser(fullUser, 'redflag'),
       daily_md_role: dmRole,
-      daily_md_mf: dmEntry?.mini_factory || fullUser.mini_factory || 'MF1',
-      daily_md_shift: dmShiftRaw === 'A' || dmShiftRaw === 'B' || dmShiftRaw === 'C' ? dmShiftRaw : 'A',
+      daily_md_mf: dmMfJoined,
+      daily_md_shift: dmShiftClean,
       ncm_role: getModuleRoleForUser(fullUser, 'ncm'),
     };
     setEditForm(initial);
@@ -316,23 +328,29 @@ export function useSuperAdminUserActions(s: SuperAdminState, currentUser: AuthUs
     }
     if (editForm.daily_md_mf !== initialEditForm.daily_md_mf) {
       changedFields.daily_md_mf = editForm.daily_md_mf;
+      changedFields.daily_md_mfs = editForm.daily_md_mf.split(',').map((s) => s.trim()).filter(Boolean);
     }
     if (editForm.daily_md_shift !== initialEditForm.daily_md_shift) {
       changedFields.daily_md_shift = editForm.daily_md_shift;
+      changedFields.daily_md_shifts = editForm.daily_md_shift.split(',').map((s) => s.trim().toUpperCase()).filter(Boolean);
     }
     if (
       editForm.daily_md_role !== initialEditForm.daily_md_role &&
       ['shift_supervisor', 'team_leader'].includes(editForm.daily_md_role) &&
       !changedFields.daily_md_shift
     ) {
-      changedFields.daily_md_shift = editForm.daily_md_shift || 'A';
+      const shStr = editForm.daily_md_shift || 'A';
+      changedFields.daily_md_shift = shStr;
+      changedFields.daily_md_shifts = shStr.split(',').map((s) => s.trim().toUpperCase()).filter(Boolean);
     }
     if (
       editForm.daily_md_role !== initialEditForm.daily_md_role &&
-      ['mf_manager', 'production_coordinator', 'team_leader'].includes(editForm.daily_md_role) &&
+      ['mf_manager', 'production_coordinator', 'shift_supervisor', 'team_leader'].includes(editForm.daily_md_role) &&
       !changedFields.daily_md_mf
     ) {
-      changedFields.daily_md_mf = editForm.daily_md_mf || editForm.mini_factory || 'MF1';
+      const mfStr = editForm.daily_md_mf || editForm.mini_factory || 'MF1';
+      changedFields.daily_md_mf = mfStr;
+      changedFields.daily_md_mfs = mfStr.split(',').map((s) => s.trim()).filter(Boolean);
     }
 
     if (Object.keys(changedFields).length === 0) {

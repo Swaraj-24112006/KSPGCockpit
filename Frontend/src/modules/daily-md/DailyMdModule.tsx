@@ -1,11 +1,14 @@
 import { useEffect, useRef } from 'react';
 import { Compass, ShieldAlert } from 'lucide-react';
 import { getAccessToken, type AuthUser } from '../../lib/auth';
+import { getDailyMdViewAccess } from '../../lib/dailyMdRbac';
 import {
   getDailyMdRoleBadge,
+  getUserDailyMdMiniFactories,
   getUserDailyMdMiniFactory,
   getUserDailyMdRole,
   getUserDailyMdShift,
+  getUserDailyMdShifts,
   hasModuleAccess,
 } from '../../lib/rbac';
 import AccessDeniedModal from '../../shared/components/AccessDeniedModal';
@@ -16,6 +19,7 @@ import './daily-md.css';
 
 export interface DailyMdModuleProps {
   currentUser: AuthUser | null;
+  initialTab?: string;
   onBackToLanding: () => void;
   onLogout: () => void;
   onNavigateToSuperadmin?: () => void;
@@ -25,22 +29,31 @@ const DAILY_MD_API_URL = import.meta.env.VITE_DAILY_MD_API_URL || '/api/daily-md
 
 export default function DailyMdModule({
   currentUser,
+  initialTab,
   onBackToLanding,
   onNavigateToSuperadmin,
 }: DailyMdModuleProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const dailyMdRole = getUserDailyMdRole(currentUser);
   const dailyMdMf = getUserDailyMdMiniFactory(currentUser);
+  const dailyMdMfs = getUserDailyMdMiniFactories(currentUser);
   const dailyMdShift = getUserDailyMdShift(currentUser);
+  const dailyMdShifts = getUserDailyMdShifts(currentUser);
   const isSuperadmin = Boolean(
     currentUser?.is_superadmin || currentUser?.role_category === 'superadmin',
   );
 
   const permitted =
     isSuperadmin || (hasModuleAccess(currentUser, 'daily_md') && dailyMdRole !== 'none');
+  const routeDenied = Boolean(
+    permitted &&
+    initialTab &&
+    !isSuperadmin &&
+    getDailyMdViewAccess(dailyMdRole, initialTab) === 'N',
+  );
 
   useEffect(() => {
-    if (!permitted || !containerRef.current) return;
+    if (!permitted || routeDenied || !containerRef.current) return;
     let active = true;
     let cleanup: (() => void) | undefined;
 
@@ -52,7 +65,10 @@ export default function DailyMdModule({
       getAccessToken,
       role: dailyMdRole,
       miniFactory: dailyMdMf,
+      miniFactories: dailyMdMfs,
       shift: dailyMdShift,
+      shifts: dailyMdShifts,
+      initialTab,
       rootElement: root,
       username: currentUser?.username || '',
       fullName: currentUser?.full_name || currentUser?.username || '',
@@ -70,13 +86,17 @@ export default function DailyMdModule({
       cleanup?.();
       root.innerHTML = '';
     };
-  }, [permitted, dailyMdRole, dailyMdMf, dailyMdShift, isSuperadmin, currentUser?.username, currentUser?.full_name]);
+  }, [permitted, routeDenied, dailyMdRole, dailyMdMf, dailyMdShift, initialTab, isSuperadmin, currentUser?.username, currentUser?.full_name]);
 
-  if (!permitted) {
+  if (!permitted || routeDenied) {
     return (
       <AccessDeniedModal
         isOpen={true}
-        moduleName="Daily MD Report & Executive MIS"
+        moduleName={
+          routeDenied
+            ? `Daily MD Report — ${initialTab}`
+            : 'Daily MD Report & Executive MIS'
+        }
         onClose={onBackToLanding}
         onBackToDashboard={onBackToLanding}
       />
@@ -96,11 +116,11 @@ export default function DailyMdModule({
   const showMfBadge =
     (dailyMdRole === 'mf_manager' ||
       dailyMdRole === 'team_leader' ||
+      dailyMdRole === 'shift_supervisor' ||
       dailyMdRole === 'production_coordinator') &&
     Boolean(dailyMdMf && dailyMdMf !== 'ALL');
   const showShiftBadge =
-    (dailyMdRole === 'shift_supervisor' || dailyMdRole === 'team_leader') &&
-    Boolean(dailyMdShift && dailyMdShift !== 'ALL');
+    dailyMdRole === 'shift_supervisor' || dailyMdRole === 'team_leader';
 
   return (
     <div className="h-screen flex flex-col bg-canvas text-ink overflow-hidden">
@@ -122,7 +142,9 @@ export default function DailyMdModule({
             <Badge tone="neutral">{dailyMdMf} scope</Badge>
           )}
           {showShiftBadge && (
-            <Badge tone="warn">Shift {dailyMdShift}</Badge>
+            <Badge tone="warn">
+              {dailyMdShift === 'ALL' ? 'All shifts' : `Shift ${dailyMdShift}`}
+            </Badge>
           )}
           {onNavigateToSuperadmin && isSuperadmin && (
             <Button

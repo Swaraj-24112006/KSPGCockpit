@@ -23,8 +23,10 @@ export interface AuthModuleRole {
   role_name: string;
   role_display?: string;
   mini_factory: string;
+  mini_factories?: string[];
   mini_factory_display?: string;
   shift?: string;
+  shifts?: string[];
   assigned_at?: string;
 }
 

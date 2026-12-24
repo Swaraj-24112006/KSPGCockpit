@@ -1,10 +1,13 @@
 import type React from 'react';
-import { Button, Dialog, Field, Input, Select } from '../../ui';
+import type { AuthUser } from '../../lib/auth';
+import { Banner, Button, Dialog, Field, Input, Select } from '../../ui';
+import { SuperAdminDailyMdScopeFields } from './SuperAdminDailyMdScopeFields';
 import { getRoleDisplayName } from './superAdminRoleLabels';
 import type { SuperAdminEditFormState } from './superAdminFormDefaults';
 import type { UserRow } from './types';
 
 interface SuperAdminEditUserModalProps {
+  currentUser?: AuthUser | null;
   showEditModal: boolean;
   setShowEditModal: (v: boolean) => void;
   selectedUser: UserRow | null;
@@ -17,6 +20,7 @@ interface SuperAdminEditUserModalProps {
 }
 
 export function SuperAdminEditUserModal({
+  currentUser,
   showEditModal,
   setShowEditModal,
   selectedUser,
@@ -27,6 +31,7 @@ export function SuperAdminEditUserModal({
   savingEdit,
   handleEditUser,
 }: SuperAdminEditUserModalProps) {
+  const isSelf = Boolean(currentUser && selectedUser && currentUser.id === selectedUser.id);
   const clearErr = (key: string) => {
     if (editFieldErrors[key]) {
       setEditFieldErrors((p) => {
@@ -130,6 +135,7 @@ export function SuperAdminEditUserModal({
 
             <Field label="Mini-factory scope (optional)">
               <Select
+                disabled={isSelf}
                 value={editForm.mini_factory}
                 onChange={(e) => setEditForm({ ...editForm, mini_factory: e.target.value })}
               >
@@ -146,6 +152,7 @@ export function SuperAdminEditUserModal({
 
             <Field label="Primary system role (optional)">
               <Select
+                disabled={isSelf}
                 value={editForm.role_name}
                 onChange={(e) => setEditForm({ ...editForm, role_name: e.target.value })}
               >
@@ -163,6 +170,11 @@ export function SuperAdminEditUserModal({
 
           <div className="pt-2 border-t border-line space-y-2.5">
             <div className="text-xs font-semibold text-ink-muted">Module access roles (optional)</div>
+            {isSelf && (
+              <Banner tone="info">
+                Users cannot modify their own role or Mini-Factory / shift assignments.
+              </Banner>
+            )}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
               <Field label="Kaizen role">
                 <Select
@@ -248,6 +260,7 @@ export function SuperAdminEditUserModal({
 
               <Field label="Daily MD report role">
                 <Select
+                  disabled={isSelf}
                   value={editForm.daily_md_role}
                   onChange={(e) => setEditForm({ ...editForm, daily_md_role: e.target.value })}
                 >
@@ -258,37 +271,21 @@ export function SuperAdminEditUserModal({
                   <option value="production_planner">Production planner (Plant-wide)</option>
                   <option value="mf_manager">Mini-Factory manager (MF scoped)</option>
                   <option value="production_coordinator">Production coordinator (MF scoped)</option>
-                  <option value="shift_supervisor">Shift supervisor (Plant-wide MFs, Shift A/B/C)</option>
-                  <option value="team_leader">Team leader (MF &amp; Shift A/B/C)</option>
+                  <option value="shift_supervisor">Shift supervisor (MF &amp; Shift A/B/C/All)</option>
+                  <option value="team_leader">Team leader (MF &amp; Shift A/B/C/All)</option>
                 </Select>
               </Field>
 
-              {['mf_manager', 'production_coordinator', 'team_leader'].includes(editForm.daily_md_role) && (
-                <Field label="Daily MD Mini-Factory scope">
-                  <Select
-                    value={editForm.daily_md_mf}
-                    onChange={(e) => setEditForm({ ...editForm, daily_md_mf: e.target.value })}
-                  >
-                    <option value="MF1">MF1 — Mini-Factory 1</option>
-                    <option value="MF2">MF2 — Mini-Factory 2</option>
-                    <option value="MF3">MF3 — Mini-Factory 3</option>
-                    <option value="M/C">M/C — Machining</option>
-                  </Select>
-                </Field>
-              )}
-
-              {['shift_supervisor', 'team_leader'].includes(editForm.daily_md_role) && (
-                <Field label="Daily MD shift scope">
-                  <Select
-                    value={editForm.daily_md_shift}
-                    onChange={(e) => setEditForm({ ...editForm, daily_md_shift: e.target.value })}
-                  >
-                    <option value="A">Shift A</option>
-                    <option value="B">Shift B</option>
-                    <option value="C">Shift C</option>
-                  </Select>
-                </Field>
-              )}
+              <div className="sm:col-span-2 lg:col-span-3">
+                <SuperAdminDailyMdScopeFields
+                  role={editForm.daily_md_role}
+                  mfValue={editForm.daily_md_mf}
+                  shiftValue={editForm.daily_md_shift}
+                  disabled={isSelf}
+                  onChangeMf={(nextMf) => setEditForm({ ...editForm, daily_md_mf: nextMf })}
+                  onChangeShift={(nextShift) => setEditForm({ ...editForm, daily_md_shift: nextShift })}
+                />
+              </div>
 
               <Field label="NCM quarantine role">
                 <Select

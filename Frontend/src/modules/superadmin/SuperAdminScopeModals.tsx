@@ -1,6 +1,7 @@
 import type React from 'react';
 import { getModuleFriendlyName } from '../../lib/rbac';
 import { Banner, Button, Card, Dialog, Field, Select } from '../../ui';
+import { SuperAdminDailyMdScopeFields } from './SuperAdminDailyMdScopeFields';
 import { getRoleDisplayName, getModuleRoleForUser } from './superAdminRoleLabels';
 import type { RbacMetadata, UserRow } from './types';
 
@@ -174,28 +175,25 @@ export function SuperAdminScopeModals({
               </Select>
             </Field>
 
-            <Field label="Mini-factory authorization scope">
-              <Select
-                value={moduleAssignForm.mini_factory}
-                onChange={(e) => setModuleAssignForm({ ...moduleAssignForm, mini_factory: e.target.value })}
-              >
-                {(rbacMetadata?.mini_factories || (rbacMetadata as any)?.miniFactories || ['MF1', 'MF2', 'MF3', 'M/C', 'Central', 'ALL']).map((mf: string) => (
-                  <option key={mf} value={mf}>
-                    {mf}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-
-            {moduleAssignForm.module_code === 'daily_md' && ['shift_supervisor', 'team_leader'].includes(moduleAssignForm.role_name) && (
-              <Field label="Shift scope">
+            {moduleAssignForm.module_code === 'daily_md' ? (
+              <SuperAdminDailyMdScopeFields
+                role={moduleAssignForm.role_name}
+                mfValue={moduleAssignForm.mini_factory}
+                shiftValue={moduleAssignForm.shift}
+                onChangeMf={(nextMf) => setModuleAssignForm({ ...moduleAssignForm, mini_factory: nextMf })}
+                onChangeShift={(nextShift) => setModuleAssignForm({ ...moduleAssignForm, shift: nextShift })}
+              />
+            ) : (
+              <Field label="Mini-factory authorization scope">
                 <Select
-                  value={moduleAssignForm.shift === 'ALL' ? 'A' : moduleAssignForm.shift}
-                  onChange={(e) => setModuleAssignForm({ ...moduleAssignForm, shift: e.target.value })}
+                  value={moduleAssignForm.mini_factory}
+                  onChange={(e) => setModuleAssignForm({ ...moduleAssignForm, mini_factory: e.target.value })}
                 >
-                  <option value="A">Shift A</option>
-                  <option value="B">Shift B</option>
-                  <option value="C">Shift C</option>
+                  {(rbacMetadata?.mini_factories || (rbacMetadata as any)?.miniFactories || ['MF1', 'MF2', 'MF3', 'M/C', 'Central', 'ALL']).map((mf: string) => (
+                    <option key={mf} value={mf}>
+                      {mf}
+                    </option>
+                  ))}
                 </Select>
               </Field>
             )}

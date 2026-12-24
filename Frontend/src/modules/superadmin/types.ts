@@ -17,9 +17,12 @@ export interface ModuleRoleItem {
   roleDisplay?: string;
   mini_factory: string;
   miniFactory?: string;
+  mini_factories?: string[];
+  miniFactories?: string[];
   mini_factory_display?: string;
   miniFactoryDisplay?: string;
   shift?: string;
+  shifts?: string[];
   assigned_at?: string;
   assignedAt?: string;
 }

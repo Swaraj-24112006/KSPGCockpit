@@ -18,16 +18,31 @@ class RoleSerializer(serializers.ModelSerializer):
 class UserModuleRoleSerializer(serializers.ModelSerializer):
     module_display = serializers.CharField(source='get_module_code_display', read_only=True)
     role_display = serializers.CharField(source='get_role_name_display', read_only=True)
-    mini_factory_display = serializers.CharField(source='get_mini_factory_display', read_only=True)
+    mini_factory_display = serializers.SerializerMethodField()
+    mini_factories = serializers.SerializerMethodField()
+    shifts = serializers.SerializerMethodField()
 
     class Meta:
         model = UserModuleRole
         fields = [
             'id', 'module_code', 'module_display', 'role_name',
-            'role_display', 'mini_factory', 'mini_factory_display',
-            'shift', 'assigned_at',
+            'role_display', 'mini_factory', 'mini_factories', 'mini_factory_display',
+            'shift', 'shifts', 'assigned_at',
         ]
         read_only_fields = ['id', 'assigned_at']
+
+    def get_mini_factory_display(self, obj) -> str:
+        choice_map = dict(UserModuleRole.MINI_FACTORY_CHOICES)
+        mfs = obj.get_mini_factories()
+        if len(mfs) == 1:
+            return choice_map.get(mfs[0], mfs[0])
+        return ', '.join(mfs)
+
+    def get_mini_factories(self, obj) -> list[str]:
+        return obj.get_mini_factories()
+
+    def get_shifts(self, obj) -> list[str]:
+        return obj.get_shifts()
 
 
 class UserRegistrationSerializer(serializers.ModelSerializer):

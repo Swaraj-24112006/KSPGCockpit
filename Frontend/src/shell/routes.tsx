@@ -1,5 +1,5 @@
 import { Suspense, lazy, type ReactNode } from 'react';
-import { Navigate, createHashRouter, useNavigate } from 'react-router';
+import { Navigate, createHashRouter, useNavigate, useParams } from 'react-router';
 import { getUser, isAuthenticated, logout as authLogout, saveUser, type AuthUser } from '../lib/auth';
 import AuthGuard from './AuthGuard';
 import ModuleGuard from './ModuleGuard';
@@ -154,6 +154,7 @@ function FordRoute() {
 
 function DailyMdRoute() {
   const navigate = useNavigate();
+  const { tab } = useParams<{ tab?: string }>();
   const handleLogout = async () => {
     await authLogout();
     navigate('/login', { replace: true });
@@ -162,6 +163,7 @@ function DailyMdRoute() {
     <ModuleGuard module="daily_md" label="Daily MD Report & Executive MIS">
       <DailyMdModule
         currentUser={getUser()}
+        initialTab={tab}
         onBackToLanding={() => navigate('/')}
         onLogout={handleLogout}
         onNavigateToSuperadmin={() => navigate('/admin')}
@@ -202,6 +204,7 @@ export const router = createHashRouter([
       { path: '/mps', element: wrap(<MpsRoute />) },
       { path: '/ford', element: wrap(<FordRoute />) },
       { path: '/daily-md', element: wrap(<DailyMdRoute />) },
+      { path: '/daily-md/:tab', element: wrap(<DailyMdRoute />) },
       { path: '/ncm', element: wrap(<NcmRoute />), errorElement: wrap(<NcmRouteError />) },
       { path: '/ncm/:tab', element: wrap(<NcmRoute />), errorElement: wrap(<NcmRouteError />) },
       { path: '/sfc', element: <Navigate to="/sfc/global-dashboard" replace /> },

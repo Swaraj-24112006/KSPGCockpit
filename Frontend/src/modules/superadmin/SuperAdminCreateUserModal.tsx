@@ -1,5 +1,6 @@
 import type React from 'react';
 import { Banner, Button, Dialog, Field, Input, Select } from '../../ui';
+import { SuperAdminDailyMdScopeFields } from './SuperAdminDailyMdScopeFields';
 import type { SuperAdminCreateFormState } from './superAdminFormDefaults';
 
 interface SuperAdminCreateUserModalProps {
@@ -271,37 +272,20 @@ export function SuperAdminCreateUserModal({
                 <option value="production_planner">Production planner (Plant-wide)</option>
                 <option value="mf_manager">Mini-Factory manager (MF scoped)</option>
                 <option value="production_coordinator">Production coordinator (MF scoped)</option>
-                <option value="shift_supervisor">Shift supervisor (Plant-wide MFs, Shift A/B/C)</option>
-                <option value="team_leader">Team leader (MF &amp; Shift A/B/C)</option>
+                <option value="shift_supervisor">Shift supervisor (MF &amp; Shift A/B/C/All)</option>
+                <option value="team_leader">Team leader (MF &amp; Shift A/B/C/All)</option>
               </Select>
             </Field>
 
-            {['mf_manager', 'production_coordinator', 'team_leader'].includes(createForm.daily_md_role) && (
-              <Field label="Daily MD Mini-Factory scope">
-                <Select
-                  value={createForm.daily_md_mf}
-                  onChange={(e) => setCreateForm({ ...createForm, daily_md_mf: e.target.value })}
-                >
-                  <option value="MF1">MF1 — Mini-Factory 1</option>
-                  <option value="MF2">MF2 — Mini-Factory 2</option>
-                  <option value="MF3">MF3 — Mini-Factory 3</option>
-                  <option value="M/C">M/C — Machining</option>
-                </Select>
-              </Field>
-            )}
-
-            {['shift_supervisor', 'team_leader'].includes(createForm.daily_md_role) && (
-              <Field label="Daily MD shift scope">
-                <Select
-                  value={createForm.daily_md_shift}
-                  onChange={(e) => setCreateForm({ ...createForm, daily_md_shift: e.target.value })}
-                >
-                  <option value="A">Shift A</option>
-                  <option value="B">Shift B</option>
-                  <option value="C">Shift C</option>
-                </Select>
-              </Field>
-            )}
+            <div className="sm:col-span-2 lg:col-span-3">
+              <SuperAdminDailyMdScopeFields
+                role={createForm.daily_md_role}
+                mfValue={createForm.daily_md_mf}
+                shiftValue={createForm.daily_md_shift}
+                onChangeMf={(nextMf) => setCreateForm({ ...createForm, daily_md_mf: nextMf })}
+                onChangeShift={(nextShift) => setCreateForm({ ...createForm, daily_md_shift: nextShift })}
+              />
+            </div>
 
             <Field label="NCM quarantine role" error={createFieldErrors.ncm_role}>
               <Select

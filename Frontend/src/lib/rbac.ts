@@ -957,11 +957,25 @@ export function getUserDailyMdMiniFactory(user: AuthUser | null | undefined): st
   const rolesList: any[] = user.module_roles || (user as any).moduleRoles || [];
   if (Array.isArray(rolesList)) {
     const found = rolesList.find((r: any) => (r.module_code || r.moduleCode || '').toLowerCase() === 'daily_md');
-    if (found && (found.mini_factory || found.miniFactory)) {
-      return found.mini_factory || found.miniFactory;
+    if (found) {
+      const mfs: any = found.mini_factories || found.miniFactories;
+      if (Array.isArray(mfs) && mfs.length > 0) {
+        return mfs.join(',');
+      }
+      if (found.mini_factory || found.miniFactory) {
+        return found.mini_factory || found.miniFactory;
+      }
     }
   }
   return user.mini_factory || 'MF1';
+}
+
+export function getUserDailyMdMiniFactories(user: AuthUser | null | undefined): string[] {
+  const raw = getUserDailyMdMiniFactory(user);
+  return String(raw || 'ALL')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
 }
 
 export function getUserDailyMdShift(user: AuthUser | null | undefined): string {
@@ -972,12 +986,34 @@ export function getUserDailyMdShift(user: AuthUser | null | undefined): string {
   const rolesList: any[] = user.module_roles || (user as any).moduleRoles || [];
   if (Array.isArray(rolesList)) {
     const found = rolesList.find((r: any) => (r.module_code || r.moduleCode || '').toLowerCase() === 'daily_md');
-    if (found && found.shift) {
-      const sh = String(found.shift).trim().toUpperCase();
-      if (sh === 'A' || sh === 'B' || sh === 'C') return sh;
+    if (found) {
+      const shArr: any = found.shifts;
+      if (Array.isArray(shArr) && shArr.length > 0) {
+        const clean = shArr
+          .map((s: any) => String(s || '').trim().toUpperCase())
+          .filter((s: string) => s === 'A' || s === 'B' || s === 'C' || s === 'ALL');
+        if (clean.includes('ALL') || clean.length === 3) return 'ALL';
+        if (clean.length > 0) return clean.join(',');
+      }
+      if (found.shift) {
+        const parts = String(found.shift)
+          .split(',')
+          .map((s) => s.trim().toUpperCase())
+          .filter((s) => s === 'A' || s === 'B' || s === 'C' || s === 'ALL');
+        if (parts.includes('ALL') || parts.length === 3) return 'ALL';
+        if (parts.length > 0) return parts.join(',');
+      }
     }
   }
   return 'ALL';
+}
+
+export function getUserDailyMdShifts(user: AuthUser | null | undefined): string[] {
+  const raw = getUserDailyMdShift(user);
+  return String(raw || 'ALL')
+    .split(',')
+    .map((s) => s.trim().toUpperCase())
+    .filter(Boolean);
 }
 
 export type NcmRole =

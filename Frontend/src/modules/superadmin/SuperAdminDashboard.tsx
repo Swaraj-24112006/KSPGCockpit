@@ -248,6 +248,7 @@ export default function SuperAdminDashboard({
       />
 
       <SuperAdminEditUserModal
+        currentUser={currentUser}
         showEditModal={s.showEditModal}
         setShowEditModal={s.setShowEditModal}
         selectedUser={s.selectedUser}

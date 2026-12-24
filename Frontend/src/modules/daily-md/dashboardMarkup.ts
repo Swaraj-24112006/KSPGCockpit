@@ -27,26 +27,7 @@ export const DASHBOARD_MARKUP = `
       <div class="sidebar-scroll">
         <div class="sidebar-group">
           <div class="sidebar-group-lbl">Navigation</div>
-          <nav class="nav-tabs" id="main-nav-tabs" aria-label="Main navigation">
-            <button type="button" class="tab-btn active" data-tab="daily-exec" onclick="switchTab('daily-exec', this)">1. Daily Executive Update</button>
-            <button type="button" class="tab-btn" data-tab="exec2" onclick="switchTab('exec2', this)">2. Executive Summary II</button>
-            <button type="button" class="tab-btn" data-tab="parts" onclick="switchTab('parts', this)">3. Product Plan vs Actual</button>
-            <button type="button" class="tab-btn" data-tab="4m" onclick="switchTab('4m', this)">4. 4M &amp; Escalation Register</button>
-            <button type="button" class="tab-btn" data-tab="rmpm" onclick="switchTab('rmpm', this)">5. RMPM Monitoring</button>
-            <div class="inline-subtabs" id="rmpm-inline-subtabs">
-              <button type="button" class="subtab-btn active" id="btn-sub-crit" onclick="switchRMPMSubtab('crit', this)">4A. Critical RMPM</button>
-              <button type="button" class="subtab-btn" id="btn-sub-other" onclick="switchRMPMSubtab('other', this)">4B. Other, Solean &amp; Hyundai</button>
-            </div>
-            <button type="button" class="tab-btn" data-tab="crm" onclick="switchTab('crm', this)">6. CRM Weekly Rollover</button>
-            <button type="button" class="tab-btn" data-tab="manpower" onclick="switchTab('manpower', this)">7. Manpower &amp; Absenteeism</button>
-            <button type="button" class="tab-btn" data-tab="missing-price" id="btn-tab-missing-price" onclick="switchTab('missing-price', this)">8. Missing Price Exception</button>
-            <button type="button" class="tab-btn" data-tab="daily-report" id="btn-tab-daily-report" onclick="switchTab('daily-report', this)">9. Daily Report &amp; Morning Plan</button>
-            <button type="button" class="tab-btn" data-tab="shift-report" id="btn-tab-shift-report" onclick="switchTab('shift-report', this)">10. Shift Plan vs Actual</button>
-            <button type="button" class="tab-btn" data-tab="team-leader" onclick="switchTab('team-leader', this)">11. Team Leader Shift Entry</button>
-            <button type="button" class="tab-btn" data-tab="workflow" id="btn-tab-workflow" onclick="switchTab('workflow', this)">12. Approval &amp; Escalation Hub</button>
-            <button type="button" class="tab-btn" data-tab="users" id="btn-tab-users" onclick="switchTab('users', this)">13. Users &amp; Roles</button>
-            <button type="button" class="tab-btn" data-tab="data-hub" id="btn-tab-data-hub" onclick="switchTab('data-hub', this)">14. Data Entry &amp; Uploads</button>
-          </nav>
+          <nav class="nav-tabs" id="main-nav-tabs" aria-label="Main navigation"></nav>
         </div>
 
         <div class="sidebar-divider"></div>
@@ -1191,6 +1172,10 @@ export const DASHBOARD_MARKUP = `
                   <option value="ALL">All 4M Statuses</option>
                   <option value="CLOSED">Closed 4M Only</option>
                 </select>
+                <select id="sel-dr-4m-date-scope" class="ctrl-sel ro-keep-enabled" onchange="setDailyReport4MDateScope(this.value)" title="Filter 4M deviations to Report Day only or show all dates">
+                  <option value="DAY_ONLY" selected>Report Day Only</option>
+                  <option value="ALL_DATES">All Dates</option>
+                </select>
                 <input type="search" id="inp-dr-search" class="ctrl-inp ro-keep-enabled" placeholder="Search MF, part, name, 4M..." oninput="renderDailyReportTab()" style="width:200px;" />
               </div>
               <div class="dr-toolbar-right">
@@ -2039,6 +2024,10 @@ export const DASHBOARD_MARKUP = `
           <input type="text" id="m-mf" class="f-inp" readonly />
         </div>
         <div>
+          <label class="f-lbl">Report Date (Deviation Day)</label>
+          <input type="date" id="m-report-date" class="f-inp" />
+        </div>
+        <div class="full">
           <label class="f-lbl">Scope (All Products vs Specific Product)</label>
           <select id="m-scope" class="f-inp" onchange="on4MScopeChange()">
             <option value="ALL">All Products (Common Issue — e.g., Power Failure)</option>

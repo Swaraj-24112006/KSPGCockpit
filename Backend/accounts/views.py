@@ -54,23 +54,26 @@ logger = logging.getLogger('kaizen')
 SESSION_COOKIE_NAME = 'kspg_sid'
 
 
-def issue_tokens_for_user(user):
-    """
-    Issue JWT tokens enriched with cross-module Single Sign-On claims
-    (username, email, role, mps_role, checklist_role, is_superuser, is_staff)
-    for decentralized authorization in MPS and Checklist backends.
-    """
-    refresh = RefreshToken.for_user(user)
-    access = refresh.access_token
+def _build_sso_claims(user):
+    """Build enriched JWT claims for Cockpit and microservice SSO."""
+    role_map = {mr.module_code: mr for mr in user.module_roles.all()}
+    mps_mr = role_map.get('mps')
+    chk_mr = role_map.get('checklist')
+    rf_mr = role_map.get('redflag')
+    sd_mr = role_map.get('safety_desk')
+    dm_mr = role_map.get('daily_md')
+    ncm_mr = role_map.get('ncm')
 
-    mps_mr = user.module_roles.filter(module_code='mps').first()
-    chk_mr = user.module_roles.filter(module_code='checklist').first()
-    rf_mr = user.module_roles.filter(module_code='redflag').first()
-    sd_mr = user.module_roles.filter(module_code='safety_desk').first()
-    dm_mr = user.module_roles.filter(module_code='daily_md').first()
-    ncm_mr = user.module_roles.filter(module_code='ncm').first()
+    dm_mf_str = (dm_mr.mini_factory if dm_mr else '') or (user.mini_factory or '')
+    dm_mfs = dm_mr.get_mini_factories() if dm_mr else (
+        [p.strip() for p in dm_mf_str.split(',') if p.strip()] if dm_mf_str else ['ALL']
+    )
+    dm_shift_str = (dm_mr.shift if dm_mr else '') or 'ALL'
+    dm_shifts = dm_mr.get_shifts() if dm_mr else (
+        [p.strip() for p in dm_shift_str.split(',') if p.strip()] or ['ALL']
+    )
 
-    claims = {
+    return {
         'username': user.username,
         'email': user.email or '',
         'role': user.role.name if user.role else '',
@@ -82,14 +85,26 @@ def issue_tokens_for_user(user):
         'redflag_role': rf_mr.role_name if rf_mr else '',
         'safety_desk_role': sd_mr.role_name if sd_mr else '',
         'daily_md_role': dm_mr.role_name if dm_mr else '',
-        'daily_md_mf': (dm_mr.mini_factory if dm_mr else '') or (user.mini_factory or ''),
-        'daily_md_shift': (dm_mr.shift if dm_mr else '') or 'ALL',
+        'daily_md_mf': dm_mf_str,
+        'daily_md_mfs': dm_mfs,
+        'daily_md_shift': dm_shift_str,
+        'daily_md_shifts': dm_shifts,
         'ncm_role': ncm_mr.role_name if ncm_mr else '',
         'ncm_mf': (ncm_mr.mini_factory if ncm_mr else '') or (user.mini_factory or ''),
         'is_superadmin': user.is_superadmin,
         'is_superuser': user.is_superuser,
         'is_staff': user.is_staff,
     }
+
+
+def issue_tokens_for_user(user):
+    """
+    Issue JWT tokens enriched with cross-module Single Sign-On claims
+    for decentralized authorization in MPS, Checklist, and Daily MD backends.
+    """
+    refresh = RefreshToken.for_user(user)
+    access = refresh.access_token
+    claims = _build_sso_claims(user)
 
     for k, v in claims.items():
         refresh[k] = v
@@ -108,33 +123,7 @@ class CustomTokenRefreshSerializer(TokenRefreshSerializer):
                 user = CustomUser.objects.filter(pk=user_id).first()
                 if user:
                     access = AccessToken(data['access'])
-                    mps_mr = user.module_roles.filter(module_code='mps').first()
-                    chk_mr = user.module_roles.filter(module_code='checklist').first()
-                    rf_mr = user.module_roles.filter(module_code='redflag').first()
-                    sd_mr = user.module_roles.filter(module_code='safety_desk').first()
-                    dm_mr = user.module_roles.filter(module_code='daily_md').first()
-                    ncm_mr = user.module_roles.filter(module_code='ncm').first()
-                    claims = {
-                        'username': user.username,
-                        'email': user.email or '',
-                        'role': user.role.name if user.role else '',
-                        'role_category': user.role_category or '',
-                        'plant_id': (user.plant or '').strip() or 'plant-1',
-                        'mini_factory': user.mini_factory or '',
-                        'mps_role': mps_mr.role_name if mps_mr else '',
-                        'checklist_role': chk_mr.role_name if chk_mr else '',
-                        'redflag_role': rf_mr.role_name if rf_mr else '',
-                        'safety_desk_role': sd_mr.role_name if sd_mr else '',
-                        'daily_md_role': dm_mr.role_name if dm_mr else '',
-                        'daily_md_mf': (dm_mr.mini_factory if dm_mr else '') or (user.mini_factory or ''),
-                        'daily_md_shift': (dm_mr.shift if dm_mr else '') or 'ALL',
-                        'ncm_role': ncm_mr.role_name if ncm_mr else '',
-                        'ncm_mf': (ncm_mr.mini_factory if ncm_mr else '') or (user.mini_factory or ''),
-                        'is_superadmin': user.is_superadmin,
-                        'is_superuser': user.is_superuser,
-                        'is_staff': user.is_staff,
-                    }
-                    for k, v in claims.items():
+                    for k, v in _build_sso_claims(user).items():
                         access[k] = v
                     data['access'] = str(access)
         except Exception as e:

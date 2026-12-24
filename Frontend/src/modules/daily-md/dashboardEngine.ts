@@ -1,5 +1,17 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { refreshAccessToken } from "../../lib/auth";
+import {
+  DAILY_MD_TAB_DEFS,
+  canDailyMdAction,
+  canDailyMdExport,
+  getDailyMdAllowedTabs,
+  getDailyMdViewAccess,
+  mfListMatches,
+  normalizeDailyMdMfList,
+  normalizeDailyMdShiftList,
+  shiftListMatches,
+  type ViewAccessLevel,
+} from "../../lib/dailyMdRbac";
 
 declare global {
   interface Window {
@@ -12,7 +24,10 @@ export interface DailyMdEngineOptions {
   getAccessToken?: () => string | null;
   role?: string;
   miniFactory?: string;
+  miniFactories?: string[];
   shift?: string;
+  shifts?: string[];
+  initialTab?: string;
   rootElement?: HTMLElement | null;
   username?: string;
   fullName?: string;
@@ -70,17 +85,29 @@ export async function bootDashboardEngine(options: DailyMdEngineOptions = {}): P
     return `${apiBase}${clean}`;
   }
 
-  function normalizeAssignedMfOption(rawMf?: string): string {
-    const val = String(rawMf || "ALL").trim();
-    const low = val.toLowerCase();
-    if (!val || low === "all" || low === "central") return "ALL";
-    if (low === "m/c" || low === "mc" || low === "machining") return "Machining";
-    return val;
+  function normalizeAssignedMfOption(rawMf?: string, rawMfs?: string[]): string {
+    const list = normalizeDailyMdMfList(rawMf, rawMfs);
+    return list.includes("ALL") ? "ALL" : list.join(",");
   }
 
-  function normalizeShiftOption(rawShift?: string): string {
-    const up = String(rawShift || "ALL").trim().toUpperCase().replace(/^SHIFT\s+/, "");
-    return up === "A" || up === "B" || up === "C" ? up : "ALL";
+  function normalizeShiftOption(rawShift?: string, rawShifts?: string[]): string {
+    const list = normalizeDailyMdShiftList(rawShift, rawShifts);
+    return list.includes("ALL") ? "ALL" : list.join(",");
+  }
+
+  function getUserMfs(user: any = CURRENT_USER): string[] {
+    return normalizeDailyMdMfList(user?.assigned_mf, user?.assigned_mfs);
+  }
+
+  function getUserShifts(user: any = CURRENT_USER): string[] {
+    return normalizeDailyMdShiftList(user?.assigned_shift, user?.assigned_shifts);
+  }
+
+  function getAllowedShiftsForEntry(user: any = CURRENT_USER): Array<"A" | "B" | "C"> {
+    const list = getUserShifts(user);
+    if (list.includes("ALL")) return ["A", "B", "C"];
+    const out = list.filter((s): s is "A" | "B" | "C" => s === "A" || s === "B" || s === "C");
+    return out.length ? out : ["A"];
   }
 
   function resolveMisRoleFromOption(rawRole?: string): string {
@@ -123,77 +150,14 @@ export async function bootDashboardEngine(options: DailyMdEngineOptions = {}): P
   let WF_4M_ROWS: any[] = [];
   let WF_FILTER_MODE: "MINE" | "ALL" = "MINE";
 
-  type ViewAccessLevel = "W" | "R" | "N";
-  const ROLE_VIEW_ACCESS: Record<string, Record<string, ViewAccessLevel>> = {
-    DATA_ADMIN: {
-      "daily-exec": "W", exec2: "W", parts: "W", "4m": "W", rmpm: "W", crm: "W",
-      manpower: "W", "missing-price": "W", "daily-report": "W", "shift-report": "W",
-      "team-leader": "W", workflow: "W", users: "W", "data-hub": "W",
-    },
-    PRODUCTION_PLANNER: {
-      "daily-exec": "R", exec2: "R", parts: "R", "4m": "R", rmpm: "R", crm: "R",
-      manpower: "R", "missing-price": "N", "daily-report": "R", "shift-report": "R",
-      "team-leader": "R", workflow: "N", users: "N", "data-hub": "W",
-    },
-    PRODUCTION_COORDINATOR: {
-      "daily-exec": "R", exec2: "R", parts: "W", "4m": "W", rmpm: "R", crm: "R",
-      manpower: "W", "missing-price": "N", "daily-report": "W", "shift-report": "W",
-      "team-leader": "W", workflow: "R", users: "N", "data-hub": "R",
-    },
-    MF_MANAGER: {
-      "daily-exec": "R", exec2: "R", parts: "W", "4m": "W", rmpm: "R", crm: "R",
-      manpower: "W", "missing-price": "N", "daily-report": "W", "shift-report": "W",
-      "team-leader": "W", workflow: "R", users: "N", "data-hub": "R",
-    },
-    PLANT_HEAD: {
-      "daily-exec": "W", exec2: "W", parts: "W", "4m": "W", rmpm: "W", crm: "W",
-      manpower: "W", "missing-price": "W", "daily-report": "W", "shift-report": "W",
-      "team-leader": "W", workflow: "W", users: "N", "data-hub": "W",
-    },
-    OPERATION_HEAD: {
-      "daily-exec": "R", exec2: "R", parts: "R", "4m": "R", rmpm: "R", crm: "R",
-      manpower: "R", "missing-price": "N", "daily-report": "R", "shift-report": "R",
-      "team-leader": "N", workflow: "R", users: "N", "data-hub": "N",
-    },
-    SHIFT_SUPERVISOR: {
-      "daily-exec": "R", exec2: "N", parts: "W", "4m": "W", rmpm: "N", crm: "N",
-      manpower: "R", "missing-price": "N", "daily-report": "W", "shift-report": "R",
-      "team-leader": "W", workflow: "R", users: "N", "data-hub": "N",
-    },
-    TEAM_LEADER: {
-      "daily-exec": "N", exec2: "N", parts: "N", "4m": "N", rmpm: "N", crm: "N",
-      manpower: "N", "missing-price": "N", "daily-report": "N", "shift-report": "N",
-      "team-leader": "W", workflow: "N", users: "N", "data-hub": "N",
-    },
-    EXECUTIVE_VIEWER: {
-      "daily-exec": "R", exec2: "R", parts: "R", "4m": "R", rmpm: "R", crm: "R",
-      manpower: "R", "missing-price": "N", "daily-report": "R", "shift-report": "R",
-      "team-leader": "N", workflow: "R", users: "N", "data-hub": "N",
-    },
-  };
-
-  // Action permissions aligned strictly with the active View Matrix (V1-V12 & Data Hub)
-  const ROLE_ACTIONS: Record<string, string[]> = {
-    A1: ["DATA_ADMIN", "PRODUCTION_PLANNER", "PLANT_HEAD"], // Create New Monthly DB
-    A2: ["DATA_ADMIN", "PRODUCTION_PLANNER", "PLANT_HEAD"], // Run CRM Weekly Rollover
-    A3: ["DATA_ADMIN", "PRODUCTION_PLANNER", "PLANT_HEAD"], // Production Plan (now managed inside Data Hub)
-    A4: ["DATA_ADMIN", "PRODUCTION_COORDINATOR", "MF_MANAGER", "PLANT_HEAD", "SHIFT_SUPERVISOR", "TEAM_LEADER"], // Submit Shift Production Entry (V10 = W)
-    A5: ["DATA_ADMIN", "PRODUCTION_COORDINATOR", "MF_MANAGER", "PLANT_HEAD", "SHIFT_SUPERVISOR", "TEAM_LEADER"], // Log / Edit 4M Issues (V4 = W or V10 TL shift log)
-    A6: ["DATA_ADMIN", "PRODUCTION_COORDINATOR", "MF_MANAGER", "PLANT_HEAD"], // Delete 4M Issues
-    A7: ["DATA_ADMIN", "PLANT_HEAD"], // Approve / Escalate / Return in Workflow Hub (V11 = W)
-    A8: ["DATA_ADMIN", "PLANT_HEAD"], // Add / Delete Callout Notes
-    A9: ["DATA_ADMIN", "PRODUCTION_COORDINATOR", "MF_MANAGER", "PLANT_HEAD"], // Save Manpower HR / Supervisor Actions (V7 = W)
-    A10: ["DATA_ADMIN"], // Create / Edit / Deactivate Users (V12 = W)
-  };
-
   function canDoAction(actionId: string, user: any = CURRENT_USER): boolean {
     if (!user || !user.role) return false;
-    const allowed = ROLE_ACTIONS[actionId];
-    return Array.isArray(allowed) && allowed.includes(user.role);
+    return canDailyMdAction(user.role, actionId);
   }
 
   function canExportExec(user: any = CURRENT_USER): boolean {
-    return Boolean(user && (user.role === "DATA_ADMIN" || user.role === "PLANT_HEAD"));
+    if (!user || !user.role) return false;
+    return canDailyMdExport(user.role);
   }
 
   function getYesterdayIso(): string {
@@ -219,24 +183,21 @@ export async function bootDashboardEngine(options: DailyMdEngineOptions = {}): P
 
   function getViewAccess(user: any, tabId: string): ViewAccessLevel {
     if (!user || !user.role) return "N";
-    const map = ROLE_VIEW_ACCESS[user.role];
-    if (!map) return tabId === "team-leader" ? "W" : "N";
-    return map[tabId] || "N";
+    return getDailyMdViewAccess(user.role, tabId, user.server_tabs);
   }
 
   function getAllowedTabsForUser(user: any): string[] {
     if (!user || !user.role) return [];
-    const map = ROLE_VIEW_ACCESS[user.role];
-    if (!map) return ["team-leader"];
-    return Object.keys(map).filter((tabId) => map[tabId] !== "N");
+    return getDailyMdAllowedTabs(user.role, user.server_tabs);
   }
 
   function applyViewReadOnlyState(tabId: string) {
     const pane = document.getElementById(`view-${tabId}`);
     if (!pane || !CURRENT_USER) return;
     const access = getViewAccess(CURRENT_USER, tabId);
-    // Coordinator has explicit upload/write right for their own MF attendance inside data-hub
-    const effectiveRO = access === "R" && !(tabId === "data-hub" && CURRENT_USER.role === "PRODUCTION_COORDINATOR");
+    const effectiveRO =
+      access === "R" &&
+      !(tabId === "data-hub" && CURRENT_USER.role === "PRODUCTION_COORDINATOR" && DATA_HUB_STATE.canEdit);
     pane.classList.toggle("view-readonly", effectiveRO);
 
     const oldBanner = pane.querySelector(".ro-banner");
@@ -247,7 +208,7 @@ export async function bootDashboardEngine(options: DailyMdEngineOptions = {}): P
         b.innerHTML = `<span>READ-ONLY VIEW — ${escHtml(CURRENT_USER.role_label)} can view this screen, but editing, saving, and deleting are disabled.</span>`;
         pane.insertBefore(b, pane.firstChild);
       }
-      // Lock editable fields & write buttons while keeping filter/search/export controls usable
+      // Lock editable fields & write buttons while keeping filter/search/export/view controls usable
       pane.querySelectorAll("input, select, textarea").forEach((el) => {
         const inp = el as HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
         if (
@@ -262,10 +223,15 @@ export async function bootDashboardEngine(options: DailyMdEngineOptions = {}): P
         inp.disabled = true;
         inp.setAttribute("data-ro-locked", "1");
       });
+      pane.querySelectorAll("button.btn-save, button.btn-log, button.btn-edit, button.btn-del, button.dh-del-btn").forEach((btn) => {
+        const b = btn as HTMLButtonElement;
+        b.disabled = true;
+        b.setAttribute("data-ro-locked", "1");
+      });
     } else {
       if (oldBanner) oldBanner.remove();
       pane.querySelectorAll("[data-ro-locked='1']").forEach((el) => {
-        (el as HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement).disabled = false;
+        (el as HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement | HTMLButtonElement).disabled = false;
         el.removeAttribute("data-ro-locked");
       });
     }
@@ -363,6 +329,7 @@ export async function bootDashboardEngine(options: DailyMdEngineOptions = {}): P
     drUnit: "VAL",
     drActiveOnly: true,
     drNegOnly: false,
+    dr4MDateOnly: true,
     drExpanded: [] as string[],
     drSubView: "YESTERDAY",
     todayPlanDate: "",
@@ -410,6 +377,10 @@ export async function bootDashboardEngine(options: DailyMdEngineOptions = {}): P
   }
 
   function matchesMFAndLine(mfVal: any, lineVal: any): boolean {
+    const userMfs = getUserMfs();
+    if (!userMfs.includes("ALL") && !mfListMatches(userMfs, mfVal)) {
+      return false;
+    }
     if (STATE.mf !== "ALL") {
       if (String(mfVal || "").trim() !== STATE.mf && normalizeMFShortJS(mfVal) !== normalizeMFShortJS(STATE.mf)) {
         return false;
@@ -1689,13 +1660,34 @@ export async function bootDashboardEngine(options: DailyMdEngineOptions = {}): P
 
     const selMf = document.getElementById("sel-mf") as HTMLSelectElement | null;
     if (selMf) {
-      selMf.innerHTML = `<option value="ALL">All MF</option>`;
-      (m.minifactories || []).forEach((mf: string) => {
+      const userMfs = getUserMfs();
+      const isGlobalMf = userMfs.includes("ALL");
+      const rawMfs: string[] = Array.isArray(m.minifactories) ? m.minifactories : [];
+      const permittedMfs = (isGlobalMf ? rawMfs : rawMfs.filter((mf) => mfListMatches(userMfs, mf)));
+      const effectiveMfs = permittedMfs.length ? permittedMfs : (isGlobalMf ? rawMfs : userMfs);
+
+      selMf.innerHTML = "";
+      if (isGlobalMf || effectiveMfs.length > 1) {
+        const allOpt = document.createElement("option");
+        allOpt.value = "ALL";
+        allOpt.textContent = isGlobalMf ? "All MF" : `All Assigned (${effectiveMfs.join(", ")})`;
+        selMf.appendChild(allOpt);
+      }
+      effectiveMfs.forEach((mf: string) => {
         const opt = document.createElement("option");
         opt.value = mf;
         opt.textContent = mf;
         selMf.appendChild(opt);
       });
+      if (!isGlobalMf && effectiveMfs.length === 1) {
+        STATE.mf = effectiveMfs[0];
+        selMf.disabled = true;
+      } else {
+        selMf.disabled = false;
+        if (!isGlobalMf && STATE.mf !== "ALL" && !mfListMatches(userMfs, STATE.mf)) {
+          STATE.mf = "ALL";
+        }
+      }
       selMf.value = STATE.mf;
     }
 
@@ -2110,22 +2102,34 @@ export async function bootDashboardEngine(options: DailyMdEngineOptions = {}): P
   function switchTab(tabId: string, btn: HTMLElement | null) {
     if (CURRENT_USER) {
       const allowed = getAllowedTabsForUser(CURRENT_USER);
+      if (!allowed.length) return;
       if (!allowed.includes(tabId)) {
-        tabId = allowed[0] || "team-leader";
+        tabId = allowed[0];
         btn = document.querySelector(`.tab-btn[data-tab="${tabId}"]`) as HTMLElement | null;
       }
     }
     STATE.activeTab = tabId;
-    document.querySelectorAll(".view-pane").forEach(p => p.classList.remove("active"));
+    document.querySelectorAll(".view-pane").forEach((p) => {
+      const paneEl = p as HTMLElement;
+      paneEl.classList.remove("active");
+      const paneTab = paneEl.id.replace(/^view-/, "");
+      if (CURRENT_USER && getViewAccess(CURRENT_USER, paneTab) === "N") {
+        paneEl.hidden = true;
+      }
+    });
     document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
-    document.getElementById("view-" + tabId)?.classList.add("active");
+    const targetPane = document.getElementById("view-" + tabId) as HTMLElement | null;
+    if (targetPane) {
+      targetPane.hidden = false;
+      targetPane.classList.add("active");
+    }
     const targetBtn = btn || (document.querySelector(`.tab-btn[data-tab="${tabId}"]`) as HTMLElement | null);
     if (targetBtn) targetBtn.classList.add("active");
     const subBar = document.getElementById("rmpm-inline-subtabs");
     if (subBar) subBar.classList.toggle("visible", tabId === "rmpm");
     const titleEl = document.getElementById("active-view-title");
     if (titleEl && targetBtn) {
-      titleEl.textContent = (targetBtn.textContent || "").replace(/^\d+\.\s*/, "").trim() || "Executive Production MIS";
+      titleEl.textContent = (targetBtn.textContent || "").replace(/^\d+\.\s*/, "").replace(/R$/, "").trim() || "Executive Production MIS";
     }
     closeMobileSidebar();
     setTimeout(() => {
@@ -2139,11 +2143,10 @@ export async function bootDashboardEngine(options: DailyMdEngineOptions = {}): P
       }
       if (tabId === "daily-report" && getViewAccess(CURRENT_USER, "daily-report") !== "N") renderDailyReportTab();
       if (tabId === "shift-report" && getViewAccess(CURRENT_USER, "shift-report") !== "N") renderShiftReportTab();
-      if (tabId === "planner") renderPlannerTab();
-      if (tabId === "team-leader") renderTeamLeaderTab();
-      if (tabId === "workflow") renderWorkflowTab();
-      if (tabId === "users") loadUsersDirectory();
-      if (tabId === "data-hub") loadDataHubCatalog(true);
+      if (tabId === "team-leader" && getViewAccess(CURRENT_USER, "team-leader") !== "N") renderTeamLeaderTab();
+      if (tabId === "workflow" && getViewAccess(CURRENT_USER, "workflow") !== "N") renderWorkflowTab();
+      if (tabId === "users" && getViewAccess(CURRENT_USER, "users") !== "N") loadUsersDirectory();
+      if (tabId === "data-hub" && getViewAccess(CURRENT_USER, "data-hub") !== "N") loadDataHubCatalog(true);
       setTimeout(() => applyViewReadOnlyState(tabId), 20);
     }, 30);
   }
@@ -2290,21 +2293,24 @@ export async function bootDashboardEngine(options: DailyMdEngineOptions = {}): P
     const filteredParts = snap.parts.filter((r: any) => matchesMFAndLine(r.mf, r.line));
 
     renderKPIs(snap, filteredParts);
-    drawProductionComboChart(snap, filteredParts);
-    renderExecIIHalves(snap, filteredParts);
-    renderPartsTable(snap, filteredParts);
-    render4MTab(snap);
-    renderRMPMSchedule();
-    renderRMPMOtherSubtab();
-    renderCRMTab();
-    renderDailyExecutiveUpdate();
-    renderManpowerTab();
-    renderMissingPriceTab();
+    if (getViewAccess(CURRENT_USER, "daily-exec") !== "N") {
+      drawProductionComboChart(snap, filteredParts);
+      renderDailyExecutiveUpdate();
+    }
+    if (getViewAccess(CURRENT_USER, "exec2") !== "N") renderExecIIHalves(snap, filteredParts);
+    if (getViewAccess(CURRENT_USER, "parts") !== "N") renderPartsTable(snap, filteredParts);
+    if (getViewAccess(CURRENT_USER, "4m") !== "N") render4MTab(snap);
+    if (getViewAccess(CURRENT_USER, "rmpm") !== "N") {
+      renderRMPMSchedule();
+      renderRMPMOtherSubtab();
+    }
+    if (getViewAccess(CURRENT_USER, "crm") !== "N") renderCRMTab();
+    if (getViewAccess(CURRENT_USER, "manpower") !== "N") renderManpowerTab();
+    if (getViewAccess(CURRENT_USER, "missing-price") !== "N") renderMissingPriceTab();
     if (getViewAccess(CURRENT_USER, "daily-report") !== "N") renderDailyReportTab();
     if (getViewAccess(CURRENT_USER, "shift-report") !== "N") renderShiftReportTab();
-    renderPlannerTab();
-    renderTeamLeaderTab();
-    renderWorkflowTab();
+    if (getViewAccess(CURRENT_USER, "team-leader") !== "N") renderTeamLeaderTab();
+    if (getViewAccess(CURRENT_USER, "workflow") !== "N") renderWorkflowTab();
     updateOverdue4MNavBadge();
     syncDateRangeControls();
   }
@@ -5062,15 +5068,31 @@ export async function bootDashboardEngine(options: DailyMdEngineOptions = {}): P
     return st !== "closed";
   }
 
+  function norm4MDateISO(rawVal: any): string {
+    const s = String(rawVal || "").trim();
+    if (!s || s === "--" || s.toLowerCase() === "nan" || s.toLowerCase() === "none") return "";
+    const mIso = s.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
+    if (mIso) {
+      return `${mIso[1]}-${mIso[2].padStart(2, "0")}-${mIso[3].padStart(2, "0")}`;
+    }
+    const mDmy = s.match(/^(\d{1,2})[.\-/](\d{1,2})[.\-/](\d{2,4})/);
+    if (mDmy) {
+      const yr = mDmy[3].length === 2 ? `20${mDmy[3]}` : mDmy[3];
+      return `${yr}-${mDmy[2].padStart(2, "0")}-${mDmy[1].padStart(2, "0")}`;
+    }
+    return "";
+  }
+
   function is4MForSelectedDate(d: any, selDate: string): boolean {
-    if (!selDate) return true;
-    const repD = String(d?.["Report_Date"] || d?.["Entry_Date"] || "").trim();
-    if (repD) return repD === selDate;
-    const tgtD = String(d?.["Target Date"] || "").trim();
-    if (tgtD) return tgtD === selDate;
-    const updAt = String(d?.["Updated At"] || "").trim();
-    if (updAt) return updAt.startsWith(selDate);
-    return true;
+    const selIso = norm4MDateISO(selDate);
+    if (!selIso) return true;
+    const repIso = norm4MDateISO(d?.["Report_Date"] || d?.["Entry_Date"]);
+    if (repIso) return repIso === selIso;
+    const updIso = norm4MDateISO(d?.["Updated At"]);
+    if (updIso) return updIso === selIso;
+    const tgtIso = norm4MDateISO(d?.["Target Date"]);
+    if (tgtIso) return tgtIso === selIso;
+    return false;
   }
 
   function openProductOpen4MHistoryPopout(partKey: string, mfName: string, partNo: string, partName: string) {
@@ -5224,7 +5246,7 @@ export async function bootDashboardEngine(options: DailyMdEngineOptions = {}): P
       tCDV += r.delta_cumm_v;
 
       const canCoordDecide = CURRENT_USER && CURRENT_USER.role === "PRODUCTION_COORDINATOR" &&
-        (CURRENT_USER.assigned_mf === "ALL" || normalizeMFShortJS(CURRENT_USER.assigned_mf) === normalizeMFShortJS(r.mf));
+        mfListMatches(getUserMfs(), r.mf);
 
       const selDateDevs = (r.devs || []).filter((d: any) => is4MForSelectedDate(d, snap.selDate));
       const openHistCnt = (r.devs || []).filter((d: any) => isOpen4MStatus(d)).length;
@@ -5330,9 +5352,18 @@ export async function bootDashboardEngine(options: DailyMdEngineOptions = {}): P
     const partLookup: Record<string, any> = {};
     snap.parts.forEach((p: any) => { partLookup[p.key] = p; });
 
+    const userMfs = getUserMfs();
+    const userShifts = getUserShifts();
+    const isShiftScopedRole = CURRENT_USER?.role === "TEAM_LEADER" || CURRENT_USER?.role === "SHIFT_SUPERVISOR";
+
     let allDevs = DEV_LIST.filter(d => {
       if (!d["Mini Factory"] || ["YES", "NO", "UNMAPPED", "UNMAPPED MF"].includes(d["Mini Factory"].toUpperCase())) return false;
-      if (STATE.mf !== "ALL" && d["Mini Factory"] !== STATE.mf) return false;
+      if (!userMfs.includes("ALL") && !mfListMatches(userMfs, d["Mini Factory"])) return false;
+      if (isShiftScopedRole && !userShifts.includes("ALL")) {
+        const sh = String(d.Shift || "").trim().toUpperCase();
+        if (sh && sh !== "ALL" && !shiftListMatches(userShifts, sh)) return false;
+      }
+      if (STATE.mf !== "ALL" && d["Mini Factory"] !== STATE.mf && normalizeMFShortJS(d["Mini Factory"]) !== normalizeMFShortJS(STATE.mf)) return false;
       if (f4m !== "ALL" && d["4M Category"] !== f4m) return false;
       if (fRec !== "ALL" && d["Recoverable"] !== fRec) return false;
       return true;
@@ -5389,9 +5420,17 @@ export async function bootDashboardEngine(options: DailyMdEngineOptions = {}): P
   function draw4MSplitChart() {
     const box = document.getElementById("chart-4m-split");
     if (!box) return;
+    const userMfs = getUserMfs();
+    const userShifts = getUserShifts();
+    const isShiftScopedRole = CURRENT_USER?.role === "TEAM_LEADER" || CURRENT_USER?.role === "SHIFT_SUPERVISOR";
     const counts: Record<string, number> = { Man: 0, Machine: 0, Material: 0, Method: 0 };
     DEV_LIST.forEach(d => {
-      if (STATE.mf !== "ALL" && d["Mini Factory"] !== STATE.mf) return;
+      if (!userMfs.includes("ALL") && !mfListMatches(userMfs, d["Mini Factory"])) return;
+      if (isShiftScopedRole && !userShifts.includes("ALL")) {
+        const sh = String(d.Shift || "").trim().toUpperCase();
+        if (sh && sh !== "ALL" && !shiftListMatches(userShifts, sh)) return;
+      }
+      if (STATE.mf !== "ALL" && d["Mini Factory"] !== STATE.mf && normalizeMFShortJS(d["Mini Factory"]) !== normalizeMFShortJS(STATE.mf)) return;
       const c = d["4M Category"];
       if (counts[c] !== undefined) counts[c]++;
     });
@@ -5882,21 +5921,33 @@ export async function bootDashboardEngine(options: DailyMdEngineOptions = {}): P
       const el = document.getElementById(id) as HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement | null;
       if (el) el.value = v;
     };
-    setVal("m-shift", shiftVal || (CURRENT_USER?.assigned_shift && CURRENT_USER.assigned_shift !== "ALL" ? CURRENT_USER.assigned_shift : "ALL"));
+    const allowedShifts = getAllowedShiftsForEntry();
+    const shiftDefault = (shiftVal && allowedShifts.includes(shiftVal as any))
+      ? shiftVal
+      : (getUserShifts().includes("ALL") ? (STATE.tlShift || "ALL") : allowedShifts[0]);
+    setVal("m-shift", shiftDefault);
     setVal("m-entry-date", entryDateVal || STATE.tlDate || STATE.selectedDate || "");
   }
 
   function openNew4MModal(_key: string, _level: string, mf: string, part: string, name: string, shiftOpt = "", dateOpt = "") {
+    if (!canDoAction("A5")) return;
     const setVal = (id: string, v: string) => {
       const el = document.getElementById(id) as HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement | null;
       if (el) el.value = v;
     };
-    const effectiveMf = (CURRENT_USER && ["TEAM_LEADER", "PRODUCTION_COORDINATOR", "MF_MANAGER"].includes(CURRENT_USER.role) && CURRENT_USER.assigned_mf !== "ALL")
-      ? CURRENT_USER.assigned_mf
+    const userMfs = getUserMfs();
+    const isMfScoped = Boolean(
+      CURRENT_USER &&
+      ["TEAM_LEADER", "PRODUCTION_COORDINATOR", "MF_MANAGER", "SHIFT_SUPERVISOR"].includes(CURRENT_USER.role) &&
+      !userMfs.includes("ALL")
+    );
+    const effectiveMf = isMfScoped
+      ? (mfListMatches(userMfs, mf) ? mf : userMfs[0])
       : mf;
     const titleEl = document.getElementById("modal-4m-title");
     if (titleEl) titleEl.textContent = `Add New 4M Deviation & Escalation — ${effectiveMf}${shiftOpt && shiftOpt !== "ALL" ? ` (Shift ${shiftOpt})` : ""}`;
     setVal("m-entry-id", "");
+    setVal("m-report-date", norm4MDateISO(dateOpt || STATE.selectedDate || DATA?.meta?.default_ref_date || ""));
     setVal("m-mf", effectiveMf);
     const initPart = (part && part !== "ALL") ? part : "ALL";
     populate4MPartDropdown(effectiveMf, initPart);
@@ -5927,12 +5978,12 @@ export async function bootDashboardEngine(options: DailyMdEngineOptions = {}): P
   }
 
   function openTLCommon4MModal() {
-    const mf = (CURRENT_USER?.role === "TEAM_LEADER" && CURRENT_USER.assigned_mf !== "ALL")
-      ? CURRENT_USER.assigned_mf
+    const userMfs = getUserMfs();
+    const mf = !userMfs.includes("ALL")
+      ? (STATE.tlMf && STATE.tlMf !== "ALL" && mfListMatches(userMfs, STATE.tlMf) ? STATE.tlMf : userMfs[0])
       : (STATE.tlMf !== "ALL" ? STATE.tlMf : "MF1");
-    const shift = (CURRENT_USER?.role === "TEAM_LEADER" || CURRENT_USER?.role === "SHIFT_SUPERVISOR")
-      ? CURRENT_USER.assigned_shift
-      : (STATE.tlShift || "A");
+    const allowedShifts = getAllowedShiftsForEntry();
+    const shift = allowedShifts.includes(STATE.tlShift as any) ? STATE.tlShift : allowedShifts[0];
     openNew4MModal(`MF::${mf}::ALL`, "MF", mf, "ALL", "All Products (Common)", shift, STATE.tlDate || STATE.selectedDate || "");
   }
 
@@ -5948,6 +5999,13 @@ export async function bootDashboardEngine(options: DailyMdEngineOptions = {}): P
     const titleEl = document.getElementById("modal-4m-title");
     if (titleEl) titleEl.textContent = `Edit 4M Action & Escalation — ${mf}${existing.Shift && existing.Shift !== "ALL" ? ` (Shift ${existing.Shift})` : ""}`;
     setVal("m-entry-id", existing.Entry_ID);
+    setVal(
+      "m-report-date",
+      norm4MDateISO(existing["Report_Date"]) ||
+        norm4MDateISO(existing["Entry_Date"]) ||
+        norm4MDateISO(existing["Updated At"]) ||
+        norm4MDateISO(STATE.selectedDate || "")
+    );
     setVal("m-mf", mf);
     populate4MPartDropdown(mf, initPart);
     setVal("m-scope", initPart === "ALL" ? "ALL" : "PART");
@@ -6001,9 +6059,9 @@ export async function bootDashboardEngine(options: DailyMdEngineOptions = {}): P
       "Target Date": getVal("m-target"),
       Escalation: getVal("m-esc"),
       Status: getVal("m-status"),
-      Report_Date: STATE.selectedDate || getVal("m-entry-date") || STATE.tlDate || "",
+      Report_Date: norm4MDateISO(getVal("m-report-date")) || STATE.selectedDate || getVal("m-entry-date") || STATE.tlDate || "",
       Shift: getVal("m-shift") || "ALL",
-      Entry_Date: getVal("m-entry-date") || STATE.tlDate || STATE.selectedDate || "",
+      Entry_Date: getVal("m-entry-date") || norm4MDateISO(getVal("m-report-date")) || STATE.tlDate || STATE.selectedDate || "",
       MF_Manager_Remark: getVal("m-mfm-remark"),
       mf_manager_submit: Boolean(mfManagerSubmit),
     };
@@ -8235,11 +8293,15 @@ export async function bootDashboardEngine(options: DailyMdEngineOptions = {}): P
   function onTLFilterChange() {
     const selDate = document.getElementById("sel-tl-date") as HTMLSelectElement | null;
     const selMf = document.getElementById("sel-tl-mf") as HTMLSelectElement | null;
+    const userMfs = getUserMfs();
     if (selDate && selDate.value) STATE.tlDate = selDate.value;
-    if (CURRENT_USER?.role === "TEAM_LEADER") {
-      STATE.tlMf = CURRENT_USER.assigned_mf;
+    if (!userMfs.includes("ALL") && userMfs.length === 1) {
+      STATE.tlMf = userMfs[0];
     } else if (selMf) {
-      STATE.tlMf = selMf.value || "ALL";
+      const picked = selMf.value || "ALL";
+      STATE.tlMf = (!userMfs.includes("ALL") && picked !== "ALL" && !mfListMatches(userMfs, picked))
+        ? userMfs[0]
+        : picked;
     }
     setRoleBanner("tl-status-msg", "", "");
     renderTeamLeaderTab();
@@ -8251,8 +8313,9 @@ export async function bootDashboardEngine(options: DailyMdEngineOptions = {}): P
   }
 
   function setTLShift(shift: "A" | "B" | "C") {
-    if ((CURRENT_USER?.role === "TEAM_LEADER" || CURRENT_USER?.role === "SHIFT_SUPERVISOR") && CURRENT_USER.assigned_shift !== "ALL") {
-      shift = CURRENT_USER.assigned_shift as "A" | "B" | "C";
+    const allowedShifts = getAllowedShiftsForEntry();
+    if (!allowedShifts.includes(shift)) {
+      shift = allowedShifts[0];
     }
     STATE.tlShift = shift;
     (["A", "B", "C"] as const).forEach((s) => {
@@ -8361,21 +8424,43 @@ export async function bootDashboardEngine(options: DailyMdEngineOptions = {}): P
     const tb4m = document.getElementById("tb-tl-4m");
     if (!tb || !tbRoll) return;
 
-    // Enforce locked scope for Team Leader and Shift Supervisor
+    const userMfs = getUserMfs();
+    const allowedShifts = getAllowedShiftsForEntry();
+    const isGlobalMf = userMfs.includes("ALL");
+
+    if (!isGlobalMf && userMfs.length === 1) {
+      STATE.tlMf = userMfs[0];
+    } else if (!isGlobalMf && STATE.tlMf !== "ALL" && !mfListMatches(userMfs, STATE.tlMf)) {
+      STATE.tlMf = userMfs[0];
+    }
+    if (!allowedShifts.includes(STATE.tlShift)) {
+      STATE.tlShift = allowedShifts[0];
+    }
     if (CURRENT_USER?.role === "TEAM_LEADER") {
-      STATE.tlMf = CURRENT_USER.assigned_mf;
-      STATE.tlShift = CURRENT_USER.assigned_shift;
       STATE.tlName = CURRENT_USER.full_name;
-    } else if (CURRENT_USER?.role === "SHIFT_SUPERVISOR" && CURRENT_USER.assigned_shift !== "ALL") {
-      STATE.tlShift = CURRENT_USER.assigned_shift;
     }
 
     const selDate = document.getElementById("sel-tl-date") as HTMLSelectElement | null;
     if (selDate && STATE.tlDate) selDate.value = STATE.tlDate;
     const selMf = document.getElementById("sel-tl-mf") as HTMLSelectElement | null;
     if (selMf) {
-      selMf.value = STATE.tlMf || "ALL";
-      selMf.disabled = CURRENT_USER?.role === "TEAM_LEADER";
+      const mfsPool = ["MF1", "MF2", "MF3", "Machining"];
+      const availMfs = isGlobalMf ? mfsPool : mfsPool.filter((m) => mfListMatches(userMfs, m));
+      selMf.innerHTML = "";
+      if (isGlobalMf || availMfs.length > 1) {
+        const allO = document.createElement("option");
+        allO.value = "ALL";
+        allO.textContent = isGlobalMf ? "ALL Mini Factories" : `All Assigned (${availMfs.join(", ")})`;
+        selMf.appendChild(allO);
+      }
+      availMfs.forEach((m) => {
+        const o = document.createElement("option");
+        o.value = m;
+        o.textContent = m;
+        selMf.appendChild(o);
+      });
+      selMf.value = STATE.tlMf || (availMfs[0] || "ALL");
+      selMf.disabled = !isGlobalMf && availMfs.length <= 1;
     }
     const inpName = document.getElementById("inp-tl-name") as HTMLInputElement | null;
     if (inpName) {
@@ -8386,13 +8471,12 @@ export async function bootDashboardEngine(options: DailyMdEngineOptions = {}): P
       const btn = document.getElementById(`btn-tl-shift-${s}`) as HTMLButtonElement | null;
       if (!btn) return;
       btn.classList.toggle("active", s === STATE.tlShift);
-      const lockedShift = (CURRENT_USER?.role === "TEAM_LEADER" || CURRENT_USER?.role === "SHIFT_SUPERVISOR") && CURRENT_USER.assigned_shift !== "ALL";
-      btn.disabled = Boolean(lockedShift && s !== CURRENT_USER.assigned_shift);
+      btn.disabled = !allowedShifts.includes(s);
       btn.style.opacity = btn.disabled ? "0.4" : "1";
     });
 
     const q = ((document.getElementById("inp-tl-search") as HTMLInputElement | null)?.value || "").trim().toLowerCase();
-    const shift: "A" | "B" | "C" = STATE.tlShift || "A";
+    const shift: "A" | "B" | "C" = (STATE.tlShift === "A" || STATE.tlShift === "B" || STATE.tlShift === "C") ? STATE.tlShift : allowedShifts[0];
     const shiftKey = shift === "A" ? "shift_a" : shift === "B" ? "shift_b" : "shift_c";
 
     const allPlanRows: any[] = Array.isArray(DATA.planner_rows) ? DATA.planner_rows : [];
@@ -9080,7 +9164,7 @@ export async function bootDashboardEngine(options: DailyMdEngineOptions = {}): P
         <td><input type="password" class="inline-txt-inp" id="usr-reset-pw-${idx}" placeholder="New password (min 6)" autocomplete="new-password" /></td>
         <td class="center" style="white-space:nowrap;">
           <button class="btn-xs" style="background:var(--blue);color:#fff;border-color:var(--blue);" onclick="resetUserPasswordFromRow('${escHtml(u.user_id)}',${idx})">Reset PW</button>
-          ${!isMe ? `<button class="btn-xs" style="margin-left:4px;" onclick="toggleUserActiveFromRow('${escHtml(u.user_id)}',${isActive ? "false" : "true"})">${isActive ? "Disable" : "Enable"}</button>` : ""}
+          ${!isMe ? `<button class="btn-xs" style="margin-left:4px;" onclick="toggleUserActiveFromRow('${escHtml(u.user_id)}',${isActive ? "false" : "true"})">${isActive ? "Disable" : "Enable"}</button>` : `<span style="font-size:10px;color:var(--text-muted);margin-left:6px;">Role/Scope Locked</span>`}
         </td>
       </tr>`;
     }).join("");
@@ -9183,19 +9267,65 @@ export async function bootDashboardEngine(options: DailyMdEngineOptions = {}): P
   // ============================================================================
   function enforceRoleDefaultFilters(user: any) {
     if (!user) return;
-    if (user.role === "TEAM_LEADER") {
-      STATE.tlMf = user.assigned_mf;
-      STATE.tlShift = user.assigned_shift;
-      STATE.tlName = user.full_name;
-    } else if (user.role === "SHIFT_SUPERVISOR") {
-      STATE.tlShift = user.assigned_shift;
-    } else if (user.role === "PRODUCTION_COORDINATOR" || user.role === "MF_MANAGER") {
-      STATE.mf = user.assigned_mf;
-      STATE.plannerMf = user.assigned_mf;
-      STATE.tlMf = user.assigned_mf;
+    const userMfs = getUserMfs(user);
+    const allowedShifts = getAllowedShiftsForEntry(user);
+    if (!userMfs.includes("ALL")) {
+      const singleOrFirstMf = userMfs[0] || "MF1";
+      STATE.tlMf = singleOrFirstMf;
+      STATE.plannerMf = singleOrFirstMf;
+      STATE.mf = userMfs.length === 1 ? singleOrFirstMf : "ALL";
       const selMf = document.getElementById("sel-mf") as HTMLSelectElement | null;
-      if (selMf) selMf.value = user.assigned_mf;
+      if (selMf) selMf.value = STATE.mf;
     }
+    if (user.role === "TEAM_LEADER" || user.role === "SHIFT_SUPERVISOR") {
+      STATE.tlShift = allowedShifts.includes(STATE.tlShift) ? STATE.tlShift : allowedShifts[0];
+    }
+    if (user.role === "TEAM_LEADER") {
+      STATE.tlName = user.full_name;
+    }
+  }
+
+  function renderDynamicNavigation(user: any) {
+    const nav = document.getElementById("main-nav-tabs");
+    if (!nav) return;
+    nav.innerHTML = "";
+    const rmpmSubHtml = `
+      <button type="button" class="subtab-btn ${STATE.rmpmSubtab === "other" ? "" : "active"}" id="btn-sub-crit" onclick="switchRMPMSubtab('crit', this)">4A. Critical RMPM</button>
+      <button type="button" class="subtab-btn ${STATE.rmpmSubtab === "other" ? "active" : ""}" id="btn-sub-other" onclick="switchRMPMSubtab('other', this)">4B. Other, Solean &amp; Hyundai</button>
+    `;
+
+    DAILY_MD_TAB_DEFS.forEach((def) => {
+      const access = getViewAccess(user, def.id);
+      if (access === "N") {
+        return;
+      }
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "tab-btn";
+      btn.setAttribute("data-tab", def.id);
+      if (def.id === STATE.activeTab) btn.classList.add("active");
+      btn.textContent = def.label;
+      if (access === "R") {
+        const tag = document.createElement("span");
+        tag.className = "tab-ro-tag";
+        tag.textContent = "R";
+        tag.title =
+          def.id === "data-hub" && user.role === "PRODUCTION_COORDINATOR"
+            ? "Own-MF Attendance Manage / Read-Only Catalog"
+            : "Read-Only View";
+        btn.appendChild(tag);
+      }
+      btn.addEventListener("click", () => switchTab(def.id, btn));
+      nav.appendChild(btn);
+
+      if (def.hasRmpmSubtabs) {
+        const subWrap = document.createElement("div");
+        subWrap.className = `inline-subtabs${STATE.activeTab === "rmpm" ? " visible" : ""}`;
+        subWrap.id = "rmpm-inline-subtabs";
+        subWrap.innerHTML = rmpmSubHtml;
+        nav.appendChild(subWrap);
+      }
+    });
   }
 
   function applyRoleAccessUI(user: any) {
@@ -9241,34 +9371,72 @@ export async function bootDashboardEngine(options: DailyMdEngineOptions = {}): P
       }
     });
 
-    document.querySelectorAll(".tab-btn[data-tab]").forEach((btn) => {
-      const tabId = btn.getAttribute("data-tab") || "";
-      const access = getViewAccess(user, tabId);
-      const el = btn as HTMLElement;
-      el.style.display = access !== "N" ? "" : "none";
-      const oldTag = el.querySelector(".tab-ro-tag");
-      if (oldTag) oldTag.remove();
-      const showRoTag = access === "R" && !(tabId === "data-hub" && user.role === "PRODUCTION_COORDINATOR");
-      if (showRoTag) {
-        const tag = document.createElement("span");
-        tag.className = "tab-ro-tag";
-        tag.textContent = "R";
-        tag.title = "Read-Only View";
-        el.appendChild(tag);
-      }
+    // Dynamically render ONLY permitted tabs in navigation and lock out hidden panes
+    renderDynamicNavigation(user);
+    document.querySelectorAll(".view-pane").forEach((p) => {
+      const paneEl = p as HTMLElement;
+      const paneTab = paneEl.id.replace(/^view-/, "");
+      const permitted = getViewAccess(user, paneTab) !== "N";
+      paneEl.hidden = !permitted;
     });
 
     enforceRoleDefaultFilters(user);
     onNewUserRoleChange();
 
-    let defaultTab = "daily-exec";
-    if (!hasExec) defaultTab = allowedTabs.includes("team-leader") ? "team-leader" : (allowedTabs[0] || "parts");
-    else if (user.role === "PRODUCTION_PLANNER") defaultTab = "data-hub";
-    else if (isSup || user.role === "PRODUCTION_COORDINATOR" || user.role === "MF_MANAGER") defaultTab = "workflow";
+    const requestedTab = options.initialTab && allowedTabs.includes(options.initialTab)
+      ? options.initialTab
+      : "";
+    let defaultTab = requestedTab || "daily-exec";
+    if (!requestedTab) {
+      if (!hasExec) defaultTab = allowedTabs.includes("team-leader") ? "team-leader" : (allowedTabs[0] || "parts");
+      else if (user.role === "PRODUCTION_PLANNER") defaultTab = "data-hub";
+      else if (isSup || user.role === "PRODUCTION_COORDINATOR" || user.role === "MF_MANAGER") defaultTab = "workflow";
+    }
     switchTab(defaultTab, null);
   }
 
   const AUTH_PASSWORD_REQUIRED = false;
+  let LAST_PERM_SIG = "";
+  let LAST_PERM_CHECK_MS = 0;
+
+  function buildPermissionSignature(u: any): string {
+    return JSON.stringify({
+      r: u?.role || "",
+      mf: u?.assigned_mf || "",
+      mfs: u?.assigned_mfs || [],
+      sh: u?.assigned_shift || "",
+      shs: u?.assigned_shifts || [],
+      t: u?.server_tabs || {},
+    });
+  }
+
+  async function syncPermissionsFromServer(reapplyOnChange = false): Promise<any | null> {
+    try {
+      const res = await apiFetch("/api/me_permissions");
+      if (!res.ok) return null;
+      const j = await res.json().catch(() => null);
+      if (!j?.plant_user) return null;
+      const nextUser = {
+        ...j.plant_user,
+        server_tabs: j.tabs || undefined,
+      };
+      const nextSig = buildPermissionSignature(nextUser);
+      LAST_PERM_CHECK_MS = Date.now();
+      if (reapplyOnChange && LAST_PERM_SIG && nextSig !== LAST_PERM_SIG) {
+        LAST_PERM_SIG = nextSig;
+        applyRoleAccessUI(nextUser);
+        await loadAllDataFromServer();
+        if (canDoAction("A10", nextUser)) {
+          await loadUsersDirectory();
+        }
+      } else {
+        LAST_PERM_SIG = nextSig;
+      }
+      return nextUser;
+    } catch {
+      return null;
+    }
+  }
 
   async function initCockpitSsoSession() {
     const misRole = resolveMisRoleFromOption(options.role);
@@ -9278,23 +9446,15 @@ export async function bootDashboardEngine(options: DailyMdEngineOptions = {}): P
       full_name: options.fullName || options.username || "Cockpit User",
       role: misRole,
       role_label: MIS_ROLE_LABELS[misRole] || misRole,
-      assigned_mf: normalizeAssignedMfOption(options.miniFactory),
-      assigned_shift: normalizeShiftOption(options.shift),
+      assigned_mf: normalizeAssignedMfOption(options.miniFactory, options.miniFactories),
+      assigned_mfs: normalizeDailyMdMfList(options.miniFactory, options.miniFactories),
+      assigned_shift: normalizeShiftOption(options.shift, options.shifts),
+      assigned_shifts: normalizeDailyMdShiftList(options.shift, options.shifts),
       is_active: true,
     };
 
-    let resolvedUser = fallbackUser;
-    try {
-      const res = await apiFetch("/api/me_permissions");
-      if (res.ok) {
-        const j = await res.json().catch(() => null);
-        if (j?.plant_user) {
-          resolvedUser = j.plant_user;
-        }
-      }
-    } catch {
-      /* fallback to Cockpit options */
-    }
+    const resolvedUser = (await syncPermissionsFromServer(false)) || fallbackUser;
+    if (!LAST_PERM_SIG) LAST_PERM_SIG = buildPermissionSignature(resolvedUser);
 
     applyRoleAccessUI(resolvedUser);
     await loadAllDataFromServer();
@@ -9334,20 +9494,56 @@ export async function bootDashboardEngine(options: DailyMdEngineOptions = {}): P
     return "";
   }
 
-  function getV40Product4MDevs(mfName: string, partNo: string, prodKey: string, refDate: string, statusMode = "OPEN") {
-    const normMf = drNormMFName(mfName);
+  function setDailyReport4MDateScope(val: string) {
+    STATE.dr4MDateOnly = val !== "ALL_DATES";
+    const sel = document.getElementById("sel-dr-4m-date-scope") as HTMLSelectElement | null;
+    if (sel) sel.value = STATE.dr4MDateOnly ? "DAY_ONLY" : "ALL_DATES";
+    renderDailyReportTab();
+  }
+
+  function matchesV40StatusMode(d: any, statusMode: string): boolean {
+    const st = String(d?.["Status"] || "Open").trim().toLowerCase();
+    if (statusMode === "OPEN" && (st === "closed" || st === "resolved")) return false;
+    if (statusMode === "CLOSED" && st !== "closed" && st !== "resolved") return false;
+    return true;
+  }
+
+  function getV40MFLevel4MDevs(mfNormName: string, refDateIso: string, statusMode = "OPEN", strictDateOnly = true) {
     return (DEV_LIST || []).filter((d: any) => {
-      const dm = drNormMFName(d["Mini Factory"]);
-      const dPart = String(d["Product Number"] || "").trim();
-      const dKey = String(d["Key"] || "").trim();
-      const matchPart = (partNo && dPart === partNo) || (prodKey && dKey === prodKey) || (dPart === "ALL" && dm === normMf);
-      if (!matchPart) return false;
-      const st = String(d["Status"] || "Open").trim().toLowerCase();
-      if (statusMode === "OPEN" && (st === "closed" || st === "resolved")) return false;
-      if (statusMode === "CLOSED" && st !== "closed" && st !== "resolved") return false;
-      const rDate = String(d["Report_Date"] || d["Entry_Date"] || "").slice(0, 10);
-      if (rDate && refDate && rDate > refDate) return false;
+      if (drNormMFName(d["Mini Factory"]) !== mfNormName) return false;
+      const pNo = String(d["Product Number"] || "").trim();
+      if (!(!pNo || pNo === "ALL" || String(d["Level"] || "").toUpperCase() === "MF")) return false;
+      if (!matchesV40StatusMode(d, statusMode)) return false;
+      if (strictDateOnly && refDateIso) {
+        return is4MForSelectedDate(d, refDateIso);
+      }
       return true;
+    });
+  }
+
+  function getV40Product4MDevs(mfName: string, partNo: string, prodKey: string, refDate: string, statusMode = "OPEN", strictDateOnly = true) {
+    const normMf = drNormMFName(mfName);
+    const pClean = String(partNo || "").trim();
+    const allMatch = (DEV_LIST || []).filter((d: any) => {
+      if (!matchesV40StatusMode(d, statusMode)) return false;
+      const matchesPart =
+        (prodKey && d["Key"] === prodKey) ||
+        (drNormMFName(d["Mini Factory"]) === normMf &&
+          String(d["Product Number"] || "").trim() === pClean &&
+          pClean !== "" &&
+          pClean !== "ALL");
+      if (!matchesPart) return false;
+      if (strictDateOnly && refDate) {
+        return is4MForSelectedDate(d, refDate);
+      }
+      return true;
+    });
+    if (!allMatch.length) return [];
+    return [...allMatch].sort((a: any, b: any) => {
+      const am = is4MForSelectedDate(a, refDate) ? 1 : 0;
+      const bm = is4MForSelectedDate(b, refDate) ? 1 : 0;
+      if (bm !== am) return bm - am;
+      return String(b["Updated At"] || "").localeCompare(String(a["Updated At"] || ""));
     });
   }
 
@@ -9442,12 +9638,15 @@ export async function bootDashboardEngine(options: DailyMdEngineOptions = {}): P
       if (STATE.mf !== "ALL" && drNormMFName(STATE.mf) !== m) return;
       mfBuckets[m] = {
         key: `DR::${selDate}::${m}`,
+        date: selDate,
         mf: m,
         raw_mf: m,
         is_mach: m === "Machining",
         dmy,
         day_p_q: 0, day_a_q: 0, mtd_p_q: 0, mtd_a_q: 0,
         day_p_v: 0, day_a_v: 0, mtd_p_v: 0, mtd_a_v: 0,
+        mf_devs: getV40MFLevel4MDevs(m, selDate, statusMode, STATE.dr4MDateOnly),
+        prod_dev_count: 0,
         open_4m: 0,
         items: [] as any[],
       };
@@ -9459,18 +9658,21 @@ export async function bootDashboardEngine(options: DailyMdEngineOptions = {}): P
         if (STATE.mf !== "ALL" && drNormMFName(STATE.mf) !== m) return;
         mfBuckets[m] = {
           key: `DR::${selDate}::${m}`,
+          date: selDate,
           mf: m,
           raw_mf: p.mf || m,
           is_mach: isMachiningMF(m),
           dmy,
           day_p_q: 0, day_a_q: 0, mtd_p_q: 0, mtd_a_q: 0,
           day_p_v: 0, day_a_v: 0, mtd_p_v: 0, mtd_a_v: 0,
+          mf_devs: getV40MFLevel4MDevs(m, selDate, statusMode, STATE.dr4MDateOnly),
+          prod_dev_count: 0,
           open_4m: 0,
           items: [] as any[],
         };
       }
       const b = mfBuckets[m];
-      const devs = getV40Product4MDevs(m, p.part, p.key, selDate, statusMode);
+      const devs = getV40Product4MDevs(m, p.part, p.key, selDate, statusMode, STATE.dr4MDateOnly);
       const devTxt = devs.map((d: any) => `${d["4M Category"] || ""} ${d["Issues"] || ""} ${d["Action Taken"] || ""}`).join(" ");
       if (q) {
         const hay = `${m} ${p.part} ${p.name} ${p.line || ""} ${devTxt}`.toLowerCase();
@@ -9489,6 +9691,7 @@ export async function bootDashboardEngine(options: DailyMdEngineOptions = {}): P
       const hasAct = dpq > 0 || daq !== 0 || mpq > 0 || maq !== 0;
       const dayDelta = isVal && !b.is_mach ? (daq - dpq) * pr : (daq - dpq);
       if ((!STATE.drActiveOnly || hasAct) && (!STATE.drNegOnly || dayDelta < -0.001)) {
+        b.prod_dev_count += devs.length;
         b.items.push({
           key: p.key,
           part: p.part,
@@ -9502,30 +9705,25 @@ export async function bootDashboardEngine(options: DailyMdEngineOptions = {}): P
     });
 
     const blocks = Object.values(mfBuckets).map((b: any) => {
-      const mfDevs = (DEV_LIST || []).filter((d: any) => {
-        if (drNormMFName(d["Mini Factory"]) !== b.mf) return false;
-        const st = String(d["Status"] || "Open").trim().toLowerCase();
-        if (statusMode === "OPEN" && (st === "closed" || st === "resolved")) return false;
-        if (statusMode === "CLOSED" && st !== "closed" && st !== "resolved") return false;
-        return true;
-      });
-      b.open_4m = mfDevs.length;
+      b.open_4m = (b.mf_devs?.length || 0) + (b.prod_dev_count || 0);
       return b;
     });
 
     const tot = {
       day_p_q: 0, day_a_q: 0, mtd_p_q: 0, mtd_a_q: 0,
       day_p_v: 0, day_a_v: 0, mtd_p_v: 0, mtd_a_v: 0,
-      open_4m: 0,
+      mf_4m: 0, prod_4m: 0, open_4m: 0,
     };
     blocks.forEach((b: any) => {
       tot.day_p_q += b.day_p_q; tot.day_a_q += b.day_a_q;
       tot.mtd_p_q += b.mtd_p_q; tot.mtd_a_q += b.mtd_a_q;
       tot.day_p_v += b.day_p_v; tot.day_a_v += b.day_a_v;
       tot.mtd_p_v += b.mtd_p_v; tot.mtd_a_v += b.mtd_a_v;
+      tot.mf_4m += (b.mf_devs?.length || 0);
+      tot.prod_4m += (b.prod_dev_count || 0);
       tot.open_4m += b.open_4m;
     });
-    return { dmy, selDate, blocks, tot };
+    return { dmy, selDate, statusMode, blocks, tot };
   }
 
   function renderDailyReportTab() {
@@ -9541,7 +9739,7 @@ export async function bootDashboardEngine(options: DailyMdEngineOptions = {}): P
       return;
     }
 
-    const { dmy, blocks, tot } = buildDailyReportData();
+    const { dmy, statusMode, blocks, tot } = buildDailyReportData();
     const isVal = STATE.drUnit === "VAL";
     const fmtM = (v: number) => (isVal ? fmtVal(v) : fmtQty(v));
 
@@ -9555,6 +9753,8 @@ export async function bootDashboardEngine(options: DailyMdEngineOptions = {}): P
       const ma = isVal ? tot.mtd_a_v : tot.mtd_a_q;
       const md = ma - mp;
       const mAch = mp > 0 ? (ma / mp) * 100 : (ma > 0 ? 100 : 0);
+      const fLbl = statusMode === "CLOSED" ? "Closed" : (statusMode === "ALL" ? "All" : "Open");
+      const scopePillLbl = STATE.dr4MDateOnly ? `${fLbl} • Day Only` : `${fLbl} • All Dates`;
       kpiRow.innerHTML = `
         <div class="dr-kpi-card" style="border-left-color:#1d4ed8;">
           <div class="dr-kpi-lbl">Day Actual (${escHtml(dmy)})</div>
@@ -9577,9 +9777,9 @@ export async function bootDashboardEngine(options: DailyMdEngineOptions = {}): P
           <div class="dr-kpi-sub">Cumulative through ${escHtml(dmy)}</div>
         </div>
         <div class="dr-kpi-card" style="border-left-color:#d97706;">
-          <div class="dr-kpi-lbl">4M Deviations</div>
-          <div class="dr-kpi-val">${tot.open_4m}</div>
-          <div class="dr-kpi-sub">Filtered 4M items</div>
+          <div class="dr-kpi-lbl">4M Deviations <span id="dr-kpi-4m-filter-pill" class="pill amber" style="margin-left:4px;">${escHtml(scopePillLbl)}</span></div>
+          <div class="dr-kpi-val" id="dr-kpi-4m-main">${tot.open_4m} Issue${tot.open_4m === 1 ? "" : "s"}</div>
+          <div class="dr-kpi-sub" id="dr-kpi-4m-split">MF: ${tot.mf_4m} • Product: ${tot.prod_4m}</div>
         </div>
       `;
     }
@@ -9624,6 +9824,35 @@ export async function bootDashboardEngine(options: DailyMdEngineOptions = {}): P
       `;
 
       if (isOpen) {
+        const mfKey = escHtml(`MF::${b.raw_mf || b.mf}::ALL`).replace(/'/g, "\\'");
+        const mfEscJs = escHtml(b.raw_mf || b.mf).replace(/'/g, "\\'");
+        const bDateEsc = escHtml(b.date || "").replace(/'/g, "\\'");
+        let mf4mRowsHtml = "";
+        if (!b.mf_devs || b.mf_devs.length === 0) {
+          const emptyMsg = STATE.dr4MDateOnly
+            ? `No MiniFactory-level 4M deviations logged for ${escHtml(b.dmy)}.`
+            : "No MiniFactory-level (Common) 4M deviations under current status filter.";
+          mf4mRowsHtml = `<tr><td colspan="8" class="center" style="padding:8px;color:var(--text-muted);">${emptyMsg}</td></tr>`;
+        } else {
+          mf4mRowsHtml = b.mf_devs.map((dev: any) => {
+            const dSt = String(dev["Status"] || "Open");
+            const stCls = isOpen4MStatus(dev) ? "amber" : "green";
+            const dEntryEsc = escHtml(dev.Entry_ID || "").replace(/'/g, "\\'");
+            return `
+              <tr>
+                <td class="center"><span class="m4-badge m4-${escHtml(dev["4M Category"] || "Machine")}">${escHtml(dev["4M Category"] || "--")}</span></td>
+                <td class="wrap-cell">${escHtml(dev["Issues"] || "--")}</td>
+                <td class="wrap-cell">${escHtml(dev["Action Taken"] || "--")}</td>
+                <td>${escHtml(dev["Responsible"] || "--")}</td>
+                <td style="white-space:nowrap;">${escHtml(dev["Target Date"] || "--")}</td>
+                <td class="center">${escHtml(dev["Escalation"] || "None")}</td>
+                <td class="center"><span class="pill ${stCls}">${escHtml(dSt)}</span></td>
+                <td class="center">${canAdd4M ? `<button type="button" class="btn-edit" onclick="event.stopPropagation();openEdit4MModal('${dEntryEsc}')">Edit</button>` : "--"}</td>
+              </tr>
+            `;
+          }).join("");
+        }
+
         const inner = b.items.length
           ? b.items.map((it: any) => {
               const idp = isVal ? it.dpv : it.dpq;
@@ -9640,6 +9869,11 @@ export async function bootDashboardEngine(options: DailyMdEngineOptions = {}): P
               const mfEsc = escHtml(b.raw_mf || b.mf).replace(/'/g, "\\'");
               const pNoEsc = escHtml(it.part).replace(/'/g, "\\'");
               const pNmEsc = escHtml(it.name).replace(/'/g, "\\'");
+              const btn4mHtml = canAdd4M
+                ? (firstDev
+                    ? `<button type="button" class="btn-edit" onclick="event.stopPropagation();openEdit4MModal('${escHtml(firstDev.Entry_ID || "").replace(/'/g, "\\'")}')">Edit</button> <button type="button" class="btn-log" onclick="event.stopPropagation();openNew4MModal('${pkEsc}','PART','${mfEsc}','${pNoEsc}','${pNmEsc}','','${bDateEsc}')">+4M</button>`
+                    : `<button type="button" class="btn-log" onclick="event.stopPropagation();openNew4MModal('${pkEsc}','PART','${mfEsc}','${pNoEsc}','${pNmEsc}','','${bDateEsc}')">+4M</button>`)
+                : "--";
               return `
                 <tr>
                   <td style="font-weight:800;color:var(--blue);white-space:nowrap;">${escHtml(it.part)}</td>
@@ -9651,7 +9885,7 @@ export async function bootDashboardEngine(options: DailyMdEngineOptions = {}): P
                   <td class="num" style="font-weight:700;">${hideV ? "--" : fmtM(ima)}</td>
                   <td class="num" style="color:${imd < 0 ? "var(--red)" : "var(--green)"};font-weight:800;">${hideV ? "--" : ((imd >= 0 ? "+" : "") + fmtM(imd))}</td>
                   <td class="wrap-cell" style="min-width:180px;">${devHtml}</td>
-                  <td class="center">${canAdd4M ? `<button type="button" class="btn-log" onclick="event.stopPropagation();openNew4MModal('${pkEsc}','PART','${mfEsc}','${pNoEsc}','${pNmEsc}')">+4M</button>` : "--"}</td>
+                  <td class="center" style="white-space:nowrap;">${btn4mHtml}</td>
                 </tr>
               `;
             }).join("")
@@ -9661,6 +9895,22 @@ export async function bootDashboardEngine(options: DailyMdEngineOptions = {}): P
           <tr class="dr-drill-wrap">
             <td colspan="11">
               <div class="dr-drill-inner">
+                <div class="dr-mf-4m-box">
+                  <div class="dr-drill-sec-hdr">
+                    <span>📌 ${escHtml(b.mf)} — MiniFactory Overall 4M Deviations (${STATE.dr4MDateOnly ? escHtml(b.dmy) + " • " : ""}${b.mf_devs.length})</span>
+                    ${canAdd4M ? `<button type="button" class="btn-log" onclick="event.stopPropagation();openNew4MModal('${mfKey}','MF','${mfEscJs}','ALL','Mini Factory Summary','','${bDateEsc}')">+ Add MF 4M</button>` : ""}
+                  </div>
+                  <div class="dr-tbl-wrap">
+                    <table class="data-grid">
+                      <thead>
+                        <tr>
+                          <th class="center">4M</th><th>Issues</th><th>Action Taken</th><th>Responsible</th><th>Target Date</th><th class="center">Escalation</th><th class="center">Status</th><th class="center">Action</th>
+                        </tr>
+                      </thead>
+                      <tbody>${mf4mRowsHtml}</tbody>
+                    </table>
+                  </div>
+                </div>
                 <div class="dr-drill-sec-hdr">
                   <span>${escHtml(b.mf)} — Product-Level Recap (${escHtml(b.dmy)})</span>
                   <span class="pill blue">${b.items.length} Products</span>
@@ -10942,6 +11192,7 @@ export async function bootDashboardEngine(options: DailyMdEngineOptions = {}): P
     save4MModal,
     delete4MModal,
     setDailyReportSubView,
+    setDailyReport4MDateScope,
     setDailyReportUnit,
     toggleDailyReportActiveOnly,
     toggleDailyReportNegOnly,
@@ -11159,11 +11410,12 @@ export async function bootDashboardEngine(options: DailyMdEngineOptions = {}): P
       const isAct = d.id === DATA_HUB_STATE.activeId;
       const safeId = String(d.id || "").replace(/'/g, "\\'");
       const upd = d.modified ? String(d.modified).slice(0, 10) : "Not uploaded";
+      const canEdit = Boolean(d.canEdit);
       return `
         <button type="button" class="dh-ds-card ${isAct ? "active" : ""}" onclick="selectDataHubDataset('${safeId}')">
           <div class="dh-ds-top">
             <span class="dh-ds-code">${escHtml(d.code)}</span>
-            <span class="dh-ds-perm edit">Authorized</span>
+            <span class="dh-ds-perm ${canEdit ? "edit" : "view"}">${canEdit ? "Authorized" : "View Only"}</span>
           </div>
           <div class="dh-ds-title">${escHtml(d.title)}</div>
           <div class="dh-ds-file">${escHtml(d.fileName)}</div>
@@ -11211,9 +11463,18 @@ export async function bootDashboardEngine(options: DailyMdEngineOptions = {}): P
       const uploadBtn = document.getElementById("dh-btn-upload") as HTMLButtonElement | null;
       const addBtn = document.getElementById("dh-btn-add-row") as HTMLButtonElement | null;
       const saveBtn = document.getElementById("dh-btn-save") as HTMLButtonElement | null;
-      if (uploadBtn) uploadBtn.disabled = !DATA_HUB_STATE.canEdit;
-      if (addBtn) addBtn.disabled = !DATA_HUB_STATE.canEdit;
-      if (saveBtn) saveBtn.disabled = !DATA_HUB_STATE.canEdit;
+      if (uploadBtn) {
+        uploadBtn.disabled = !DATA_HUB_STATE.canEdit;
+        uploadBtn.style.display = DATA_HUB_STATE.canEdit ? "" : "none";
+      }
+      if (addBtn) {
+        addBtn.disabled = !DATA_HUB_STATE.canEdit;
+        addBtn.style.display = DATA_HUB_STATE.canEdit ? "" : "none";
+      }
+      if (saveBtn) {
+        saveBtn.disabled = !DATA_HUB_STATE.canEdit;
+        saveBtn.style.display = DATA_HUB_STATE.canEdit ? "" : "none";
+      }
 
       // Sheet tabs (CRM / RMPM)
       const shWrap = document.getElementById("dh-sheet-tabs");
@@ -11884,11 +12145,19 @@ export async function bootDashboardEngine(options: DailyMdEngineOptions = {}): P
   };
   window.addEventListener("resize", onWindowResize);
 
+  const onWindowFocusPermSync = () => {
+    if (Date.now() - LAST_PERM_CHECK_MS >= 15000) {
+      void syncPermissionsFromServer(true);
+    }
+  };
+  window.addEventListener("focus", onWindowFocusPermSync);
+
   await initCockpitSsoSession();
 
   return () => {
     document.removeEventListener("click", onGlobalClick);
     document.removeEventListener("keydown", onGlobalKeydown);
     window.removeEventListener("resize", onWindowResize);
+    window.removeEventListener("focus", onWindowFocusPermSync);
   };
 }

@@ -1229,7 +1229,7 @@ class Phase8RealShapedUsersProtectionTests(TestCase):
             )
             self.assertEqual(res_c.status_code, 201, res_c.content.decode())
             mod_roles = get_field(res_c.json()['data'], 'module_roles', 'moduleRoles')
-            expected_mf = 'ALL' if role_val in ('data_admin', 'plant_head', 'operation_head', 'production_planner', 'shift_supervisor') else 'MF2'
+            expected_mf = 'ALL' if role_val in ('data_admin', 'plant_head', 'operation_head', 'production_planner') else 'MF2'
             expected_shift = 'B' if role_val in ('shift_supervisor', 'team_leader') else 'ALL'
             self.assertTrue(
                 any(
@@ -1263,10 +1263,15 @@ class Phase8RealShapedUsersProtectionTests(TestCase):
         )
         self.assertEqual(res_bad_shift.status_code, 400)
 
-        # Reassign tl_user -> shift_supervisor (plant-wide MF='ALL', shift='C')
+        # Reassign tl_user -> shift_supervisor with multi-MF + shift='C'
         res_assign = self.client.post(
             f'/api/v1/auth/superadmin/users/{tl_user.id}/assign-module-role/',
-            data={'module_code': 'daily_md', 'role_name': 'shift_supervisor', 'mini_factory': 'M/C', 'shift': 'C'},
+            data={
+                'module_code': 'daily_md',
+                'role_name': 'shift_supervisor',
+                'mini_factories': ['MF1', 'M/C'],
+                'shift': 'C',
+            },
             format='json',
         )
         self.assertEqual(res_assign.status_code, 200)
@@ -1275,24 +1280,58 @@ class Phase8RealShapedUsersProtectionTests(TestCase):
             any(
                 get_field(r, 'module_code', 'moduleCode') == 'daily_md'
                 and get_field(r, 'role_name', 'roleName') == 'shift_supervisor'
-                and get_field(r, 'mini_factory', 'miniFactory') == 'ALL'
+                and get_field(r, 'mini_factory', 'miniFactory') == 'MF1,M/C'
+                and get_field(r, 'mini_factories', 'miniFactories') == ['MF1', 'M/C']
                 and get_field(r, 'shift', 'shift') == 'C'
                 for r in assign_roles
             )
         )
 
-        # PATCH only shift via user partial_update
-        res_patch = self.client.patch(
+        # Team Leader with MF1 + All Shifts ('ALL') and multiple shifts (['A', 'B'])
+        res_tl_all = self.client.patch(
             f'/api/v1/auth/superadmin/users/{tl_user.id}/',
-            data={'daily_md_shift': 'A'},
+            data={'daily_md_mf': 'MF1', 'daily_md_shift': 'ALL'},
             format='json',
         )
-        self.assertEqual(res_patch.status_code, 200)
+        self.assertEqual(res_tl_all.status_code, 200)
         tl_user.refresh_from_db()
         _refresh, access = issue_tokens_for_user(tl_user)
         self.assertEqual(access['daily_md_role'], 'shift_supervisor')
-        self.assertEqual(access['daily_md_mf'], 'ALL')
-        self.assertEqual(access['daily_md_shift'], 'A')
+        self.assertEqual(access['daily_md_mf'], 'MF1')
+        self.assertEqual(access['daily_md_mfs'], ['MF1'])
+        self.assertEqual(access['daily_md_shift'], 'ALL')
+        self.assertEqual(access['daily_md_shifts'], ['ALL'])
+
+        res_multi_shift = self.client.patch(
+            f'/api/v1/auth/superadmin/users/{tl_user.id}/',
+            data={'daily_md_shifts': ['A', 'B']},
+            format='json',
+        )
+        self.assertEqual(res_multi_shift.status_code, 200)
+        tl_user.refresh_from_db()
+        _r2, access2 = issue_tokens_for_user(tl_user)
+        self.assertEqual(access2['daily_md_shift'], 'A,B')
+        self.assertEqual(access2['daily_md_shifts'], ['A', 'B'])
+
+        # Users cannot modify their own role or MF/shift assignments (403)
+        res_self_role = self.client.post(
+            f'/api/v1/auth/superadmin/users/{self.superadmin.id}/assign-module-role/',
+            data={'module_code': 'daily_md', 'role_name': 'team_leader', 'mini_factory': 'MF1', 'shift': 'A'},
+            format='json',
+        )
+        self.assertEqual(res_self_role.status_code, 403)
+        res_self_patch = self.client.patch(
+            f'/api/v1/auth/superadmin/users/{self.superadmin.id}/',
+            data={'daily_md_role': 'team_leader'},
+            format='json',
+        )
+        self.assertEqual(res_self_patch.status_code, 403)
+        res_self_mf = self.client.post(
+            f'/api/v1/auth/superadmin/users/{self.superadmin.id}/change-mini-factory/',
+            data={'mini_factory': 'MF2'},
+            format='json',
+        )
+        self.assertEqual(res_self_mf.status_code, 403)
 
         res_sum = self.client.get('/api/v1/auth/superadmin/summary/')
         self.assertEqual(res_sum.status_code, 200)

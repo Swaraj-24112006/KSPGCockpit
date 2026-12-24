@@ -3084,6 +3084,14 @@ textarea.f-inp { min-height: 56px; resize: vertical; }
   color: var(--text-main);
   margin-bottom: 6px;
 }
+.daily-md-root .dr-mf-4m-box {
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--orange);
+  border-radius: 6px;
+  padding: 8px 10px;
+  margin-bottom: 10px;
+}
 .daily-md-root .dr-subnav {
   display: inline-flex;
   align-items: center;

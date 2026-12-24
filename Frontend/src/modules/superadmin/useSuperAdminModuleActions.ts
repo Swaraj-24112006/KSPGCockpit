@@ -34,7 +34,25 @@ export function useSuperAdminModuleActions(s: SuperAdminState) {
     if (!selectedUser || savingRoleAssign) return;
     setSavingRoleAssign(true);
     try {
-      const res = await superAdminApi.assignModuleRole(selectedUser.id, moduleAssignForm);
+      const payload: {
+        module_code: string;
+        role_name: string;
+        mini_factory?: string;
+        mini_factories?: string[];
+        shift?: string;
+        shifts?: string[];
+      } = { ...moduleAssignForm };
+      if (moduleAssignForm.module_code === 'daily_md') {
+        payload.mini_factories = String(moduleAssignForm.mini_factory || 'MF1')
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean);
+        payload.shifts = String(moduleAssignForm.shift || 'ALL')
+          .split(',')
+          .map((s) => s.trim().toUpperCase())
+          .filter(Boolean);
+      }
+      const res = await superAdminApi.assignModuleRole(selectedUser.id, payload);
       setShowRoleModal(false);
       if (res.data) {
         setSelectedUser(res.data);
@@ -141,9 +159,17 @@ export function useSuperAdminModuleActions(s: SuperAdminState) {
     };
     const resolved = normMap[existing] || existing;
     setNewDailyMdRole(resolved !== 'none' ? resolved : 'operation_head');
-    setNewDailyMdMf(dmEntry?.mini_factory || user.mini_factory || 'MF1');
-    const curShift = String(dmEntry?.shift || 'ALL').toUpperCase();
-    setNewDailyMdShift(curShift === 'A' || curShift === 'B' || curShift === 'C' ? curShift : 'A');
+    const dmMfsList = dmEntry?.mini_factories || dmEntry?.miniFactories;
+    setNewDailyMdMf(
+      Array.isArray(dmMfsList) && dmMfsList.length > 0
+        ? dmMfsList.join(',')
+        : (dmEntry?.mini_factory || user.mini_factory || 'MF1'),
+    );
+    const dmShiftsList = dmEntry?.shifts;
+    const curShift = Array.isArray(dmShiftsList) && dmShiftsList.length > 0
+      ? dmShiftsList.map((s) => String(s).toUpperCase()).join(',')
+      : String(dmEntry?.shift || 'ALL').toUpperCase();
+    setNewDailyMdShift(curShift || 'ALL');
     setShowDailyMdModal(true);
   };
 
@@ -155,11 +181,15 @@ export function useSuperAdminModuleActions(s: SuperAdminState) {
   ) => {
     setUpdatingDailyMdUserId(user.id);
     try {
+      const mfStr = miniFactory || user.mini_factory || 'MF1';
+      const shStr = shift || 'ALL';
       const res = await superAdminApi.assignModuleRole(user.id, {
         module_code: 'daily_md',
         role_name: roleName,
-        mini_factory: miniFactory || user.mini_factory || 'MF1',
-        shift: shift || 'ALL',
+        mini_factory: mfStr,
+        mini_factories: mfStr.split(',').map((s) => s.trim()).filter(Boolean),
+        shift: shStr,
+        shifts: shStr.split(',').map((s) => s.trim().toUpperCase()).filter(Boolean),
       });
       setShowDailyMdModal(false);
       const roleLabel =
