@@ -3,7 +3,7 @@
   IIS + Application Request Routing (ARR) URL Rewrite config for Daily-MD-report.
   Copy this file to the IIS site root (serving the built Vite dist/ folder) as web.config.
   Ensure ARR Proxy is enabled and preserveHostHeader is set to true in IIS Server Proxy Settings.
-  Django runs locally via Waitress: waitress-serve --listen=127.0.0.1:8008 config.wsgi:application
+  Django runs locally via Waitress (waitress-serve on 127.0.0.1:8008 for config.wsgi:application).
 -->
 <configuration>
   <system.webServer>
