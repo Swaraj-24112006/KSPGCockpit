@@ -22,6 +22,9 @@ export interface SuperAdminCreateFormState {
   daily_md_mf: string;
   daily_md_shift: string;
   ncm_role: string;
+  fives_role: string;
+  fives_mf: string;
+  fives_shift: string;
 }
 
 export interface SuperAdminEditFormState {
@@ -45,6 +48,9 @@ export interface SuperAdminEditFormState {
   daily_md_mf: string;
   daily_md_shift: string;
   ncm_role: string;
+  fives_role: string;
+  fives_mf: string;
+  fives_shift: string;
 }
 
 export const INITIAL_CREATE_FORM: SuperAdminCreateFormState = {
@@ -70,6 +76,9 @@ export const INITIAL_CREATE_FORM: SuperAdminCreateFormState = {
   daily_md_mf: 'MF1',
   daily_md_shift: 'A',
   ncm_role: 'none',
+  fives_role: 'none',
+  fives_mf: 'MF1',
+  fives_shift: 'A',
 };
 
 export const INITIAL_EDIT_FORM: SuperAdminEditFormState = {
@@ -93,4 +102,7 @@ export const INITIAL_EDIT_FORM: SuperAdminEditFormState = {
   daily_md_mf: 'MF1',
   daily_md_shift: 'ALL',
   ncm_role: 'none',
+  fives_role: 'none',
+  fives_mf: 'MF1',
+  fives_shift: 'ALL',
 };

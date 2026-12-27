@@ -1641,6 +1641,14 @@ async function startServer() {
         changeOrigin: true,
       })
     );
+    const fiveSTarget = process.env.VITE_FIVE_S_API_TARGET || "http://127.0.0.1:8009";
+    app.use(
+      createProxyMiddleware({
+        pathFilter: "/api/v1/five-s",
+        target: fiveSTarget,
+        changeOrigin: true,
+      })
+    );
     const ncmTarget = process.env.VITE_NCM_API_TARGET || "http://127.0.0.1:8007";
     app.use(
       createProxyMiddleware({

@@ -75,11 +75,11 @@ export function buildSfcApps(m: SfcMetricsSummary): SfcAppDef[] {
       statusTone: m.avgFiveSScore >= 80 ? 'ok' : 'warn',
       icon: ClipboardCheck,
       description:
-        'Digital workplace audits across Sort, Set In Order, Shine, Standardize, and Sustain with photo evidence and zone scoring.',
+        'Digital workplace audits across Sort, Set In Order, Shine, Standardize, and Sustain with live photo evidence, planned schedules, and CAPA TAT.',
       metrics: [
         { label: 'Average 5S score', value: `${m.avgFiveSScore}%` },
         { label: 'Recorded audits', value: String(m.fiveSAuditsCount) },
-        { label: 'Discipline', value: '3S SOC Gemba' },
+        { label: 'Methodology', value: 'Planned & Spot' },
       ],
       launchLabel: 'Open 5S audits',
     },

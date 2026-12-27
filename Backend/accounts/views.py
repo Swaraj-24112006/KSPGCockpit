@@ -73,9 +73,13 @@ def _build_sso_claims(user):
         [p.strip() for p in dm_shift_str.split(',') if p.strip()] or ['ALL']
     )
 
+    from .five_s_sync import resolve_five_s_claims_for_user
+    five_s_claims = resolve_five_s_claims_for_user(user, role_map)
+
     return {
         'username': user.username,
         'email': user.email or '',
+        'display_name': five_s_claims['display_name'],
         'role': user.role.name if user.role else '',
         'role_category': user.role_category or '',
         'plant_id': (user.plant or '').strip() or 'plant-1',
@@ -91,6 +95,9 @@ def _build_sso_claims(user):
         'daily_md_shifts': dm_shifts,
         'ncm_role': ncm_mr.role_name if ncm_mr else '',
         'ncm_mf': (ncm_mr.mini_factory if ncm_mr else '') or (user.mini_factory or ''),
+        'five_s_role': five_s_claims['five_s_role'],
+        'five_s_mfs': five_s_claims['five_s_mfs'],
+        'five_s_shifts': five_s_claims['five_s_shifts'],
         'is_superadmin': user.is_superadmin,
         'is_superuser': user.is_superuser,
         'is_staff': user.is_staff,
@@ -1079,3 +1086,71 @@ class NcmCftMemberDirectoryView(APIView):
             })
 
         return Response({'success': True, 'data': members})
+
+
+class FiveSUserDirectoryView(APIView):
+    """
+    GET /api/v1/auth/five-s/users/
+    Returns active Cockpit users holding a 5S role (or SuperAdmin -> coordinator)
+    along with their authoritative factory and shift scope from Cockpit.
+    Restricted to 5S Coordinator or SuperAdmin.
+    """
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        from .five_s_sync import resolve_five_s_claims_for_user
+
+        user = request.user
+        is_five_s_coord = UserModuleRole.objects.filter(
+            user=user,
+            module_code='fives',
+            role_name__in=['coordinator', 'admin'],
+        ).exists()
+        if not (user.is_superadmin or is_five_s_coord):
+            return Response(
+                {
+                    'success': False,
+                    'error': {
+                        'message': 'Only 5S Coordinators or SuperAdmins can view the 5S user directory.'
+                    },
+                },
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        role_filter = (request.query_params.get('role') or '').strip().lower()
+        username_filter = (request.query_params.get('username') or '').strip()
+
+        qs = (
+            CustomUser.objects.select_related('role')
+            .prefetch_related('module_roles')
+            .filter(is_active=True, is_active_employee=True)
+            .filter(
+                Q(is_superuser=True)
+                | Q(role__name='superadmin')
+                | (Q(module_roles__module_code='fives') & ~Q(module_roles__role_name='none'))
+            )
+            .distinct()
+            .order_by('first_name', 'last_name', 'username')
+        )
+        if username_filter:
+            qs = qs.filter(username=username_filter)
+
+        results = []
+        for candidate in qs:
+            claims = resolve_five_s_claims_for_user(candidate)
+            if not claims['five_s_role']:
+                continue
+            if role_filter and claims['five_s_role'] != role_filter:
+                continue
+            results.append({
+                'user_id': candidate.pk,
+                'username': candidate.username,
+                'display_name': claims['display_name'],
+                'employee_id': candidate.employee_id,
+                'department': candidate.department or '',
+                'five_s_role': claims['five_s_role'],
+                'five_s_mfs': claims['five_s_mfs'],
+                'five_s_shifts': claims['five_s_shifts'],
+            })
+
+        return Response({'success': True, 'data': results})

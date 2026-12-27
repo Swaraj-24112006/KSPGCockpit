@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
-import { authFetch } from '../lib/auth';
+import { authFetch, getUser } from '../lib/auth';
+import { hasModuleAccess } from '../lib/rbac';
 import { triggerAnalyticsInvalidation } from '../api/analytics';
 import type {
   FiveSAudit,
@@ -123,8 +124,35 @@ export function SfcProvider({ children }: { children: React.ReactNode }) {
       }
       const dataR = await fetchJsonSafe('/api/redflags');
       if (dataR?.success && Array.isArray(dataR.data)) setRedFlags(dataR.data);
-      const dataF = await fetchJsonSafe('/api/fivesaudits');
-      if (dataF?.success && Array.isArray(dataF.data)) setFiveSAudits(dataF.data);
+      if (hasModuleAccess(getUser(), 'fives')) {
+        const fiveSUrl = `${import.meta.env.VITE_FIVE_S_API_URL || '/api/v1/five-s'}/audits/`;
+        const dataF = await fetchJsonSafe(fiveSUrl);
+        const rawFiveS = Array.isArray(dataF?.results) ? dataF.results : Array.isArray(dataF) ? dataF : [];
+        setFiveSAudits(
+          rawFiveS.map((a: any) => ({
+            id: String(a.id ?? a.code ?? ''),
+            auditDate: String(a.date || ''),
+            area: String(a.sub_line || a.zone || ''),
+            auditor: String(a.auditor_display_name || a.auditor_username || ''),
+            sortScore: 5,
+            setInOrderScore: 5,
+            shineScore: 5,
+            standardizeScore: 5,
+            sustainScore: 5,
+            totalScore: Number(a.effective_score_pct ?? a.raw_score_pct ?? 0),
+            remarks: String(a.critical_gate_note || ''),
+            status:
+              Number(a.effective_score_pct ?? 0) >= 90
+                ? 'Excellent'
+                : Number(a.effective_score_pct ?? 0) >= 75
+                  ? 'Good'
+                  : 'Needs Improvement',
+            createdAt: String(a.submitted_at || ''),
+          }))
+        );
+      } else {
+        setFiveSAudits([]);
+      }
       const dataS = await fetchJsonSafe('/api/safetyincidents');
       if (dataS?.success && Array.isArray(dataS.data)) setSafetyIncidents(dataS.data);
 
@@ -318,11 +346,9 @@ export function SfcProvider({ children }: { children: React.ReactNode }) {
   };
 
   const handleAddFiveSAudit = async (fsData: Partial<FiveSAudit>) => {
-    try {
-      const res = await authFetch('/api/fivesaudits', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(fsData) });
-      const data = await res.json();
-      if (data.success) setFiveSAudits((prev) => [data.data, ...prev]);
-    } catch (err) { console.error('Error adding 5S Audit:', err); }
+    if (fsData?.id) {
+      setFiveSAudits((prev) => [fsData as FiveSAudit, ...prev]);
+    }
   };
 
   const handleAddSafetyIncident = async (sfData: Partial<SafetyIncident>) => {

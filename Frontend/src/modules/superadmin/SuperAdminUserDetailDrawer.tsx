@@ -6,6 +6,7 @@ import {
   ClipboardCheck,
   Factory,
   KeyRound,
+  Layers,
   Package,
   Pencil,
   ShieldAlert,
@@ -29,6 +30,7 @@ interface SuperAdminUserDetailDrawerProps {
   openChecklistModal: (user: UserRow) => void;
   openDailyMdModal: (user: UserRow) => void;
   openNcmModal: (user: UserRow) => void;
+  openFiveSModal: (user: UserRow) => void;
   openRoleModal: (user: UserRow, defaultModule?: string) => void;
   handleResetTempPassword: (user: UserRow) => void;
   openStatusConfirmModal: (user: UserRow) => void;
@@ -47,6 +49,7 @@ export function SuperAdminUserDetailDrawer({
   openChecklistModal,
   openDailyMdModal,
   openNcmModal,
+  openFiveSModal,
   openRoleModal,
   handleResetTempPassword,
   openStatusConfirmModal,
@@ -237,6 +240,17 @@ export function SuperAdminUserDetailDrawer({
               }}
             >
               Assign NCM Quarantine role
+            </Button>
+            <Button
+              variant="secondary"
+              size="sm"
+              icon={Layers}
+              onClick={() => {
+                setShowDetailDrawer(false);
+                openFiveSModal(selectedUser);
+              }}
+            >
+              Assign 5S Central role
             </Button>
           </div>
 

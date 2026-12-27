@@ -76,6 +76,7 @@ function AdminRoute() {
         onNavigateToFord={() => navigate('/ford')}
         onNavigateToDailyMd={() => navigate('/daily-md')}
         onNavigateToNcm={() => navigate('/ncm')}
+        onNavigateToFiveS={() => navigate('/sfc/fives')}
       />
     </ModuleGuard>
   );

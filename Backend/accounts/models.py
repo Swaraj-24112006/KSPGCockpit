@@ -199,6 +199,7 @@ class UserModuleRole(models.Model):
         ('scanner', 'Scanner'),
         ('cft_member', 'CFT Member'),
         ('qa', 'QA'),
+        ('auditor', '5S Auditor'),
         ('none', 'No Access Required'),
     ]
     MINI_FACTORY_CHOICES = [

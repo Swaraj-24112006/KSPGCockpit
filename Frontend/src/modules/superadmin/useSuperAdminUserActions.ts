@@ -1,6 +1,7 @@
 
 import type React from 'react';
 import type { AuthUser } from '../../lib/auth';
+import { normalizeFiveSRole } from '../../lib/rbac';
 import { superAdminApi, SuperAdminApiError } from './api';
 import { INITIAL_CREATE_FORM } from './superAdminFormDefaults';
 import { getModuleRoleForUser } from './superAdminRoleLabels';
@@ -185,6 +186,27 @@ export function useSuperAdminUserActions(s: SuperAdminState, currentUser: AuthUs
       }
     }
     if (createForm.ncm_role && createForm.ncm_role !== 'none') payload.ncm_role = createForm.ncm_role;
+    if (createForm.fives_role && createForm.fives_role !== 'none') {
+      payload.fives_role = createForm.fives_role;
+      if (createForm.fives_role === 'coordinator' || createForm.fives_role === 'plant_head') {
+        payload.fives_mf = 'ALL';
+        payload.fives_mfs = ['ALL'];
+        payload.fives_shift = 'ALL';
+        payload.fives_shifts = ['ALL'];
+      } else {
+        const mfStr = createForm.fives_mf || createForm.mini_factory || 'MF1';
+        payload.fives_mf = mfStr;
+        payload.fives_mfs = mfStr.split(',').map((item) => item.trim()).filter(Boolean);
+        if (createForm.fives_role === 'mf_manager') {
+          payload.fives_shift = 'ALL';
+          payload.fives_shifts = ['ALL'];
+        } else {
+          const shStr = createForm.fives_shift || 'A';
+          payload.fives_shift = shStr;
+          payload.fives_shifts = shStr.split(',').map((item) => item.trim().toUpperCase()).filter(Boolean);
+        }
+      }
+    }
 
     setSavingCreate(true);
     try {
@@ -275,6 +297,19 @@ export function useSuperAdminUserActions(s: SuperAdminState, currentUser: AuthUs
       ? dmShiftsList.map((s) => String(s).toUpperCase()).join(',')
       : String(dmEntry?.shift || 'ALL').toUpperCase();
     const dmShiftClean = ['A', 'B', 'C', 'ALL'].some((t) => dmShiftRaw.split(',').includes(t)) ? dmShiftRaw : 'ALL';
+
+    const fsEntry = fullUser.module_roles?.find((r) => r.module_code === 'fives');
+    const fsRole = normalizeFiveSRole(getModuleRoleForUser(fullUser, 'fives'));
+    const fsMfsList = fsEntry?.mini_factories || fsEntry?.miniFactories;
+    const fsMfJoined = Array.isArray(fsMfsList) && fsMfsList.length > 0
+      ? fsMfsList.join(',')
+      : (fsEntry?.mini_factory || fullUser.mini_factory || 'MF1');
+    const fsShiftsList = fsEntry?.shifts;
+    const fsShiftRaw = Array.isArray(fsShiftsList) && fsShiftsList.length > 0
+      ? fsShiftsList.map((s) => String(s).toUpperCase()).join(',')
+      : String(fsEntry?.shift || 'ALL').toUpperCase();
+    const fsShiftClean = ['A', 'B', 'C', 'ALL'].some((t) => fsShiftRaw.split(',').includes(t)) ? fsShiftRaw : 'ALL';
+
     const initial = {
       first_name: fullUser.first_name || '',
       last_name: fullUser.last_name || '',
@@ -296,6 +331,9 @@ export function useSuperAdminUserActions(s: SuperAdminState, currentUser: AuthUs
       daily_md_mf: dmMfJoined,
       daily_md_shift: dmShiftClean,
       ncm_role: getModuleRoleForUser(fullUser, 'ncm'),
+      fives_role: fsRole,
+      fives_mf: fsMfJoined,
+      fives_shift: fsShiftClean,
     };
     setEditForm(initial);
     setInitialEditForm(initial);
@@ -320,11 +358,37 @@ export function useSuperAdminUserActions(s: SuperAdminState, currentUser: AuthUs
       }
     }
 
-    const roleKeys = ['kaizen_role', 'ppsr_role', 'mps_role', 'checklist_role', 'safety_desk_role', 'redflag_role', 'daily_md_role', 'ncm_role'] as const;
+    const roleKeys = ['kaizen_role', 'ppsr_role', 'mps_role', 'checklist_role', 'safety_desk_role', 'redflag_role', 'daily_md_role', 'ncm_role', 'fives_role'] as const;
     for (const rKey of roleKeys) {
       if (editForm[rKey] !== initialEditForm[rKey]) {
         changedFields[rKey] = editForm[rKey];
       }
+    }
+    if (editForm.fives_mf !== initialEditForm.fives_mf) {
+      changedFields.fives_mf = editForm.fives_mf;
+      changedFields.fives_mfs = editForm.fives_mf.split(',').map((item) => item.trim()).filter(Boolean);
+    }
+    if (editForm.fives_shift !== initialEditForm.fives_shift) {
+      changedFields.fives_shift = editForm.fives_shift;
+      changedFields.fives_shifts = editForm.fives_shift.split(',').map((item) => item.trim().toUpperCase()).filter(Boolean);
+    }
+    if (
+      editForm.fives_role !== initialEditForm.fives_role &&
+      ['shift_supervisor', 'team_leader', 'auditor'].includes(editForm.fives_role) &&
+      !changedFields.fives_shift
+    ) {
+      const shStr = editForm.fives_shift || 'A';
+      changedFields.fives_shift = shStr;
+      changedFields.fives_shifts = shStr.split(',').map((item) => item.trim().toUpperCase()).filter(Boolean);
+    }
+    if (
+      editForm.fives_role !== initialEditForm.fives_role &&
+      ['mf_manager', 'shift_supervisor', 'team_leader', 'auditor'].includes(editForm.fives_role) &&
+      !changedFields.fives_mf
+    ) {
+      const mfStr = editForm.fives_mf || editForm.mini_factory || 'MF1';
+      changedFields.fives_mf = mfStr;
+      changedFields.fives_mfs = mfStr.split(',').map((item) => item.trim()).filter(Boolean);
     }
     if (editForm.daily_md_mf !== initialEditForm.daily_md_mf) {
       changedFields.daily_md_mf = editForm.daily_md_mf;

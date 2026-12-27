@@ -19,6 +19,7 @@ from .views import (
     RoleViewSet,
     CustomTokenRefreshView,
     NcmCftMemberDirectoryView,
+    FiveSUserDirectoryView,
 )
 from .superadmin_views import (
     SuperAdminSummaryView,
@@ -71,6 +72,9 @@ urlpatterns = [
 
     # NCM CFT directory for NCM Coordinator CFT case assignment
     path('ncm/cft-members/', NcmCftMemberDirectoryView.as_view(), name='ncm-cft-members-directory'),
+
+    # 5S User directory for 5S Coordinator shift/line assignment picker
+    path('five-s/users/', FiveSUserDirectoryView.as_view(), name='five-s-users-directory'),
 
     # Standard User & Role router
     path('', include(router.urls)),

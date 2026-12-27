@@ -1,463 +1,260 @@
 # KSPG Cockpit — External Module Integration Specification & Agent Contract
 
-> **Target Audience:** Autonomous Coding Agents & Software Engineers building new modules (e.g., *Checklist*, *Inventory*, *TPM Maintenance*, *Quality & Metrology*) intended to plug into the **KSPG Cockpit Enterprise Gateway**.
-> 
+> **Target Audience:** Autonomous coding agents and engineers merging existing apps or building new modules (e.g., *Daily MD Report*, *NCM Quarantine*, *Checklist*, *MPS*, *Safety*, *Red Flag*, *Ford Traceability*) into the **KSPG Cockpit** monorepo.
+>
 > **Architectural Paradigm:** **Monolithic Unified Frontend + Independent Microservice Backends**  
-> (Single React 18 SPA Shell + Decoupled Django REST Framework services connected via Microsoft IIS with Application Request Routing / URL Rewrite).
+> Single React 19 + TypeScript + Vite 6 + Tailwind CSS 4 SPA (`Frontend/`) backed by decoupled Django microservices, routed via Vite (development), Express/Node (`Frontend/server.ts`), and Microsoft IIS URL Rewrite + ARR 3.0 (`Frontend/public/web.config` in production).
+
+> [!CAUTION]
+> **MANDATORY PORT ASSIGNMENT RULE:**  
+> **ALWAYS build, configure, bind, proxy, and document every module's backend ONLY on the specific port explicitly given by the user/project owner (`{{BACKEND_PORT}}`).**  
+> - **NEVER** auto-select the next port (`8001+`), reuse an occupied port, keep a legacy standalone port (e.g. `8006` or `3000`/`5000`), or merge a standalone module's Django app into Core `Backend/` (`8000`) unless the user explicitly instructs you to do so.  
+> - If a new integration request does **not** specify a backend port, **stop and ask the user to assign one** from the free range (`8009+`) before writing configuration, proxy rules, `.env`, or startup entries.
 
 ---
 
-## 1. Architectural Architecture & High-Level Topology
+## 1. High-Level Architecture & Port Allocation Registry
 
-The **KSPG Cockpit** is an enterprise manufacturing portal. The client loads a single unified React application (the Cockpit Shell). From the Cockpit Landing Page, users launch specialized operational modules (*SFC Intelligence*, *Checklist*, etc.).
+Every operational domain renders inside the unified Cockpit shell (`Frontend/`) while persisting business state in its own isolated Django backend + PostgreSQL database/schema and shared MinIO S3 storage.
 
 ```mermaid
 graph TD
-    subgraph Client ["Client Browser (Single Unified SPA)"]
-        Landing["Cockpit Landing Page"]
-        SFC_FE["SFC Module (Frontend)"]
-        CHK_FE["New Module Frontend (e.g., Checklist)"]
+    subgraph Client ["Client Browser (Unified React 19 SPA)"]
+        Landing["Cockpit Landing (Plant operations / SCM)"]
+        Modules["Lazy Modules in Frontend/src/modules/*"]
     end
 
-    subgraph Gateway ["Windows Server / IIS Gateway"]
-        IIS["Microsoft IIS (URL Rewrite + ARR 3.0)"]
+    subgraph Gateway ["Reverse Proxy Gateway"]
+        Vite["Dev: Vite Proxy (:5173)"]
+        IIS["Prod: Microsoft IIS + ARR 3.0 (web.config)"]
     end
 
-    subgraph Backends ["Independent Microservice Backends (Django via Waitress)"]
-        SFC_BE["SFC Backend (Port 8000)"]
-        CHK_BE["New Module Backend (Port 8001+)"]
-        Redis[("Shared Redis (Cache / Sessions)")]
+    subgraph Backends ["Independent Django Microservices"]
+        Core["Core Cockpit / Auth / SFC / Kaizen / PPSR (:8000)"]
+        ModN["Module Backend N (STRICTLY user-specified port)"]
+        Redis[("Shared Redis (:6379)")]
     end
 
-    subgraph Persistence ["Decoupled Persistence Layer"]
-        DB1[("SFC Database (kaizen_db)")]
-        DB2[("Module Database (checklist_db)")]
-        MinIO[("MinIO S3 Storage (kspg-media)")]
+    subgraph Storage ["Decoupled Persistence"]
+        PG_Core[("Core DB (PostgreSQL :5432)")]
+        PG_ModN[("Module N DB (PostgreSQL :5432)")]
+        MinIO[("MinIO S3 (:9000 / Console :9001)")]
     end
 
-    Landing -->|Launches| SFC_FE
-    Landing -->|Launches| CHK_FE
+    Landing --> Modules
+    Modules -->|"/api/v1/*"| Vite
+    Modules -->|"/api/<module_slug>/*"| Vite
+    Vite --> Gateway
+    IIS --> Core
+    IIS --> ModN
 
-    SFC_FE -->|/api/v1/sfc/*| IIS
-    CHK_FE -->|/api/v1/checklist/*| IIS
-
-    IIS -->|Reverse Proxy :8000| SFC_BE
-    IIS -->|Reverse Proxy :8001| CHK_BE
-
-    SFC_BE --> DB1
-    CHK_BE --> DB2
-    SFC_BE --> MinIO
-    CHK_BE --> MinIO
-    SFC_BE <--> Redis
-    CHK_BE <--> Redis
+    Core --> PG_Core
+    ModN --> PG_ModN
+    Core --> MinIO
+    ModN --> MinIO
+    Core <--> Redis
+    ModN <--> Redis
 ```
+
+### 1.1 Active Port Allocation Matrix (Do Not Collide)
+
+| Service / Module | Repo Location | Assigned Port | Frontend Env / Proxy Prefix | Status |
+|---|---|---|---|---|
+| **Unified Cockpit Frontend** | `Frontend/` | `5173` (Vite Dev) / IIS (Prod) | `/` (HashRouter `#/...`) | Active |
+| **Core Cockpit (Auth, SuperAdmin, Kaizen, PPSR)** | `Backend/` | `8000` | `/api/v1/` | Active |
+| **MPS Supply Chain** | `MPS/Backend/` | `8001` | `/api/mps` (`VITE_MPS_API_URL`) | Active |
+| **Checklist / DWM** | `Checklist-main/backend/` | `8002` | `/api/v1/checklist` (`VITE_CHECKLIST_API_URL`) | Active |
+| **Red Flag Quality Portal** | `SFC-Final/backend/` | `8003` | `/api/redflags` (`VITE_REDFLAG_API_URL`) | Active |
+| **Safety Desk** | `Safety/backend/` | `8004` | `/api/safety`, `/api/safetyincidents` | Active |
+| **Ford FG Traceability** | `Ford/backend/` | `8005` | Direct `http://localhost:8005/api/v1` (`VITE_TRACEABILITY_API_URL`) | Active |
+| *Legacy Daily MD Standalone* | *(Deprecated)* | `8006` | *(Reserved — do not allocate without explicit instruction)* | Deprecated |
+| **NCM Quarantine Control** | `NCM/Backend/` | `8007` | `/api/v1/ncm` (`VITE_NCM_API_URL`) | Active |
+| **Daily MD Report & Executive MIS** | `dailyMDreport5/backend/` | `8008` | `/api/daily-md` (`VITE_DAILY_MD_API_URL`) | Active |
+| **5S Central Auditing & CAPA** | `five-s/Backend/` | `8009` | `/api/v1/five-s` (`VITE_FIVE_S_API_URL`) | Active |
+| **Next New Module(s)** | `<Project>/backend/` | **`{{BACKEND_PORT}}` (`8010+` ONLY as assigned by user)** | `/api/<route_slug>` or `/api/v1/<route_slug>` | User-Assigned Only |
+| **MinIO S3 Storage** | `MINIO_EXE` (`9000` / `9001`) | `9000` (API) / `9001` (Console) | `/kaizenimages`, bucket-mapped via IIS | Active |
+| **PostgreSQL / Redis** | Windows Services | `5432` / `6379` | Backend DB & cache | Running |
 
 ---
 
-## 2. The 3 Non-Negotiable Integration Pillars
+## 2. The 4 Non-Negotiable Integration Pillars
 
-Any agent or developer building a new module **MUST** adhere to these 3 rules to prevent breaking production or requiring architectural rewrites during merging.
+Every merged or newly created module **MUST** satisfy all four pillars below.
 
 ---
 
-### Pillar 1: Authentication & Identity Contract (Single Sign-On)
+### Pillar 1: Cockpit Single Sign-On (SSO) & RBAC Alignment
 
-Do **NOT** implement an independent user registration or login page inside your module. The user authenticates **once** on the Cockpit Landing Shell. Your module backend will receive tokens/sessions generated by the Cockpit.
+Users authenticate **once** on KSPG Cockpit (`/login` -> Core `Backend/` on `8000`). **Never** keep standalone `#auth-overlay` modals, duplicate login pages, or self-registration screens inside an integrated frontend module.
 
-#### 1.1 Shared Secret Key (Critical)
-Both the KSPG Core Backend and your Module Backend must use the exact same cryptographic secret:
-```python
-# settings.py
-SECRET_KEY = config('SECRET_KEY', default='django-insecure-development-key-for-kaizen-sfc-2026')
-```
-*If the keys differ, your backend will reject the user's JWT with a `401 Signature verification failed` error.*
+#### 1.1 Shared Cryptographic Secret & HS256 Verification
+- Both `Backend/.env` and `<module>/backend/.env` must share the exact same `SECRET_KEY` (or `DJANGO_SECRET_KEY` / `COCKPIT_JWT_SECRET` read from the same `HS256` signing secret).
+- **Never** hardcode real secrets or copy `.env` values into Git. Keep `.env` gitignored and update `.env.example`.
 
-#### 1.2 JWT Authentication Configuration
-Use `rest_framework_simplejwt` configured to match the Cockpit token structure:
-```python
-# settings.py
-REST_FRAMEWORK = {
-    'DEFAULT_AUTHENTICATION_CLASSES': (
-        'rest_framework_simplejwt.authentication.JWTAuthentication',
-        'rest_framework.authentication.SessionAuthentication',
-    ),
-    'DEFAULT_PERMISSION_CLASSES': (
-        'rest_framework.permissions.IsAuthenticated',
-    ),
-}
+#### 1.2 Cockpit Enriched JWT Payload (`Backend/accounts/views.py`)
+`issue_tokens_for_user` (`_build_sso_claims`) embeds global identity plus per-module role and factory/shift scope claims:
 
-SIMPLE_JWT = {
-    'AUTH_HEADER_TYPES': ('Bearer',),
-    'SIGNING_KEY': SECRET_KEY,
-    'ALGORITHM': 'HS256',
-}
-```
-
-#### 1.3 User Identity Payload
-The decoded token payload passed to your backend contains the following standard claims:
 ```json
 {
   "token_type": "access",
   "exp": 1774167300,
   "user_id": 14,
-  "username": "initiator_pune",
-  "email": "initiator@kspg.local",
+  "username": "supervisor_mf1",
+  "email": "supervisor@kspg.local",
+  "role": "Module User",
   "role_category": "initiator",
-  "plant_id": "PUNE_PLANT_01",
-  "is_superadmin": false
+  "plant_id": "plant-1",
+  "mini_factory": "MF1",
+  "mps_role": "demand_planner",
+  "checklist_role": "initiator",
+  "redflag_role": "action_owner",
+  "safety_desk_role": "",
+  "daily_md_role": "shift_supervisor",
+  "daily_md_mf": "MF1,MF2",
+  "daily_md_mfs": ["MF1", "MF2"],
+  "daily_md_shift": "A",
+  "daily_md_shifts": ["A"],
+  "ncm_role": "ncm_coordinator",
+  "ncm_mf": "MF1",
+  "is_superadmin": false,
+  "is_superuser": false,
+  "is_staff": false
 }
 ```
-* **Stateless Operation:** Your module backend does **not** need to duplicate the master `CustomUser` table. You can inspect `request.user` or unpack `request.auth` directly to get the user's ID, username, and role.
-* **Foreign Keys:** If your Django models need to record who created an item, store `created_by_id = models.IntegerField(db_index=True)` or `created_by_username = models.CharField(max_length=150)`. Do **not** create a hard SQL `ForeignKey` to the other project's User table.
+
+#### 1.3 Microservice Authorization Rules (Fail-Closed)
+1. **Verify JWT Bearer tokens directly (`HS256`):** Standard DRF microservices use `rest_framework_simplejwt.authentication.JWTAuthentication`; custom Django JSON backends (like `dailyMDreport5/backend/executive_mis/auth_service.py`) verify the Bearer token with `PyJWT` using `COCKPIT_JWT_SECRET` / `SECRET_KEY`, reject `"token_type": "refresh"`, sync a local user/scope projection if needed, and **fail closed (`401`)** when unauthenticated.
+2. **Never create cross-DB SQL ForeignKeys** to `Backend`'s `CustomUser`. Store `user_id` integer or `username` string references locally.
+3. **Server-side RBAC enforcement (`401` / `403`):** Always resolve role, factory (`MF1`/`MF2`/`MF3`/`M/C`/`ALL`), and shift (`A`/`B`/`C`/`ALL`) from server-verified identity/JWT claims — never trust role or scope fields sent in request bodies/query params.
+4. **SuperAdmin & Cockpit RBAC Integration (when introducing new module roles):**
+   - `Backend/accounts/models.py`: register `<module_code>` in `UserModuleRole.MODULE_CHOICES`, add any new role keys in `ROLE_CHOICES` (+ `makemigrations accounts`).
+   - `Backend/accounts/views.py` (`_build_sso_claims`) & `Backend/accounts/superadmin_views.py`: emit `<module>_role` (and any `<module>_mf`/`<module>_shift` claims) and enforce validation/self-edit protections.
+   - `Frontend/src/lib/rbac.ts`, `Frontend/src/shell/ModuleGuard.tsx`, `Frontend/src/modules/superadmin/`: add module access checks (`hasModuleAccess`) and SuperAdmin management controls.
+   - Frontend tokens live in `sessionStorage` via `Frontend/src/lib/auth.ts` (`getAccessToken()`, `getUser()`, `logout()`) — **do not** store auth tokens in `localStorage`.
 
 ---
 
-### Pillar 2: Network Ports, Routing & CORS
+### Pillar 2: Strict Port Binding, 3-Layer Proxy Routing & Launcher Wiring
 
-#### 2.1 Port Allocation Matrix (Development & IIS)
-| Component | Local Development URL | Production Path (IIS / ARR Gateway) |
-|---|---|---|
-| **Cockpit Frontend (Vite SPA)** | `http://localhost:5173` | `https://cockpit.company.com/` |
-| **SFC Core Backend (Django)** | `http://localhost:8000` | `https://cockpit.company.com/api/v1/` |
-| **Checklist Backend (Django)** | `http://localhost:8001` | `https://cockpit.company.com/api/v1/checklist/` |
-| **Future Module N (Django)** | `http://localhost:8002+` | `https://cockpit.company.com/api/v1/<module_slug>/` |
+Suppose the user assigns `BACKEND_PORT = {{BACKEND_PORT}}`, `ROUTE_SLUG = {{ROUTE_SLUG}}`, `API_PREFIX = /api/<route_slug>` (or `/api/v1/<route_slug>`), and `ENV_VAR_PREFIX = <MOD>`.
 
-#### 2.2 Endpoint Prefix Convention
-Every route in your module backend **MUST** be scoped under `/api/v1/<module_slug>/`.
-```python
-# config/urls.py in your module
-from django.urls import path, include
+Every layer below **MUST** route explicitly to `127.0.0.1:{{BACKEND_PORT}}` and be ordered **above** generic `/api` or `/api/v1` catch-all rules:
 
-urlpatterns = [
-    # Health check for gateway monitor
-    path('api/v1/checklist/health/', include('checklist.health_urls')),
-    # Module APIs
-    path('api/v1/checklist/', include('checklist.urls')),
-]
-```
+#### 2.1 URL Prefix & Trailing-Slash Alignment
+Match your proxy rewrite rule to how your microservice `urls.py` mounts endpoints:
+- **Subpath style (e.g. NCM `/api/v1/ncm/...`, Checklist `/api/v1/checklist/...`):** keep the prefix intact (`http://127.0.0.1:{{BACKEND_PORT}}/api/v1/<slug>/{R:1}`), no Vite `rewrite` needed unless stripping prefix.
+- **Root `/api/...` style (e.g. Daily MD `dailyMDreport5/backend`, MPS `/api/mps` -> `/api`):** strip `/api/<route_slug>` down to `/api`:
+  - Vite: `rewrite: (p) => p.replace(/^\/api\/<route_slug>/, '/api')`
+  - Express proxy: `pathRewrite: { '^/api/<route_slug>': '/api' }`
+  - IIS ARR: `<match url="^api/<route_slug>(?:/(.*))?$" />` -> `url="http://127.0.0.1:{{BACKEND_PORT}}/api/{R:1}"`
+  - Note whether your Django `urls.py` expects trailing slashes (DRF `DefaultRouter`) or no trailing slashes (`dailyMDreport5`).
 
-#### 2.3 CORS Configuration (Development)
-Ensure `django-cors-headers` allows credentials from the Vite host:
-```python
-# settings.py
-INSTALLED_APPS += ['corsheaders']
-MIDDLEWARE = ['corsheaders.middleware.CorsMiddleware', ...]
-
-CORS_ALLOWED_ORIGINS = [
-    "http://localhost:5173",
-    "http://127.0.0.1:5173",
-]
-CORS_ALLOW_CREDENTIALS = True
-CORS_ALLOW_HEADERS = [
-    'accept',
-    'authorization',
-    'content-type',
-    'user-agent',
-    'x-csrftoken',
-    'x-requested-with',
-]
-```
+#### 2.2 Required Files Across the 4 Routing Layers
+1. **Frontend Env Files:**
+   - `Frontend/.env` & `Frontend/.env.production`: set `VITE_<MOD>_API_URL=/api/<route_slug>` (or `/api/v1/<route_slug>`).
+2. **Vite Dev Proxy (`Frontend/vite.config.ts`):**
+   ```ts
+   '/api/<route_slug>': {
+     target: process.env.VITE_<MOD>_API_TARGET || 'http://127.0.0.1:{{BACKEND_PORT}}',
+     changeOrigin: true,
+     secure: false,
+     cookieDomainRewrite: 'localhost',
+     // include rewrite only if backend mounts at /api/* instead of /api/<route_slug>/*
+   },
+   ```
+   Must appear **before** `/api/v1` and `/api`.
+3. **Express Server (`Frontend/server.ts`):**
+   - Bypass `express.json` / `express.urlencoded` for `/api/<route_slug>` paths so streaming/multipart bodies aren't consumed before proxying.
+   - Add `createProxyMiddleware` in `startServer()` production branch (`pathFilter: "/api/<route_slug>"`, `target: process.env.VITE_<MOD>_API_TARGET || "http://127.0.0.1:{{BACKEND_PORT}}"`, `changeOrigin: true`).
+4. **IIS Production Gateway (`Frontend/public/web.config`):**
+   - Add `{{BACKEND_PORT}} = <Module Name>` to the Port Map comment.
+   - Insert `<rule name="ReverseProxy_<ModulePascal>API" stopProcessing="true">` **before** `ReverseProxy_DjangoAPI` (`^api/(.*)`).
+   - Ensure `<httpErrors existingResponse="PassThrough" />` remains set so JSON `401`/`403` errors are not overwritten by IIS error pages.
+   - Add any dedicated MinIO bucket name to both `ReverseProxy_MinIO_Buckets` and the `React_SPA_Routes` exclusion pattern.
+   - Validate XML well-formedness (`python -c "import xml.etree.ElementTree as ET; ET.parse('Frontend/public/web.config')"`). Never put `--` inside XML comments.
+5. **Local Full-Stack Launcher (`start_all.py`):**
+   - Add a `ServiceSpec` entry to `build_backend_specs()` in [`start_all.py`](file:///c:/Users/Swaraj%20Matre/OneDrive/Desktop/structure/start_all.py) bound strictly to `0.0.0.0:{{BACKEND_PORT}} --noreload` with its readiness `health_url`.
 
 ---
 
-### Pillar 3: Database & MinIO Storage Isolation
+### Pillar 3: Database Isolation, MinIO Storage & Clean Package Drop-In
 
-#### 3.1 Database Isolation
-* **Separate Database:** Use a dedicated PostgreSQL database (e.g., `checklist_db` or schema `checklist`).
-* **Zero Cross-Database Joins:** Never attempt a direct SQL `JOIN` between SFC tables (like `kaizens_kaizen`) and your module's tables.
-* **Loose Coupling:** If a checklist refers to an SFC item, store it as a reference:
-  ```python
-  class ChecklistItem(models.Model):
-      title = models.CharField(max_length=255)
-      linked_source_module = models.CharField(max_length=50, blank=True, null=True) # e.g. "kaizen" or "5s"
-      linked_source_id = models.CharField(max_length=100, blank=True, null=True)     # e.g. "KAI-2026-0042"
-  ```
-
-#### 3.2 MinIO / S3 Media Storage
-All modules share the same MinIO storage cluster. To prevent collision:
-* **Prefix all uploaded files** with your module name:
-  ```python
-  def checklist_attachment_path(instance, filename):
-      return f"checklist/attachments/{instance.id}/{filename}"
-
-  class ChecklistAttachment(models.Model):
-      file = models.FileField(upload_to=checklist_attachment_path)
-  ```
+1. **Dedicated PostgreSQL Database:** Each microservice uses its own Postgres database on `127.0.0.1:5432` (never perform cross-DB SQL joins). Support offline SQLite test fallback cleanly only for `manage.py test`.
+2. **MinIO S3 Isolation (`127.0.0.1:9000`):** Store module objects in a dedicated bucket (e.g., `executive-mis`, `tpm-evidence`, `safety-media`, `mps-uploads`) or strict key prefix matching `web.config` `ReverseProxy_MinIO_Buckets`.
+3. **Handling Standalone Drop-In Repos (e.g., Vite + Express/Bun templates):**
+   - Delete nested `.git/` before committing so the parent monorepo doesn't create a submodule/gitlink.
+   - **Ignore/do not wire** standalone Node/Bun backend shims (`server.ts`, `server/`, `bun.lock`, standalone `src/main.tsx`) into Cockpit runtime — extract UI & engine code into `Frontend/src/modules/<slug>/` and keep all backend endpoints in `<Module>/backend/` on `{{BACKEND_PORT}}`.
+   - Ensure `.gitignore` excludes `.env`, `*.sqlite3*`, `*.db`, `*.db-shm`, `*.db-wal`, `node_modules/`, `dist/`, and `*.log`.
 
 ---
 
-## 3. Frontend Architecture & Contract (React / Vite)
+### Pillar 4: Unified Frontend Architecture & Design Language (`AGENTS.md` & `DESIGN_LANGUAGE.md`)
 
-When coding the frontend for a new module, design it as an **isolated package** that can be dropped into the Cockpit's `src/` directory.
+> [!IMPORTANT]
+> **Legacy dark glassmorphism (`#0E1626`, `#191B40`, `backdrop-blur`, `#4C7FFF`, raw Tailwind palette classes) is DEPRECATED and BANNED.** Every module added or modified inside `Frontend/src/` must obey [`AGENTS.md`](file:///c:/Users/Swaraj%20Matre/OneDrive/Desktop/structure/AGENTS.md) and [`DESIGN_LANGUAGE.md`](file:///c:/Users/Swaraj%20Matre/OneDrive/Desktop/structure/DESIGN_LANGUAGE.md).
 
-### 3.1 Folder Structure
-Inside your frontend repo, group all code within a single domain directory:
+#### 4.1 Frontend Module Structure
+Place all frontend code for a module inside `Frontend/src/modules/<slug>/`:
+
 ```text
-src/
-└── checklist/                      <-- Everything for this module lives here
-    ├── api/                        <-- Axios / fetch callers
-    │   └── checklistClient.ts
-    ├── components/                 <-- Module-specific UI components
-    │   ├── ChecklistTable.tsx
-    │   └── ChecklistAuditModal.tsx
-    ├── hooks/                      <-- React hooks
-    ├── types/                      <-- TypeScript interfaces
-    │   └── index.ts
-    └── ChecklistModule.tsx         <-- Single Top-Level Entry Wrapper
+Frontend/src/modules/<slug>/
+├── api/                  # Client calls using getAccessToken() from ../../lib/auth
+├── components/           # Sub-500-line visual sections built from ../../ui/
+├── hooks/
+├── types/
+└── <ModulePascal>Module.tsx   # Lazy-loaded top-level route wrapper
 ```
 
-### 3.2 Top-Level Entrypoint Contract (`ChecklistModule.tsx`)
-The root component of your module **MUST** implement this exact interface:
+- Modules **may import only** from `../../ui/`, `../../lib/`, and their own folder — **never** across sibling `src/modules/*`.
+- Use `src/ui/` primitives (`PageHeader`, `Button`, `Field`, `Card`, `Badge`, `Table`, `Dialog`, `Tabs`, `Stat`, `Banner`, `Toast`, `EmptyState`).
+- **Semantic tokens only:** `bg-canvas`, `bg-surface`, `bg-sunken`, `border-line`, `text-ink`, `text-ink-muted`, `bg-brand`, `bg-ok-tint`, `text-danger-ink`, etc. **No** hex colors, **no** `bg-emerald-600`, **no** `[#...]` classes.
+- **Banned styles:** gradients, blur, glow blobs, `rounded-*` > `8px` (except circular status dots/avatars), font weight > `600`, text < `12px`, ALL CAPS / tracked labels, `font-mono` for labels (reserve `font-code` for IDs/part numbers), pulsing decoration, sparkle/bot/brain icons.
+- **Copy:** Sentence case everywhere; buttons are verb phrases (`"Save changes"`).
+- **Adapted Legacy Engines:** If porting an imperative DOM dashboard (like `daily-md`), keep the JSX shell in `<ModulePascal>Module.tsx` strictly compliant with `src/ui/` and semantic tokens (`PageHeader` / `Go to cockpit` / role `Badge` / `SuperAdmin` shortcut), strip standalone login overlays, scope custom CSS inside a dedicated root class (e.g. `.daily-md-root`) without leaking `@import "tailwindcss"` or global `:root`/`*` resets, and keep wrapper `.tsx` files under ~500 lines.
 
-```tsx
-// src/checklist/ChecklistModule.tsx
-import React from 'react';
-import { ArrowLeft, LogOut } from 'lucide-react';
-
-export interface AuthUser {
-  id: number | string;
-  username: string;
-  email: string;
-  full_name?: string;
-  role_category: 'initiator' | 'coordinator' | 'committee' | 'admin' | 'superadmin';
-  is_superadmin?: boolean;
-}
-
-export interface ModuleProps {
-  currentUser: AuthUser | null;
-  onBackToLanding: () => void;           // Returns user to Cockpit Gateway
-  onLogout: () => void;                  // Ends user session
-  onNavigateToSuperadmin?: () => void;   // Admin shortcut if role permits
-}
-
-export default function ChecklistModule({
-  currentUser,
-  onBackToLanding,
-  onLogout
-}: ModuleProps) {
-  return (
-    <div className="min-h-screen bg-[#0E1626] text-[#F2F2F2]">
-      {/* Top Header Shell */}
-      <header className="h-16 border-b border-[#F2F2F2]/10 bg-[#191B40]/80 backdrop-blur-md px-6 flex items-center justify-between sticky top-0 z-30">
-        <div className="flex items-center gap-4">
-          <button
-            onClick={onBackToLanding}
-            className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-[#0E1626] border border-[#F2F2F2]/15 text-xs font-mono font-bold hover:bg-[#4C7FFF] hover:border-[#4C7FFF] transition"
-          >
-            <ArrowLeft className="w-4 h-4" />
-            <span>BACK TO COCKPIT</span>
-          </button>
-          <h1 className="text-lg font-black tracking-tight">Checklist System</h1>
-        </div>
-
-        <div className="flex items-center gap-3">
-          <span className="text-xs font-mono text-[#F2F2F2]/60">
-            {currentUser?.full_name || currentUser?.username} ({currentUser?.role_category})
-          </span>
-          <button
-            onClick={onLogout}
-            className="p-2 text-rose-300 hover:bg-rose-950/40 rounded-xl transition"
-            title="Logout"
-          >
-            <LogOut className="w-4 h-4" />
-          </button>
-        </div>
-      </header>
-
-      {/* Module Body */}
-      <main className="p-6 max-w-7xl mx-auto">
-        {/* Module Content */}
-      </main>
-    </div>
-  );
-}
-```
-
-### 3.3 Design System & Theme Tokens
-To ensure a consistent look and feel with the Cockpit:
-* **Background Deep:** `#0E1626`
-* **Card / Container:** `#191B40` (often with `backdrop-blur-xl` and `border border-[#F2F2F2]/10`)
-* **Primary Brand / Action:** `#4C7FFF` (Cockpit Blue)
-* **Secondary Accents:** Emerald `#10B981` (Success/Active), Rose `#F43F5E` (Danger/Stop), Amber `#F59E0B` (Pending/Alert)
-* **Text Primary:** `#F2F2F2`
-* **Typography:** Inter, Hanken Grotesk, or standard Tailwind `font-sans` with `font-mono` for IDs, status badges, and metrics.
-
-### 3.4 API Client Configuration
-Never hardcode API URLs. Always use an environment variable that defaults to the local development port or the production subpath:
-
-```typescript
-// src/checklist/api/checklistClient.ts
-const API_BASE = import.meta.env.VITE_CHECKLIST_API_URL || 'http://localhost:8001/api/v1/checklist';
-
-export async function fetchChecklists() {
-  // Retrieve the shared JWT token stored by Cockpit Login
-  const token = localStorage.getItem('kspg_access_token') || sessionStorage.getItem('kspg_access_token');
-
-  const response = await fetch(`${API_BASE}/items/`, {
-    headers: {
-      'Content-Type': 'application/json',
-      ...(token ? { 'Authorization': `Bearer ${token}` } : {})
-    }
-  });
-
-  if (response.status === 401) {
-    // Session expired; trigger re-auth
-    window.dispatchEvent(new CustomEvent('kspg:unauthorized'));
-  }
-
-  return response.json();
-}
-```
+#### 4.2 Router, Guard, Landing & SuperAdmin Wiring
+1. **Route Registration (`Frontend/src/shell/routes.tsx`):**
+   - Lazy-load `<ModulePascal>Module` with `React.lazy(...)`.
+   - Wrap inside `<AuthGuard>` and `<ModuleGuard module="<module_code>" label="<Display Name>">`.
+   - Pass standard navigation callbacks (`currentUser`, `onBackToLanding={() => navigate('/')}`, `onLogout`, `onNavigateToSuperadmin`).
+2. **Landing Page (`Frontend/src/modules/landing/LandingPage.tsx`):**
+   - Register the workspace card under `'operations'` (*Plant operations*) or `'scm'` (*SCM*) with `permitted`, `countLabel`, `toolsSummary`, and launcher handler.
 
 ---
 
-## 4. Production Microsoft IIS Gateway Specification
+## 3. Windows Server Production Deployment (IIS + Waitress + NSSM)
 
-In a Windows Server environment running **Internet Information Services (IIS)**, IIS acts as both the static file host for the compiled React SPA (`dist/`) and the reverse-proxy gateway routing API traffic to the various Django microservices.
+Do **not** use `wfastcgi`. Run each microservice on its **explicitly assigned `{{BACKEND_PORT}}`** with **Waitress** supervised by **NSSM**:
 
-### 4.1 Required IIS Server Modules
-Ensure the following extensions are installed on Windows Server:
-1. **URL Rewrite Module 2.1** (Download from Microsoft IIS downloads)
-2. **Application Request Routing (ARR 3.0)** (Download from Microsoft IIS downloads)
-
-#### Enable Proxy in ARR (Crucial One-Time Step):
-1. Open **IIS Manager**.
-2. In the left Connections tree, click the **root server node** (computer name).
-3. In the middle pane, double-click **Application Request Routing Cache**.
-4. In the right **Actions** pane, click **Server Proxy Settings...**.
-5. Check the box **Enable proxy**.
-6. Uncheck **Reverse rewrite host in response headers** (important for preserving custom host headers).
-7. Click **Apply** in the top right.
-
----
-
-### 4.2 Production `web.config` Template
-
-Place this `web.config` file inside the root folder of your IIS Website (where the built React `dist/` files reside, e.g., `C:\inetpub\wwwroot\kspg_cockpit\`):
-
-```xml
-<?xml version="1.0" encoding="UTF-8"?>
-<configuration>
-  <system.webServer>
-    <rewrite>
-      <rules>
-        <clear />
-
-        <!-- 1. Reverse Proxy: Checklist Backend (Port 8001) -->
-        <rule name="Proxy to Checklist API" stopProcessing="true">
-          <match url="^api/v1/checklist/(.*)" />
-          <action type="Rewrite" url="http://127.0.0.1:8001/api/v1/checklist/{R:1}" />
-          <serverVariables>
-            <set name="HTTP_X_FORWARDED_PROTO" value="https" />
-          </serverVariables>
-        </rule>
-
-        <!-- 2. Reverse Proxy: SFC Core Backend (Port 8000) -->
-        <rule name="Proxy to SFC Core API" stopProcessing="true">
-          <match url="^api/v1/(.*)" />
-          <action type="Rewrite" url="http://127.0.0.1:8000/api/v1/{R:1}" />
-          <serverVariables>
-            <set name="HTTP_X_FORWARDED_PROTO" value="https" />
-          </serverVariables>
-        </rule>
-
-        <!-- 3. Reverse Proxy: MinIO S3 Storage (Port 9000) -->
-        <rule name="Proxy to MinIO Media" stopProcessing="true">
-          <match url="^media/(.*)" />
-          <action type="Rewrite" url="http://127.0.0.1:9000/{R:1}" />
-        </rule>
-
-        <!-- 4. Client-side SPA Fallback: Routes all other requests to index.html -->
-        <rule name="React SPA Fallback Routes" stopProcessing="true">
-          <match url=".*" />
-          <conditions logicalGrouping="MatchAll">
-            <add input="{REQUEST_FILENAME}" matchType="IsFile" negate="true" />
-            <add input="{REQUEST_FILENAME}" matchType="IsDirectory" negate="true" />
-            <add input="{REQUEST_URI}" pattern="^/(api|media)" negate="true" />
-          </conditions>
-          <action type="Rewrite" url="/" />
-        </rule>
-
-      </rules>
-    </rewrite>
-
-    <!-- Static Content MIME Types -->
-    <staticContent>
-      <remove fileExtension=".json" />
-      <mimeMap fileExtension=".json" mimeType="application/json" />
-      <remove fileExtension=".woff2" />
-      <mimeMap fileExtension=".woff2" mimeType="font/woff2" />
-    </staticContent>
-
-    <!-- Security Headers -->
-    <httpProtocol>
-      <customHeaders>
-        <add name="X-Content-Type-Options" value="nosniff" />
-        <add name="X-Frame-Options" value="SAMEORIGIN" />
-      </customHeaders>
-    </httpProtocol>
-  </system.webServer>
-</configuration>
-```
-
----
-
-### 4.3 Running Multiple Django Backends on Windows Server (Waitress + NSSM)
-
-> **Avoid `wfastcgi`:** `wfastcgi` is deprecated, single-threaded, and notoriously unstable with Python 3.11+ / Django 5+.  
-> **Recommended Standard:** Run each Django backend using **Waitress** managed as an automatic background **Windows Service** via **NSSM (Non-Sucking Service Manager)**.
-
-#### Step 1: Install Waitress in each Python virtualenv
 ```powershell
+# Example for a module assigned port {{BACKEND_PORT}}
 pip install waitress
+
+nssm install KSPG_<Module>_Backend "C:\path\to\python.exe" "-m waitress --listen=127.0.0.1:{{BACKEND_PORT}} config.wsgi:application"
+nssm set KSPG_<Module>_Backend AppDirectory "C:\inetpub\kspg_cockpit\<ModuleDir>\backend"
+nssm set KSPG_<Module>_Backend Start SERVICE_AUTO_START
+nssm start KSPG_<Module>_Backend
 ```
 
-#### Step 2: Register Services with NSSM
-Download NSSM (`nssm.exe`) to `C:\tools\nssm\`:
-
-1. **Register SFC Backend Service (Port 8000):**
-   ```powershell
-   nssm install KSPG_SFC_Backend "C:\inetpub\kspg_sfc\Backend\venv\Scripts\python.exe" "-m waitress --port=8000 config.wsgi:application"
-   nssm set KSPG_SFC_Backend AppDirectory "C:\inetpub\kspg_sfc\Backend"
-   nssm set KSPG_SFC_Backend Start SERVICE_AUTO_START
-   nssm start KSPG_SFC_Backend
-   ```
-
-2. **Register Checklist Backend Service (Port 8001):**
-   ```powershell
-   nssm install KSPG_Checklist_Backend "C:\inetpub\kspg_checklist\venv\Scripts\python.exe" "-m waitress --port=8001 config.wsgi:application"
-   nssm set KSPG_Checklist_Backend AppDirectory "C:\inetpub\kspg_checklist"
-   nssm set KSPG_Checklist_Backend Start SERVICE_AUTO_START
-   nssm start KSPG_Checklist_Backend
-   ```
-
-3. **Register Future Module N Service (Port 8002+):**
-   Repeat the same command structure for each new module added in the future.
-
-**Result:** When Windows Server reboots or restarts, all Django backend services automatically spin up in the background. IIS receives client traffic and effortlessly proxies it to the respective services.
+Ensure every Django backend configures `USE_X_FORWARDED_HOST = True`, `SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")`, and includes your IIS hostname/IP in `DJANGO_ALLOWED_HOSTS` / `ALLOWED_HOSTS`.
 
 ---
 
-## 5. Merging Checklist (Step-by-Step)
+## 4. Mandatory Integration Verification Checklist
 
-When the external agent or developer completes the module:
+Before completing any module merge or creation, run **all** relevant checks and report exact results:
 
-1. **Frontend Drop-in:**
-   - Copy `src/checklist/` from the checklist repo into `structure/Frontend/src/checklist/`.
-   - In `structure/Frontend/src/main.tsx`:
-     - Update view state: `type ViewState = 'landing' | 'sfc' | 'checklist' | 'superadmin';`
-     - Add conditional render for `<ChecklistModule currentUser={currentUser} onBackToLanding={() => setCurrentView('landing')} onLogout={handleSessionEnd} />`.
-   - In `structure/Frontend/src/LandingPage/LandingPage.tsx`:
-     - Change the "Checklist" card from staged to active.
-     - Attach `onLaunchChecklist={() => setCurrentView('checklist')}` to its button.
-
-2. **Backend Setup:**
-   - Run the Checklist Django backend on its dedicated port (`8001`).
-   - Ensure the `.env` has the same `SECRET_KEY` as SFC.
-   - Run migrations on its own database: `python manage.py migrate`.
-
-3. **Verification:**
-   - Log in via the Cockpit login screen.
-   - Click "Launch Sequence" on the Checklist card.
-   - Verify that data loads from `:8001` with no authentication errors.
-   - Click "← Back to Cockpit" to ensure smooth navigation back to the gateway.
+1. **Frontend (`Frontend/`):**
+   - Add `<slug>` (or `modules/<slug>`) to `Frontend/src/design/migrated.txt`.
+   - Run `node scripts/design-guard.mjs` (`0` violations).
+   - Run `npx tsc --noEmit` (`0` errors in all touched/created files; leave unrelated pre-existing `src/modules/mps/` errors untouched).
+   - Run `npm run build` (exit `0`).
+2. **IIS Proxy (`Frontend/public/web.config`):**
+   - Validate XML syntax cleanly and confirm the new `ReverseProxy_<Module>API` targets `http://127.0.0.1:{{BACKEND_PORT}}` before `ReverseProxy_DjangoAPI`.
+3. **Module Backend (`<Module>/backend/`):**
+   - Run `python manage.py check` (`0` issues) and `python manage.py migrate --noinput` against its dedicated PostgreSQL DB.
+   - Run `python manage.py test` including tests verifying Cockpit SSO JWT decoding, `401` when unauthenticated, `403` for unauthorized roles/scopes, and CRUD/upload isolation on `{{BACKEND_PORT}}`.
+4. **Core Cockpit Backend (`Backend/` if `accounts` updated):**
+   - Run `python manage.py check`, `python manage.py migrate accounts`, and `python manage.py test accounts.tests_superadmin`.
+5. **End-to-End Smoke Check:**
+   - Start services via `python start_all.py` (or `python start_all.py --verify-once`), sign in once via Cockpit (`/api/v1/auth/login/`), navigate to `#/<route_slug>`, and confirm requests flow through Vite/IIS -> `127.0.0.1:{{BACKEND_PORT}}` -> PostgreSQL + MinIO with `200 OK` (and zero console/401/403 surprises).

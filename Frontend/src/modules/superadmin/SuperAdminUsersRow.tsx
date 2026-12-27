@@ -6,6 +6,8 @@ import {
   type ChecklistRole,
   getSafetyDeskRoleBadge,
   getRedFlagRoleBadge,
+  getFiveSRoleBadge,
+  normalizeFiveSRole,
 } from '../../lib/rbac';
 import { Badge, Td, Tr } from '../../ui';
 import { getRoleBadgeTone } from './superAdminRoleLabels';
@@ -21,6 +23,7 @@ interface SuperAdminUsersRowProps {
   openChecklistModal: (user: UserRow) => void;
   openDailyMdModal: (user: UserRow) => void;
   openNcmModal: (user: UserRow) => void;
+  openFiveSModal: (user: UserRow) => void;
   openMiniFactoryModal: (user: UserRow) => void;
   openRoleModal: (user: UserRow, defaultModule?: string) => void;
   openEditModal: (user: UserRow) => void;
@@ -36,6 +39,8 @@ export function SuperAdminUsersRow(props: SuperAdminUsersRowProps) {
   const chkRole = u.module_roles?.find((r) => r.module_code === 'checklist');
   const sdRole = u.module_roles?.find((r) => r.module_code === 'safety_desk');
   const rfRole = u.module_roles?.find((r) => r.module_code === 'redflag');
+  const fsRole = u.module_roles?.find((r) => r.module_code === 'fives');
+  const normFsRole = fsRole ? normalizeFiveSRole(fsRole.role_name) : 'none';
   const isSuper = Boolean(u.is_superadmin || u.role_category === 'superadmin');
   const initial = (u.first_name?.[0] || u.username?.[0] || '?').toUpperCase();
 
@@ -144,6 +149,18 @@ export function SuperAdminUsersRow(props: SuperAdminUsersRowProps) {
         ) : rfRole ? (
           <Badge tone={getRoleBadgeTone('redflag', rfRole.role_name)}>
             {getRedFlagRoleBadge(rfRole.role_name).shortLabel}
+          </Badge>
+        ) : (
+          <Badge tone="neutral">Not set</Badge>
+        )}
+      </Td>
+
+      <Td>
+        {isSuper ? (
+          <Badge tone="danger">SuperAdmin</Badge>
+        ) : normFsRole !== 'none' ? (
+          <Badge tone={getRoleBadgeTone('fives', normFsRole)}>
+            {getFiveSRoleBadge(normFsRole).shortLabel}
           </Badge>
         ) : (
           <Badge tone="neutral">Not set</Badge>

@@ -2,6 +2,7 @@ import type React from 'react';
 import type { AuthUser } from '../../lib/auth';
 import { Banner, Button, Dialog, Field, Input, Select } from '../../ui';
 import { SuperAdminDailyMdScopeFields } from './SuperAdminDailyMdScopeFields';
+import { SuperAdminFiveSScopeFields } from './SuperAdminFiveSScopeFields';
 import { getRoleDisplayName } from './superAdminRoleLabels';
 import type { SuperAdminEditFormState } from './superAdminFormDefaults';
 import type { UserRow } from './types';
@@ -299,6 +300,33 @@ export function SuperAdminEditUserModal({
                   <option value="qa">QA</option>
                 </Select>
               </Field>
+
+              <Field label="5S Central role">
+                <Select
+                  disabled={isSelf}
+                  value={editForm.fives_role}
+                  onChange={(e) => setEditForm({ ...editForm, fives_role: e.target.value })}
+                >
+                  <option value="none">No access / Not set</option>
+                  <option value="coordinator">5S Coordinator (Plant-wide)</option>
+                  <option value="plant_head">Plant Head (Gemba oversight)</option>
+                  <option value="mf_manager">Minifactory Manager (MF scoped)</option>
+                  <option value="shift_supervisor">Shift Supervisor (MF &amp; Shift)</option>
+                  <option value="team_leader">Team Leader (MF &amp; Shift)</option>
+                  <option value="auditor">5S Auditor (MF &amp; Shift)</option>
+                </Select>
+              </Field>
+
+              <div className="sm:col-span-2 lg:col-span-3">
+                <SuperAdminFiveSScopeFields
+                  role={editForm.fives_role}
+                  mfValue={editForm.fives_mf}
+                  shiftValue={editForm.fives_shift}
+                  disabled={isSelf}
+                  onChangeMf={(nextMf) => setEditForm({ ...editForm, fives_mf: nextMf })}
+                  onChangeShift={(nextShift) => setEditForm({ ...editForm, fives_shift: nextShift })}
+                />
+              </div>
             </div>
           </div>
 

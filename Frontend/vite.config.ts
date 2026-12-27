@@ -32,6 +32,13 @@ export default defineConfig(() => {
       host: true,
       allowedHosts: true as const,
       proxy: {
+        // Proxy 5S Central Backend API (port 8009) — MUST be before generic /api/v1
+        '/api/v1/five-s': {
+          target: process.env.VITE_FIVE_S_API_TARGET || 'http://127.0.0.1:8009',
+          changeOrigin: true,
+          secure: false,
+          cookieDomainRewrite: 'localhost',
+        },
         // Proxy NCM Backend API (port 8007) — MUST be before generic /api/v1
         '/api/v1/ncm': {
           target: process.env.VITE_NCM_API_TARGET || 'http://127.0.0.1:8007',

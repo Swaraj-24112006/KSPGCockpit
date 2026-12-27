@@ -4,6 +4,7 @@ import {
   MPS_ROLE_DEFINITIONS,
   DAILY_MD_ROLE_DEFINITIONS,
   NCM_ROLE_DEFINITIONS,
+  FIVE_S_ROLE_DEFINITIONS,
   getModuleFriendlyName,
 } from '../../lib/rbac';
 import { superAdminApi } from './api';
@@ -26,7 +27,9 @@ export function useSuperAdminModuleActions(s: SuperAdminState) {
     setUpdatingDailyMdUserId,
     setSelectedUserForNcm, setNewNcmRole, setNewNcmMf, setShowNcmModal,
     setUpdatingNcmUserId,
-    fetchUsers, fetchMpsUsers, fetchChecklistUsers, fetchDailyMdUsers, fetchNcmUsers, fetchSummary,
+    setSelectedUserForFiveS, setNewFiveSRole, setNewFiveSMf, setNewFiveSShift, setShowFiveSModal,
+    setUpdatingFiveSUserId,
+    fetchUsers, fetchMpsUsers, fetchChecklistUsers, fetchDailyMdUsers, fetchNcmUsers, fetchFiveSUsers, fetchSummary,
   } = s;
 
   const handleAssignModuleRole = async (e: React.FormEvent) => {
@@ -42,7 +45,7 @@ export function useSuperAdminModuleActions(s: SuperAdminState) {
         shift?: string;
         shifts?: string[];
       } = { ...moduleAssignForm };
-      if (moduleAssignForm.module_code === 'daily_md') {
+      if (moduleAssignForm.module_code === 'daily_md' || moduleAssignForm.module_code === 'fives') {
         payload.mini_factories = String(moduleAssignForm.mini_factory || 'MF1')
           .split(',')
           .map((s) => s.trim())
@@ -67,6 +70,7 @@ export function useSuperAdminModuleActions(s: SuperAdminState) {
       fetchChecklistUsers();
       fetchDailyMdUsers();
       fetchNcmUsers();
+      fetchFiveSUsers();
       fetchSummary();
     } catch (err: any) {
       toast.error(err?.message || 'Failed to assign module role.');
@@ -244,6 +248,68 @@ export function useSuperAdminModuleActions(s: SuperAdminState) {
     }
   };
 
+  const openFiveSModal = (user: UserRow) => {
+    setSelectedUserForFiveS(user);
+    const fsEntry = user.module_roles?.find((r) => r.module_code === 'fives');
+    const existing = fsEntry?.role_name || 'none';
+    const normMap: Record<string, string> = {
+      admin: 'coordinator',
+      committee: 'shift_supervisor',
+      initiator: 'auditor',
+    };
+    const resolved = normMap[existing] || existing;
+    setNewFiveSRole(resolved !== 'none' ? resolved : 'auditor');
+    const fsMfsList = fsEntry?.mini_factories || fsEntry?.miniFactories;
+    setNewFiveSMf(
+      Array.isArray(fsMfsList) && fsMfsList.length > 0
+        ? fsMfsList.join(',')
+        : fsEntry?.mini_factory || user.mini_factory || 'MF1'
+    );
+    const fsShiftsList = fsEntry?.shifts;
+    const curShift = Array.isArray(fsShiftsList) && fsShiftsList.length > 0
+      ? fsShiftsList.map((sh) => String(sh).toUpperCase()).join(',')
+      : String(fsEntry?.shift || 'ALL').toUpperCase();
+    setNewFiveSShift(curShift || 'ALL');
+    setShowFiveSModal(true);
+  };
+
+  const handleAssignFiveSRole = async (
+    user: UserRow,
+    roleName: string,
+    miniFactory?: string,
+    shift?: string
+  ) => {
+    setUpdatingFiveSUserId(user.id);
+    try {
+      const isPlantWide = roleName === 'coordinator' || roleName === 'plant_head';
+      const mfStr = isPlantWide ? 'ALL' : miniFactory || user.mini_factory || 'MF1';
+      const shStr = isPlantWide || roleName === 'mf_manager' ? 'ALL' : shift || 'A';
+      const res = await superAdminApi.assignModuleRole(user.id, {
+        module_code: 'fives',
+        role_name: roleName,
+        mini_factory: mfStr,
+        mini_factories: mfStr.split(',').map((item) => item.trim()).filter(Boolean),
+        shift: shStr,
+        shifts: shStr.split(',').map((item) => item.trim().toUpperCase()).filter(Boolean),
+      });
+      setShowFiveSModal(false);
+      const roleLabel =
+        FIVE_S_ROLE_DEFINITIONS.find((r) => r.id === roleName)?.label ||
+        (roleName === 'none' ? 'No Access' : roleName);
+      toast.success(`Assigned ${roleLabel} to ${user.full_name || user.username}`);
+      if (selectedUser?.id === user.id && res.data) {
+        setSelectedUser(res.data);
+      }
+      fetchFiveSUsers();
+      fetchUsers();
+      fetchSummary();
+    } catch (err: any) {
+      toast.error(err?.message || 'Failed to update 5S Central role.');
+    } finally {
+      setUpdatingFiveSUserId(null);
+    }
+  };
+
   const openRoleModal = (user: UserRow, defaultModule: string = 'kaizen') => {
     setSelectedUser(user);
     const allowed = getAllowedRolesForModule(defaultModule);
@@ -271,6 +337,8 @@ export function useSuperAdminModuleActions(s: SuperAdminState) {
     handleAssignDailyMdRole,
     openNcmModal,
     handleAssignNcmRole,
+    openFiveSModal,
+    handleAssignFiveSRole,
     openRoleModal,
   };
 }

@@ -1,6 +1,6 @@
 """Single-command launcher for KSPG Cockpit backend microservices and Frontend.
 
-Starts infrastructure checks (PostgreSQL, Redis, MinIO), launches all 8 Django
+Starts infrastructure checks (PostgreSQL, Redis, MinIO), launches all 9 Django
 backend microservices in parallel, waits until every backend port is listening,
 and only then starts the Vite unified Frontend on port 5173.
 
@@ -98,6 +98,13 @@ def build_backend_specs(python_exe: str) -> List[ServiceSpec]:
             cwd=ROOT_DIR / "dailyMDreport5" / "backend",
             cmd=(python_exe, "manage.py", "runserver", "0.0.0.0:8008", "--noreload"),
             health_url="http://127.0.0.1:8008/api/auth/status",
+        ),
+        ServiceSpec(
+            name="five-s",
+            port=8009,
+            cwd=ROOT_DIR / "five-s" / "Backend",
+            cmd=(python_exe, "manage.py", "runserver", "0.0.0.0:8009", "--noreload"),
+            health_url="http://127.0.0.1:8009/api/v1/five-s/health/",
         ),
     ]
 
@@ -274,7 +281,7 @@ def main() -> int:
         else:
             print("  minio       :9000  [REUSED]")
 
-        print("[3/4] Starting all 8 backend microservices and waiting for ports...")
+        print("[3/4] Starting all 9 backend microservices and waiting for ports...")
         backend_specs = build_backend_specs(python_exe)
         launched_backends: List[Tuple[ServiceSpec, Optional[subprocess.Popen], Path, str]] = []
         for spec in backend_specs:
@@ -307,6 +314,7 @@ def main() -> int:
         print("KSPG Cockpit Stack is UP!")
         print("  Frontend URL : http://localhost:5173/")
         print("  Daily MD API : http://127.0.0.1:8008  (via /api/daily-md)")
+        print("  5S Central   : http://127.0.0.1:8009  (via /api/v1/five-s)")
         print("  MinIO Console: http://127.0.0.1:9001")
         print(f"  Logs Folder  : {LOG_DIR}")
         print("=" * 68)

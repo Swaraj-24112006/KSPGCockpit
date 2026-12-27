@@ -21,7 +21,7 @@ import {
 const SfcDashboard = lazy(() => import('./modules/sfc/SfcDashboard'));
 const KaizenModule = lazy(() => import('./modules/kaizen/KaizenModule'));
 const RedFlagModule = lazy(() => import('./modules/redflag/RedFlagModule'));
-const FiveSModule = lazy(() => import('./modules/fiveS/FiveSModule'));
+const FiveSModule = lazy(() => import('./modules/five-s/FiveSModule'));
 const SafetyModule = lazy(() => import('./modules/safety/SafetyModule'));
 const PpsrModule = lazy(() => import('./modules/ppsr/PpsrModule'));
 const CftAwardsModule = lazy(() => import('./modules/cft/CftAwardsModule'));
@@ -134,9 +134,7 @@ function SfcWorkspace() {
               initialAction={actionParam}
             />
           )}
-          {activeModule === 'fives' && (
-            <FiveSModule audits={sfc.fiveSAudits} onAddAudit={sfc.handleAddFiveSAudit} initialAction={actionParam} />
-          )}
+          {activeModule === 'fives' && <FiveSModule />}
           {activeModule === 'safety' && (
             <SafetyModule
               incidents={sfc.safetyIncidents} onAddIncident={sfc.handleAddSafetyIncident} onUpdateIncident={sfc.handleUpdateSafetyIncident}

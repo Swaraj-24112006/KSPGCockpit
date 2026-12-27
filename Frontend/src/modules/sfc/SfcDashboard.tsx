@@ -55,6 +55,7 @@ export default function SfcDashboard({
 
   const userRole: RoleCategory = currentUser?.role_category || 'initiator';
   const roleBadge = getRoleBadge(userRole);
+  const hasFiveSAccess = hasModuleAccess(currentUser, 'fives');
 
   const approvedKaizens = kaizens.filter((k) => k.status === 'Approved' || k.status === 'Good Point').length;
   const pendingKaizens = kaizens.filter((k) => k.status === 'Pending').length;
@@ -83,7 +84,7 @@ export default function SfcDashboard({
     openRedFlagsCount: openRedFlags.length,
     closedRedFlagsCount,
     openSafetyCount,
-  });
+  }).filter((app) => app.id !== 'fives' || hasFiveSAccess);
 
   const filteredApps = activeFilter === 'all' ? sfcApps : sfcApps.filter((app) => app.id === activeFilter);
 
@@ -91,7 +92,7 @@ export default function SfcDashboard({
     { id: 'all', label: 'All apps', count: sfcApps.length },
     { id: 'kaizen', label: 'Kaizen' },
     { id: 'ppsr', label: 'PPSR 8D' },
-    { id: 'fives', label: '5S audits' },
+    ...(hasFiveSAccess ? [{ id: 'fives', label: '5S audits' }] : []),
     { id: 'redflag', label: 'Red flag', count: openRedFlags.length > 0 ? openRedFlags.length : undefined },
     { id: 'safety', label: 'Safety', count: openSafetyCount > 0 ? openSafetyCount : undefined },
   ];
@@ -100,7 +101,11 @@ export default function SfcDashboard({
     <div className="max-w-[1536px] mx-auto px-4 sm:px-6 py-6 space-y-6">
       <PageHeader
         title="Shop Floor Control"
-        description="Launch continuous improvement, 8D problem solving, 5S auditing, red flag alerts, and safety modules."
+        description={
+          hasFiveSAccess
+            ? 'Launch continuous improvement, 8D problem solving, 5S auditing, red flag alerts, and safety modules.'
+            : 'Launch continuous improvement, 8D problem solving, red flag alerts, and safety modules.'
+        }
         actions={
           <div className="flex items-center gap-2">
             <Button variant="secondary" size="sm" icon={Bell} onClick={() => setShowNotifications(true)}>
@@ -131,12 +136,21 @@ export default function SfcDashboard({
           tone={openRedFlags.length > 0 ? 'danger' : 'ok'}
           hint={`${closedRedFlagsCount} resolved`}
         />
-        <Stat
-          label="Average 5S score"
-          value={`${avgFiveSScore}%`}
-          tone={avgFiveSScore >= 80 ? 'ok' : fiveSAudits.length > 0 ? 'warn' : 'neutral'}
-          hint={`${openSafetyCount} open safety hazards`}
-        />
+        {hasFiveSAccess ? (
+          <Stat
+            label="Average 5S score"
+            value={`${avgFiveSScore}%`}
+            tone={avgFiveSScore >= 80 ? 'ok' : fiveSAudits.length > 0 ? 'warn' : 'neutral'}
+            hint={`${openSafetyCount} open safety hazards`}
+          />
+        ) : (
+          <Stat
+            label="Open safety hazards"
+            value={openSafetyCount}
+            tone={openSafetyCount > 0 ? 'danger' : 'ok'}
+            hint="Zero harm safety desk"
+          />
+        )}
       </div>
 
       <Tabs

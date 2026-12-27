@@ -1093,6 +1093,193 @@ export function getUserNcmRole(user: AuthUser | null | undefined): NcmRole | 'su
   return 'none';
 }
 
+// ── 5S Central Auditing & CAPA Role Governance (FIVES_RBAC.md) ───────────────
+
+export type FiveSRole =
+  | 'coordinator'
+  | 'plant_head'
+  | 'mf_manager'
+  | 'shift_supervisor'
+  | 'team_leader'
+  | 'auditor'
+  | 'none';
+
+export interface FiveSRoleDefinition {
+  id: Exclude<FiveSRole, 'none'>;
+  label: string;
+  shortLabel: string;
+  description: string;
+  scopeKind: 'plant' | 'factory' | 'factory_shift';
+}
+
+export const FIVE_S_ROLE_DEFINITIONS: FiveSRoleDefinition[] = [
+  {
+    id: 'coordinator',
+    label: '5S Coordinator',
+    shortLabel: 'Coordinator',
+    description:
+      'Plant-wide 5S owner: full floor governance, Standards & Setup, repeating schedules, shift assignments, manager-escalated CAPA sign-off, and CSV reports.',
+    scopeKind: 'plant',
+  },
+  {
+    id: 'plant_head',
+    label: 'Plant Head',
+    shortLabel: 'Plant Head',
+    description:
+      'Plant-wide executive oversight: dashboards, leaderboards, random audits, and Gemba reality-check overrides (-20 pt mismatch penalty).',
+    scopeKind: 'plant',
+  },
+  {
+    id: 'mf_manager',
+    label: 'Minifactory Manager',
+    shortLabel: 'MF Manager',
+    description:
+      'Scoped to assigned Mini-Factory (all shifts): dashboards, zone leaderboards, and escalated CAPA post-escalation closure proof.',
+    scopeKind: 'factory',
+  },
+  {
+    id: 'shift_supervisor',
+    label: 'Shift Supervisor',
+    shortLabel: 'Shift Supervisor',
+    description:
+      'Scoped to assigned Mini-Factory and Shift(s): verifies Team Leader closures (approve/reject) and escalates overdue or stubborn tickets.',
+    scopeKind: 'factory_shift',
+  },
+  {
+    id: 'team_leader',
+    label: 'Team Leader',
+    shortLabel: 'Team Leader',
+    description:
+      'Scoped to assigned Mini-Factory and Shift(s): views own area health and uploads live After-photo closure proof for assigned findings.',
+    scopeKind: 'factory_shift',
+  },
+  {
+    id: 'auditor',
+    label: '5S Auditor',
+    shortLabel: 'Auditor',
+    description:
+      'Scoped to assigned Mini-Factory and Shift(s): executes Planned scheduled audits, Random checks, and Quick spot tickets using live camera capture.',
+    scopeKind: 'factory_shift',
+  },
+];
+
+const FIVE_S_LEGACY_ALIAS_MAP: Record<string, FiveSRole> = {
+  admin: 'coordinator',
+  committee: 'shift_supervisor',
+  initiator: 'auditor',
+};
+
+const FIVE_S_VALID_ROLES = new Set<FiveSRole>([
+  'coordinator',
+  'plant_head',
+  'mf_manager',
+  'shift_supervisor',
+  'team_leader',
+  'auditor',
+  'none',
+]);
+
+export function normalizeFiveSRole(rawRole?: string | null): FiveSRole {
+  const low = (rawRole || 'none').toLowerCase().trim();
+  if (FIVE_S_LEGACY_ALIAS_MAP[low]) return FIVE_S_LEGACY_ALIAS_MAP[low];
+  if (FIVE_S_VALID_ROLES.has(low as FiveSRole)) return low as FiveSRole;
+  return 'none';
+}
+
+export function getFiveSRoleBadge(role: FiveSRole | string = 'none'): {
+  label: string;
+  shortLabel: string;
+  description: string;
+} {
+  const normalized = normalizeFiveSRole(role);
+  const match = FIVE_S_ROLE_DEFINITIONS.find((r) => r.id === normalized);
+  if (match) return match;
+  return {
+    label: 'No Access',
+    shortLabel: 'No Access',
+    description: 'No access assigned to 5S Central Auditing.',
+  };
+}
+
+export function getUserFiveSRole(user: AuthUser | null | undefined): FiveSRole {
+  if (!user) return 'none';
+  if (user.is_superadmin || user.role_category === 'superadmin' || (user as any).isSuperadmin) {
+    return 'coordinator';
+  }
+  const rolesList: any[] = user.module_roles || (user as any).moduleRoles || [];
+  if (Array.isArray(rolesList)) {
+    const found = rolesList.find((r: any) => (r.module_code || r.moduleCode || '').toLowerCase() === 'fives');
+    if (found) {
+      return normalizeFiveSRole(found.role_name || found.roleName || 'none');
+    }
+  }
+  return 'none';
+}
+
+export function getUserFiveSMiniFactories(user: AuthUser | null | undefined): string[] {
+  if (!user) return [];
+  const role = getUserFiveSRole(user);
+  if (role === 'none') return [];
+  if (role === 'coordinator' || role === 'plant_head') return ['ALL'];
+
+  const rolesList: any[] = user.module_roles || (user as any).moduleRoles || [];
+  const found = Array.isArray(rolesList)
+    ? rolesList.find((r: any) => (r.module_code || r.moduleCode || '').toLowerCase() === 'fives')
+    : undefined;
+
+  const rawList: string[] = found
+    ? (Array.isArray(found.mini_factories) && found.mini_factories.length > 0
+        ? found.mini_factories
+        : Array.isArray(found.miniFactories) && found.miniFactories.length > 0
+          ? found.miniFactories
+          : [found.mini_factory || found.miniFactory || user.mini_factory || 'MF1'])
+    : [user.mini_factory || 'MF1'];
+
+  const normalized = rawList
+    .map((m) => {
+      const up = String(m || '').trim().toUpperCase();
+      if (up === 'MACH' || up === 'MC' || up === 'MACHINING') return 'M/C';
+      return up;
+    })
+    .filter(Boolean);
+
+  if (normalized.includes('ALL')) {
+    if (role === 'auditor') return ['ALL'];
+    const fb = String(user.mini_factory || 'MF1').trim().toUpperCase();
+    return [fb && fb !== 'ALL' ? (fb === 'MACH' || fb === 'MC' ? 'M/C' : fb) : 'MF1'];
+  }
+  return Array.from(new Set(normalized.length > 0 ? normalized : ['MF1']));
+}
+
+export function getUserFiveSShifts(user: AuthUser | null | undefined): string[] {
+  if (!user) return [];
+  const role = getUserFiveSRole(user);
+  if (role === 'none') return [];
+  if (role === 'coordinator' || role === 'plant_head' || role === 'mf_manager') return ['ALL'];
+
+  const rolesList: any[] = user.module_roles || (user as any).moduleRoles || [];
+  const found = Array.isArray(rolesList)
+    ? rolesList.find((r: any) => (r.module_code || r.moduleCode || '').toLowerCase() === 'fives')
+    : undefined;
+
+  const rawShifts: string[] = found
+    ? (Array.isArray(found.shifts) && found.shifts.length > 0
+        ? found.shifts
+        : String(found.shift || 'ALL').split(','))
+    : ['ALL'];
+
+  const cleaned = rawShifts
+    .map((s) => String(s || '').trim().toUpperCase())
+    .map((s) => (s.startsWith('SHIFT ') ? s.slice(6).trim() : s))
+    .filter((s) => s === 'ALL' || s === 'A' || s === 'B' || s === 'C');
+
+  if (cleaned.includes('ALL') || (cleaned.includes('A') && cleaned.includes('B') && cleaned.includes('C'))) {
+    return ['ALL'];
+  }
+  if (cleaned.length > 0) return Array.from(new Set(cleaned));
+  return role === 'auditor' ? ['ALL'] : ['A'];
+}
+
 /**
  * Check if the user has authorization to access a given module.
  * Returns false if the user has 'none' (No Access) or is not assigned to the module.
@@ -1123,6 +1310,9 @@ export function hasModuleAccess(
   }
   if (moduleCode === 'ncm') {
     return getUserNcmRole(user) !== 'none';
+  }
+  if (moduleCode === 'fives') {
+    return getUserFiveSRole(user) !== 'none';
   }
   if (moduleCode === 'cft-awards') {
     const kaizenRole = getUserModuleRole(user, 'kaizen');

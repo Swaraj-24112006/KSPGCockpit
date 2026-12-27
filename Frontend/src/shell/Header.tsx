@@ -2,9 +2,11 @@ import { BarChart3, Compass, ShieldAlert } from 'lucide-react';
 import { useNavigate, useParams } from 'react-router';
 import { getUser } from '../lib/auth';
 import {
+  getFiveSRoleBadge,
   getRedFlagRoleBadge,
   getRoleBadge,
   getSafetyDeskRoleBadge,
+  getUserFiveSRole,
   getUserModuleRole,
   getUserRedFlagRole,
   getUserSafetyDeskRole,
@@ -27,6 +29,9 @@ function resolveCurrentTabRoleLabel(user: ReturnType<typeof getUser>, currentMod
   }
   if (currentModule === 'safety') {
     return getSafetyDeskRoleBadge(getUserSafetyDeskRole(user)).label;
+  }
+  if (currentModule === 'fives') {
+    return getFiveSRoleBadge(getUserFiveSRole(user)).label;
   }
   if (currentModule === 'global-dashboard') {
     return getRoleBadge(user?.role_category || 'initiator', 'SFC').label;

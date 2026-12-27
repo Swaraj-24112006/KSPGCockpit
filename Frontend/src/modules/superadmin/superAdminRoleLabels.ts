@@ -3,9 +3,11 @@ import {
   CHECKLIST_ROLE_DEFINITIONS,
   DAILY_MD_ROLE_DEFINITIONS,
   NCM_ROLE_DEFINITIONS,
+  FIVE_S_ROLE_DEFINITIONS,
   getSafetyDeskRoleBadge,
   getRedFlagRoleBadge,
   normalizeDailyMdRole,
+  normalizeFiveSRole,
 } from '../../lib/rbac';
 import type { BadgeTone } from '../../ui';
 import type { RbacMetadata, UserRow } from './types';
@@ -37,6 +39,9 @@ export function resolveAllowedRolesForModule(rbacMetadata: RbacMetadata | null, 
     ];
   }
   if (moduleCode === 'ncm') return ['ncm_coordinator', 'scanner', 'cft_member', 'qa', 'none'];
+  if (moduleCode === 'fives') {
+    return ['coordinator', 'plant_head', 'mf_manager', 'shift_supervisor', 'team_leader', 'auditor', 'none'];
+  }
   if (moduleCode === 'safety_desk') return ['initiator', 'committee', 'coordinator', 'medical_officer', 'none'];
   if (moduleCode === 'redflag') return ['initiator', 'action_owner', 'quality_reviewer', 'coordinator', 'none'];
   return ['initiator', 'committee', 'coordinator', 'admin', 'none'];
@@ -73,6 +78,11 @@ export function getRoleDisplayName(moduleCode: string, roleName: string): string
   }
   if (moduleCode === 'ncm') {
     const def = NCM_ROLE_DEFINITIONS.find((r) => r.id === roleName);
+    if (def) return def.label;
+  }
+  if (moduleCode === 'fives') {
+    const normalized = normalizeFiveSRole(roleName);
+    const def = FIVE_S_ROLE_DEFINITIONS.find((r) => r.id === normalized);
     if (def) return def.label;
   }
   if (moduleCode === 'safety_desk') {
@@ -122,6 +132,13 @@ export function getRoleBadgeTone(moduleCode: string, roleName: string): BadgeTon
     if (roleName === 'ncm_coordinator') return 'info';
     if (roleName === 'qa') return 'ok';
     if (roleName === 'cft_member') return 'warn';
+    return 'neutral';
+  }
+  if (moduleCode === 'fives') {
+    const nr = normalizeFiveSRole(roleName);
+    if (nr === 'coordinator' || nr === 'plant_head') return 'info';
+    if (nr === 'mf_manager' || nr === 'shift_supervisor') return 'warn';
+    if (nr === 'team_leader' || nr === 'auditor') return 'ok';
     return 'neutral';
   }
   if (moduleCode === 'safety_desk') {

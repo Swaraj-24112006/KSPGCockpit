@@ -1,6 +1,7 @@
 import type React from 'react';
 import { Banner, Button, Dialog, Field, Input, Select } from '../../ui';
 import { SuperAdminDailyMdScopeFields } from './SuperAdminDailyMdScopeFields';
+import { SuperAdminFiveSScopeFields } from './SuperAdminFiveSScopeFields';
 import type { SuperAdminCreateFormState } from './superAdminFormDefaults';
 
 interface SuperAdminCreateUserModalProps {
@@ -302,6 +303,34 @@ export function SuperAdminCreateUserModal({
                 <option value="qa">QA</option>
               </Select>
             </Field>
+
+            <Field label="5S Central role" error={createFieldErrors.fives_role}>
+              <Select
+                value={createForm.fives_role}
+                onChange={(e) => {
+                  setCreateForm({ ...createForm, fives_role: e.target.value });
+                  clearErr('fives_role');
+                }}
+              >
+                <option value="none">No access / Not set</option>
+                <option value="coordinator">5S Coordinator (Plant-wide)</option>
+                <option value="plant_head">Plant Head (Gemba oversight)</option>
+                <option value="mf_manager">Minifactory Manager (MF scoped)</option>
+                <option value="shift_supervisor">Shift Supervisor (MF &amp; Shift)</option>
+                <option value="team_leader">Team Leader (MF &amp; Shift)</option>
+                <option value="auditor">5S Auditor (MF &amp; Shift)</option>
+              </Select>
+            </Field>
+
+            <div className="sm:col-span-2 lg:col-span-3">
+              <SuperAdminFiveSScopeFields
+                role={createForm.fives_role}
+                mfValue={createForm.fives_mf}
+                shiftValue={createForm.fives_shift}
+                onChangeMf={(nextMf) => setCreateForm({ ...createForm, fives_mf: nextMf })}
+                onChangeShift={(nextShift) => setCreateForm({ ...createForm, fives_shift: nextShift })}
+              />
+            </div>
           </div>
         </div>
 

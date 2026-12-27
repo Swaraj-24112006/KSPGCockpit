@@ -14,9 +14,10 @@ import {
   resolveAvailableModules,
 } from './superAdminRoleLabels';
 import { useSuperAdminNcmState } from './useSuperAdminNcmState';
+import { useSuperAdminFiveSState } from './useSuperAdminFiveSState';
 
 export function useSuperAdminState() {
-  const [activeTab, setActiveTab] = useState<'users' | 'roles' | 'mps' | 'checklist' | 'daily_md' | 'ncm' | 'audit'>('users');
+  const [activeTab, setActiveTab] = useState<'users' | 'roles' | 'mps' | 'checklist' | 'daily_md' | 'ncm' | 'fives' | 'audit'>('users');
   const { toasts, removeToast, toast } = useToast();
 
   const [summary, setSummary] = useState<SummaryData | null>(null);
@@ -99,6 +100,7 @@ export function useSuperAdminState() {
   const [newDailyMdShift, setNewDailyMdShift] = useState<string>('A');
 
   const ncmState = useSuperAdminNcmState(activeTab === 'ncm');
+  const fiveSState = useSuperAdminFiveSState(activeTab === 'fives');
 
   const [auditLogs, setAuditLogs] = useState<AuditLogRow[]>([]);
   const [loadingAudit, setLoadingAudit] = useState(false);
@@ -450,6 +452,7 @@ export function useSuperAdminState() {
     getAllowedRolesForModule, availableModules, modRolesSummary,
     fetchMpsUsers, fetchChecklistUsers, fetchDailyMdUsers, fetchSummary, fetchUsers, fetchAuditLogs,
     ...ncmState,
+    ...fiveSState,
   };
 }
 

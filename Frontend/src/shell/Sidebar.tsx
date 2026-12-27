@@ -7,7 +7,7 @@ import { useNavigate, useParams, useSearchParams } from 'react-router';
 import { getUser, logout as authLogout } from '../lib/auth';
 import {
   canAccessPpsrTab, canAccessTab, getModuleFriendlyName,
-  getUserModuleRole, getUserRedFlagRole, hasModuleAccess,
+  getUserFiveSRole, getUserModuleRole, getUserRedFlagRole, hasModuleAccess,
   type PpsrSubTab,
 } from '../lib/rbac';
 import { cx } from '../lib/cx';
@@ -52,6 +52,18 @@ export default function Sidebar({
   const ppsrRole = getUserModuleRole(user, 'ppsr');
   const rfRole = getUserRedFlagRole(user);
   const safetyRole = getUserModuleRole(user, 'safety');
+  const fiveSRole = getUserFiveSRole(user);
+  const hasFiveSAccess = hasModuleAccess(user, 'fives');
+  const canViewFiveSDash =
+    fiveSRole === 'coordinator' ||
+    fiveSRole === 'plant_head' ||
+    fiveSRole === 'mf_manager' ||
+    fiveSRole === 'shift_supervisor' ||
+    fiveSRole === 'team_leader';
+  const canViewFiveSLeaderboard =
+    fiveSRole === 'coordinator' ||
+    fiveSRole === 'plant_head' ||
+    fiveSRole === 'mf_manager';
   const isSuper = !user || Boolean(user.is_superadmin || user.role_category === 'superadmin');
   const canRaiseSafety = isSuper || safetyRole === 'initiator' || safetyRole === 'coordinator';
   const canViewAccidents = isSuper || safetyRole === 'coordinator' || safetyRole === 'committee' || safetyRole === 'medical_officer';
@@ -68,6 +80,8 @@ export default function Sidebar({
     onMobileClose();
   };
 
+  const fivesTab = (searchParams.get('tab') || '').toLowerCase();
+
   const modules: {
     key: string;
     label: string;
@@ -76,15 +90,50 @@ export default function Sidebar({
     badge?: { count: number; tone: 'danger' | 'warn' };
     subs?: SubItem[];
   }[] = [
-    { key: 'fives', label: '5S Auditing', to: '/sfc/fives', icon: Layers, subs: [
-      { label: 'Dashboard', to: '/sfc/fives?action=dashboard', match: (_, a) => !a || a === 'dashboard' },
-      { label: 'Raise 25-pt audit', to: '/sfc/fives?action=audit-new', match: (_, a) => a === 'audit-new' },
-      { label: 'Audit logs', to: '/sfc/fives?action=audits-list', match: (_, a) => a === 'audits-list' },
-      { label: 'Presentation mode', to: '/sfc/fives?action=presentation', match: (_, a) => a === 'presentation' },
-      { label: '1S Red tags', to: '/sfc/fives?action=redtags', match: (_, a) => a === 'redtags' },
-      { label: 'CAPA actions', to: '/sfc/fives?action=actions', match: (_, a) => a === 'actions' },
-      { label: '3S SOC Gemba', to: '/sfc/fives?action=soc', match: (_, a) => a === 'soc' },
-    ]},
+    ...(hasFiveSAccess
+      ? [
+          {
+            key: 'fives',
+            label: '5S Auditing',
+            to: canViewFiveSDash ? '/sfc/fives?tab=dashboard' : '/sfc/fives?tab=capa',
+            icon: Layers,
+            subs: [
+              {
+                label: 'Dashboard & floor map',
+                to: '/sfc/fives?tab=dashboard&chart=FLOOR_MAP',
+                match: () => (!fivesTab && canViewFiveSDash) || fivesTab === 'dashboard',
+                visible: canViewFiveSDash,
+              },
+              {
+                label: 'Leaderboard',
+                to: '/sfc/fives?tab=leaderboard',
+                match: () => fivesTab === 'leaderboard',
+                visible: canViewFiveSLeaderboard,
+              },
+              {
+                label: 'CAPA queue',
+                to: '/sfc/fives?tab=capa',
+                match: () => fivesTab === 'capa' || (!fivesTab && !canViewFiveSDash),
+              },
+              {
+                label: 'Start audit / spot',
+                to: '/sfc/fives?tab=audit',
+                match: () => fivesTab === 'audit',
+              },
+              {
+                label: 'Planned schedule',
+                to: '/sfc/fives?tab=planned',
+                match: () => fivesTab === 'planned',
+              },
+              {
+                label: 'Standards & setup',
+                to: '/sfc/fives?tab=standards',
+                match: () => fivesTab === 'standards',
+              },
+            ],
+          },
+        ]
+      : []),
     { key: 'safety', label: 'Safety Desk', to: '/sfc/safety', icon: ShieldAlert, subs: [
       { label: 'Zero Harm dashboard', to: '/sfc/safety?action=dashboard', match: (_, a) => !a || a === 'dashboard' },
       { label: 'Review queue & drafts', to: '/sfc/safety?action=governance', match: (_, a) => a === 'governance' },

@@ -1391,6 +1391,119 @@ class Phase8RealShapedUsersProtectionTests(TestCase):
         )
         self.assertIsNone(log_bad.ip_address)
 
+    def test_fives_six_roles_claims_directory_and_sync_payload(self):
+        """
+        Verify 5S 6-role RBAC (FIVES_RBAC.md):
+        - /rbac-metadata/ exposes the 6 5S roles + none
+        - Create / PATCH / assign-module-role normalize factory & shift per role
+        - issue_tokens_for_user emits display_name, five_s_role, five_s_mfs, five_s_shifts
+        - SuperAdmin gets coordinator (ALL, ALL)
+        - /api/v1/auth/five-s/users/ exposes active 5S users to Coordinator/SuperAdmin and forbids others
+        """
+        from accounts.five_s_sync import build_five_s_sync_payload_for_user
+        from accounts.views import issue_tokens_for_user
+
+        self.client.force_authenticate(user=self.superadmin)
+        res_meta = self.client.get('/api/v1/auth/superadmin/rbac-metadata/')
+        self.assertEqual(res_meta.status_code, 200)
+        mod_map = get_field(res_meta.json()['data'], 'module_roles_map', 'moduleRolesMap')
+        self.assertEqual(
+            mod_map.get('fives'),
+            ['coordinator', 'plant_head', 'mf_manager', 'shift_supervisor', 'team_leader', 'auditor', 'none'],
+        )
+
+        # SuperAdmin token claims -> coordinator, ALL, ALL
+        _, sa_access = issue_tokens_for_user(self.superadmin)
+        self.assertEqual(sa_access['five_s_role'], 'coordinator')
+        self.assertEqual(list(sa_access['five_s_mfs']), ['ALL'])
+        self.assertEqual(list(sa_access['five_s_shifts']), ['ALL'])
+
+        # Regular user without fives role -> empty claims & 403 on directory
+        reg_user = CustomUser.objects.create_user(
+            username='fives_regular_user',
+            employee_id='EMP-5S-REG',
+            password='Password@123',
+            mini_factory='MF1',
+        )
+        _, reg_access = issue_tokens_for_user(reg_user)
+        self.assertEqual(reg_access['five_s_role'], '')
+        self.assertEqual(list(reg_access['five_s_mfs']), [])
+        self.assertEqual(list(reg_access['five_s_shifts']), [])
+        self.client.force_authenticate(user=reg_user)
+        self.assertEqual(self.client.get('/api/v1/auth/five-s/users/').status_code, 403)
+
+        # Create users across all 6 5S roles
+        self.client.force_authenticate(user=self.superadmin)
+        specs = [
+            ('fives_coord', 'coordinator', 'MF1', 'A', ['ALL'], ['ALL']),
+            ('fives_ph', 'plant_head', 'MF2', 'B', ['ALL'], ['ALL']),
+            ('fives_mgr', 'mf_manager', 'M/C', 'B', ['M/C'], ['ALL']),
+            ('fives_sup', 'shift_supervisor', 'MF2', 'B', ['MF2'], ['B']),
+            ('fives_tl', 'team_leader', 'MF1', 'A', ['MF1'], ['A']),
+            ('fives_aud', 'auditor', 'MF3', 'C', ['MF3'], ['C']),
+        ]
+        for idx, (uname, role_val, mf, sh, exp_mfs, exp_shifts) in enumerate(specs, start=1):
+            res_c = self.client.post(
+                '/api/v1/auth/superadmin/users/',
+                data={
+                    'username': uname,
+                    'employee_id': f'EMP-5S-{idx:02d}',
+                    'first_name': 'Test',
+                    'last_name': role_val,
+                    'password': 'Password@123',
+                    'mini_factory': mf,
+                    'fives_role': role_val,
+                    'fives_mf': mf,
+                    'fives_shift': sh,
+                },
+                format='json',
+            )
+            self.assertEqual(res_c.status_code, 201, res_c.content.decode())
+            u_obj = CustomUser.objects.get(username=uname)
+            _, tok = issue_tokens_for_user(u_obj)
+            self.assertEqual(tok['five_s_role'], role_val)
+            self.assertEqual(list(tok['five_s_mfs']), exp_mfs)
+            self.assertEqual(list(tok['five_s_shifts']), exp_shifts)
+            self.assertEqual(tok['display_name'], f'Test {role_val}')
+
+        # Reject legacy 'initiator' role on fives
+        res_bad = self.client.post(
+            '/api/v1/auth/superadmin/users/',
+            data={
+                'username': 'fives_bad',
+                'employee_id': 'EMP-5S-BAD',
+                'password': 'Password@123',
+                'fives_role': 'initiator',
+            },
+            format='json',
+        )
+        self.assertEqual(res_bad.status_code, 400)
+
+        # Coordinator can list active 5S directory users
+        coord_user = CustomUser.objects.get(username='fives_coord')
+        self.client.force_authenticate(user=coord_user)
+        dir_res = self.client.get('/api/v1/auth/five-s/users/')
+        self.assertEqual(dir_res.status_code, 200)
+        dir_usernames = {row['username'] for row in dir_res.json()['data']}
+        self.assertIn('fives_tl', dir_usernames)
+        self.assertIn('fives_sup', dir_usernames)
+        self.assertNotIn('fives_regular_user', dir_usernames)
+
+        # Sync payload reflects role/scope and deactivation
+        tl_user = CustomUser.objects.get(username='fives_tl')
+        sync_up = build_five_s_sync_payload_for_user(tl_user)
+        self.assertEqual(sync_up['five_s_role'], 'team_leader')
+        self.assertEqual(sync_up['five_s_mfs'], ['MF1'])
+        self.assertEqual(sync_up['five_s_shifts'], ['A'])
+        self.assertTrue(sync_up['is_active'])
+
+        self.client.force_authenticate(user=self.superadmin)
+        self.client.post(f'/api/v1/auth/superadmin/users/{tl_user.id}/toggle-status/')
+        tl_user.refresh_from_db()
+        sync_off = build_five_s_sync_payload_for_user(tl_user)
+        self.assertFalse(sync_off['is_active'])
+
+
 
 
 

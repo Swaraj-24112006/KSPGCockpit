@@ -7,6 +7,7 @@ import {
   Eye,
   Factory,
   KeyRound,
+  Layers,
   Package,
   Pencil,
   ShieldAlert,
@@ -24,6 +25,7 @@ interface SuperAdminUserRowActionsProps {
   openChecklistModal: (user: UserRow) => void;
   openDailyMdModal: (user: UserRow) => void;
   openNcmModal: (user: UserRow) => void;
+  openFiveSModal: (user: UserRow) => void;
   openMiniFactoryModal: (user: UserRow) => void;
   openRoleModal: (user: UserRow, defaultModule?: string) => void;
   openEditModal: (user: UserRow) => void;
@@ -40,6 +42,7 @@ export function SuperAdminUserRowActions({
   openChecklistModal,
   openDailyMdModal,
   openNcmModal,
+  openFiveSModal,
   openMiniFactoryModal,
   openRoleModal,
   openEditModal,
@@ -105,6 +108,17 @@ export function SuperAdminUserRowActions({
           onClick={(e) => {
             e.stopPropagation();
             openNcmModal(u);
+          }}
+        />
+        <Button
+          variant="ghost"
+          size="sm"
+          icon={Layers}
+          aria-label="Assign 5S Central role"
+          title="Assign 5S Central role"
+          onClick={(e) => {
+            e.stopPropagation();
+            openFiveSModal(u);
           }}
         />
         <Button

@@ -17,6 +17,8 @@ import { SuperAdminDailyMdTab } from './SuperAdminDailyMdTab';
 import { SuperAdminDailyMdRoleModal } from './SuperAdminDailyMdRoleModal';
 import { SuperAdminNcmTab } from './SuperAdminNcmTab';
 import { SuperAdminNcmRoleModal } from './SuperAdminNcmRoleModal';
+import { SuperAdminFiveSTab } from './SuperAdminFiveSTab';
+import { SuperAdminFiveSRoleModal } from './SuperAdminFiveSRoleModal';
 import { SuperAdminRolesTab } from './SuperAdminRolesTab';
 import { SuperAdminAuditTab } from './SuperAdminAuditTab';
 import { SuperAdminCreateUserModal } from './SuperAdminCreateUserModal';
@@ -36,6 +38,7 @@ interface SuperAdminDashboardProps {
   onNavigateToFord?: () => void;
   onNavigateToDailyMd?: () => void;
   onNavigateToNcm?: () => void;
+  onNavigateToFiveS?: () => void;
 }
 
 export default function SuperAdminDashboard({
@@ -46,6 +49,7 @@ export default function SuperAdminDashboard({
   onNavigateToChecklist,
   onNavigateToDailyMd,
   onNavigateToNcm,
+  onNavigateToFiveS,
 }: SuperAdminDashboardProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const s = useSuperAdminState();
@@ -113,6 +117,7 @@ export default function SuperAdminDashboard({
                 openChecklistModal={modActions.openChecklistModal}
                 openDailyMdModal={modActions.openDailyMdModal}
                 openNcmModal={modActions.openNcmModal}
+                openFiveSModal={modActions.openFiveSModal}
                 openMiniFactoryModal={userActions.openMiniFactoryModal}
                 openRoleModal={modActions.openRoleModal}
                 openEditModal={userActions.openEditModal}
@@ -212,6 +217,28 @@ export default function SuperAdminDashboard({
             />
           )}
 
+          {s.activeTab === 'fives' && (
+            <SuperAdminFiveSTab
+              summary={s.summary}
+              users={s.fiveSUsers}
+              totalCount={s.totalFiveSUsersCount}
+              loading={s.loadingFiveSUsers}
+              error={s.fiveSUsersError}
+              page={s.fiveSPage}
+              pageSize={s.fiveSPageSize}
+              searchQuery={s.fiveSSearchQuery}
+              filterRole={s.filterFiveSRole}
+              updatingUserId={s.updatingFiveSUserId}
+              onSearchChange={s.setFiveSSearchQuery}
+              onFilterRoleChange={s.setFilterFiveSRole}
+              onPageChange={s.setFiveSPage}
+              onRetry={() => s.fetchFiveSUsers()}
+              onQuickAssign={(u, roleName, mf, shift) => modActions.handleAssignFiveSRole(u, roleName, mf, shift)}
+              onOpenModal={modActions.openFiveSModal}
+              onLaunchFiveS={onNavigateToFiveS}
+            />
+          )}
+
           {s.activeTab === 'roles' && <SuperAdminRolesTab />}
 
           {s.activeTab === 'audit' && (
@@ -298,6 +325,7 @@ export default function SuperAdminDashboard({
         openChecklistModal={modActions.openChecklistModal}
         openDailyMdModal={modActions.openDailyMdModal}
         openNcmModal={modActions.openNcmModal}
+        openFiveSModal={modActions.openFiveSModal}
         openRoleModal={modActions.openRoleModal}
         handleResetTempPassword={userActions.handleResetTempPassword}
         openStatusConfirmModal={userActions.openStatusConfirmModal}
@@ -361,6 +389,29 @@ export default function SuperAdminDashboard({
         onConfirm={() => {
           if (s.selectedUserForNcm) {
             modActions.handleAssignNcmRole(s.selectedUserForNcm, s.newNcmRole, s.newNcmMf);
+          }
+        }}
+      />
+
+      <SuperAdminFiveSRoleModal
+        open={s.showFiveSModal}
+        user={s.selectedUserForFiveS}
+        selectedRole={s.newFiveSRole}
+        selectedMf={s.newFiveSMf}
+        selectedShift={s.newFiveSShift}
+        saving={s.updatingFiveSUserId === s.selectedUserForFiveS?.id}
+        onSelectRole={s.setNewFiveSRole}
+        onSelectMf={s.setNewFiveSMf}
+        onSelectShift={s.setNewFiveSShift}
+        onClose={() => s.setShowFiveSModal(false)}
+        onConfirm={() => {
+          if (s.selectedUserForFiveS) {
+            modActions.handleAssignFiveSRole(
+              s.selectedUserForFiveS,
+              s.newFiveSRole,
+              s.newFiveSMf,
+              s.newFiveSShift,
+            );
           }
         }}
       />

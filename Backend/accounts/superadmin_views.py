@@ -48,6 +48,13 @@ from .serializers import (
     AuditLogSerializer,
 )
 from .permissions import IsSuperAdminOnly
+from .five_s_sync import (
+    FIVES_MF_SCOPED_ROLES,
+    FIVES_PLANT_WIDE_ROLES,
+    FIVES_SHIFT_SCOPED_ROLES,
+    schedule_five_s_user_delete_sync,
+    schedule_five_s_user_sync,
+)
 from audit.models import AuditLog, create_audit_log
 from core.redis_client import delete_all_user_sessions, get_redis
 from core.ratelimit import get_client_ip, AdminAPIRateThrottle
@@ -195,7 +202,7 @@ def superadmin_exception_handler(exc, context):
 MODULE_ROLES_MAP = {
     'kaizen': ['initiator', 'committee', 'coordinator', 'admin', 'none'],
     'ppsr': ['initiator', 'committee', 'coordinator', 'admin', 'none'],
-    'fives': ['initiator', 'committee', 'coordinator', 'admin', 'none'],
+    'fives': ['coordinator', 'plant_head', 'mf_manager', 'shift_supervisor', 'team_leader', 'auditor', 'none'],
     'safety_desk': ['initiator', 'committee', 'coordinator', 'medical_officer', 'none'],
     'redflag': ['initiator', 'action_owner', 'quality_reviewer', 'coordinator', 'none'],
     'tpm': ['initiator', 'committee', 'coordinator', 'admin', 'none'],
@@ -357,6 +364,78 @@ def _normalize_daily_md_scope(
     return (mf_str, scoped_mfs, ','.join(target_shifts), target_shifts)
 
 
+def _normalize_fives_scope(
+    role_name: str,
+    raw_mf='',
+    raw_shift='',
+    fallback_mf: str = 'MF1',
+    *,
+    raw_mfs=None,
+    raw_shifts=None,
+) -> tuple[str, list[str], str, list[str]]:
+    """
+    Normalize and validate mini_factory and shift lists for 5S RBAC roles (FIVES_RBAC.md):
+    - coordinator / plant_head -> ('ALL', ['ALL'], 'ALL', ['ALL'])
+    - mf_manager -> (assigned MF(s) in MF1..M/C, 'ALL')
+    - shift_supervisor / team_leader -> (assigned MF(s) in MF1..M/C, shift(s) A/B/C or ALL)
+    - auditor -> (assigned MF(s) or ALL, shift(s) or ALL)
+    """
+    role = clean_param(role_name).lower()
+    fb_clean = clean_param(fallback_mf, default='MF1')
+    if fb_clean.upper() in ('MACHINING', 'MC', 'M/C'):
+        fb_clean = 'M/C'
+    elif fb_clean.upper() in ('MF1', 'MF2', 'MF3'):
+        fb_clean = fb_clean.upper()
+    if fb_clean not in DAILY_MD_VALID_MFS:
+        fb_clean = 'MF1'
+
+    mfs_parsed = _parse_daily_md_mf_tokens(raw_mf, raw_mfs)
+    shifts_parsed = _parse_daily_md_shift_tokens(raw_shift, raw_shifts)
+
+    if role in FIVES_PLANT_WIDE_ROLES:
+        return ('ALL', ['ALL'], 'ALL', ['ALL'])
+
+    if role == 'none':
+        scoped_mfs = [m for m in mfs_parsed if m in DAILY_MD_VALID_MFS] or [fb_clean]
+        return (','.join(scoped_mfs), scoped_mfs, 'ALL', ['ALL'])
+
+    if role in FIVES_MF_SCOPED_ROLES:
+        scoped_mfs = [m for m in mfs_parsed if m in DAILY_MD_VALID_MFS] or [fb_clean]
+        return (','.join(scoped_mfs), scoped_mfs, 'ALL', ['ALL'])
+
+    if role == 'auditor':
+        target_mfs = mfs_parsed or [fb_clean]
+        target_shifts = shifts_parsed or ['ALL']
+        return (','.join(target_mfs), target_mfs, ','.join(target_shifts), target_shifts)
+
+    if role in FIVES_SHIFT_SCOPED_ROLES:
+        scoped_mfs = [m for m in mfs_parsed if m in DAILY_MD_VALID_MFS] or [fb_clean]
+        target_shifts = shifts_parsed or ['A']
+        return (','.join(scoped_mfs), scoped_mfs, ','.join(target_shifts), target_shifts)
+
+    scoped_mfs = mfs_parsed or [fb_clean]
+    target_shifts = shifts_parsed or ['ALL']
+    return (','.join(scoped_mfs), scoped_mfs, ','.join(target_shifts), target_shifts)
+
+
+def _sync_non_plant_wide_mf(user: CustomUser, new_mf: str) -> None:
+    """Propagate user global mini_factory change without breaking plant-wide or invalid module scopes."""
+    user.module_roles.exclude(
+        module_code='daily_md',
+        role_name__in=list(DAILY_MD_PLANT_WIDE_ROLES),
+    ).exclude(
+        module_code='fives',
+    ).update(mini_factory=new_mf, mini_factories=[new_mf])
+
+    if new_mf in DAILY_MD_VALID_MFS:
+        user.module_roles.filter(module_code='fives').exclude(
+            role_name__in=list(FIVES_PLANT_WIDE_ROLES) + ['auditor'],
+        ).update(mini_factory=new_mf, mini_factories=[new_mf])
+        user.module_roles.filter(module_code='fives', role_name='auditor').exclude(
+            mini_factory='ALL',
+        ).update(mini_factory=new_mf, mini_factories=[new_mf])
+
+
 class SuperAdminPagination(PageNumberPagination):
     page_size = 15
     page_size_query_param = 'page_size'
@@ -403,10 +482,12 @@ class SuperAdminSummaryView(APIView):
                 'admin': UserModuleRole.objects.filter(module_code='kaizen', role_name='admin').count(),
             },
             'fives': {
-                'initiator': UserModuleRole.objects.filter(module_code='fives', role_name='initiator').count(),
-                'committee': UserModuleRole.objects.filter(module_code='fives', role_name='committee').count(),
                 'coordinator': UserModuleRole.objects.filter(module_code='fives', role_name='coordinator').count(),
-                'admin': UserModuleRole.objects.filter(module_code='fives', role_name='admin').count(),
+                'plant_head': UserModuleRole.objects.filter(module_code='fives', role_name='plant_head').count(),
+                'mf_manager': UserModuleRole.objects.filter(module_code='fives', role_name='mf_manager').count(),
+                'shift_supervisor': UserModuleRole.objects.filter(module_code='fives', role_name='shift_supervisor').count(),
+                'team_leader': UserModuleRole.objects.filter(module_code='fives', role_name='team_leader').count(),
+                'auditor': UserModuleRole.objects.filter(module_code='fives', role_name='auditor').count(),
             },
             'ppsr': {
                 'initiator': UserModuleRole.objects.filter(module_code='ppsr', role_name='initiator').count(),
@@ -773,6 +854,15 @@ class SuperAdminUserViewSet(viewsets.ModelViewSet):
                             raw_mfs=data.get('daily_md_mfs') or data.get('mini_factories'),
                             raw_shifts=data.get('daily_md_shifts') or data.get('shifts'),
                         )
+                    elif mod == 'fives':
+                        mod_mf, mod_mfs, mod_shift, mod_shifts = _normalize_fives_scope(
+                            r_name,
+                            data.get('fives_mf') if 'fives_mf' in data else mini_factory,
+                            data.get('fives_shift') if 'fives_shift' in data else data.get('shift', ''),
+                            fallback_mf=mini_factory or 'MF1',
+                            raw_mfs=data.get('fives_mfs') or data.get('mini_factories'),
+                            raw_shifts=data.get('fives_shifts') or data.get('shifts'),
+                        )
                     UserModuleRole.objects.create(
                         user=user,
                         module_code=mod,
@@ -783,6 +873,9 @@ class SuperAdminUserViewSet(viewsets.ModelViewSet):
                         shifts=mod_shifts,
                         assigned_by=request.user,
                     )
+
+            if module_roles_to_set.get('fives', 'none') != 'none':
+                schedule_five_s_user_sync(user)
 
             create_audit_log(
                 user=request.user,
@@ -918,6 +1011,7 @@ class SuperAdminUserViewSet(viewsets.ModelViewSet):
 
                     user.delete()
                     delete_all_user_sessions(user_pk)
+                    schedule_five_s_user_delete_sync(user_id=user_pk, username=username)
 
                     create_audit_log(
                         user=request.user,
@@ -936,6 +1030,7 @@ class SuperAdminUserViewSet(viewsets.ModelViewSet):
                 else:
                     user.delete()
                     delete_all_user_sessions(user_pk)
+                    schedule_five_s_user_delete_sync(user_id=user_pk, username=username)
 
                     create_audit_log(
                         user=request.user,
@@ -988,7 +1083,9 @@ class SuperAdminUserViewSet(viewsets.ModelViewSet):
         if user.pk == request.user.pk:
             self_restricted_keys = {
                 'role', 'role_name', 'mini_factory',
-                'daily_md_mf', 'daily_md_mfs', 'daily_md_shift', 'daily_md_shifts', 'shift', 'shifts',
+                'daily_md_mf', 'daily_md_mfs', 'daily_md_shift', 'daily_md_shifts',
+                'fives_mf', 'fives_mfs', 'fives_shift', 'fives_shifts',
+                'shift', 'shifts',
             } | {f"{mod}_role" for mod in MODULE_ROLES_MAP}
             if any(k in data for k in self_restricted_keys):
                 return Response(
@@ -1077,10 +1174,7 @@ class SuperAdminUserViewSet(viewsets.ModelViewSet):
                     if user.mini_factory != new_mf:
                         user.mini_factory = new_mf
                         dirty_user_fields.append('mini_factory')
-                    user.module_roles.exclude(
-                        module_code='daily_md',
-                        role_name__in=list(DAILY_MD_PLANT_WIDE_ROLES),
-                    ).update(mini_factory=new_mf, mini_factories=[new_mf])
+                    _sync_non_plant_wide_mf(user, new_mf)
 
             # Kaizen module role & primary role handling:
             # "Do not touch the primary role unless the Kaizen role is actually changing.
@@ -1125,12 +1219,20 @@ class SuperAdminUserViewSet(viewsets.ModelViewSet):
                                 dirty_user_fields.append('role')
 
             # Other module roles:
+            fives_sync_needed = (
+                user.is_superadmin or user.module_roles.filter(module_code='fives').exists()
+            ) and any(
+                f in dirty_user_fields for f in ('first_name', 'last_name', 'mini_factory', 'is_active_employee')
+            )
             for mod in ('ppsr', 'fives', 'safety_desk', 'redflag', 'tpm', 'mps', 'checklist', 'daily_md', 'ncm'):
                 key = f"{mod}_role"
                 dm_scope_touched = mod == 'daily_md' and any(
                     k in data for k in ('daily_md_shift', 'daily_md_shifts', 'shift', 'shifts', 'daily_md_mf', 'daily_md_mfs')
                 )
-                if key in data or dm_scope_touched:
+                fives_scope_touched = mod == 'fives' and any(
+                    k in data for k in ('fives_shift', 'fives_shifts', 'shift', 'shifts', 'fives_mf', 'fives_mfs')
+                )
+                if key in data or dm_scope_touched or fives_scope_touched:
                     cur_mr = user.module_roles.filter(module_code=mod).first()
                     cur_role = cur_mr.role_name if cur_mr else 'none'
                     r_val = clean_param(data.get(key)).lower() if key in data else cur_role
@@ -1187,6 +1289,59 @@ class SuperAdminUserViewSet(viewsets.ModelViewSet):
                                         'assigned_by': request.user,
                                     }
                                 )
+                        elif mod == 'fives':
+                            if 'fives_mfs' in data:
+                                raw_mf = ''
+                                raw_mfs = data.get('fives_mfs')
+                            elif 'fives_mf' in data:
+                                raw_mf = data.get('fives_mf')
+                                raw_mfs = None
+                            else:
+                                raw_mf = (cur_mr.mini_factory if cur_mr else '') or (user.mini_factory or 'MF1')
+                                raw_mfs = cur_mr.get_mini_factories() if cur_mr else None
+
+                            if 'fives_shifts' in data or 'shifts' in data:
+                                raw_sh = ''
+                                raw_shifts = data.get('fives_shifts') if 'fives_shifts' in data else data.get('shifts')
+                            elif 'fives_shift' in data or 'shift' in data:
+                                raw_sh = data.get('fives_shift') if 'fives_shift' in data else data.get('shift')
+                                raw_shifts = None
+                            else:
+                                raw_sh = cur_mr.shift if cur_mr else ('A' if r_val in ('shift_supervisor', 'team_leader') else 'ALL')
+                                raw_shifts = cur_mr.get_shifts() if cur_mr else None
+
+                            mod_mf, mod_mfs, mod_shift, mod_shifts = _normalize_fives_scope(
+                                r_val,
+                                raw_mf,
+                                raw_sh,
+                                fallback_mf=user.mini_factory or 'MF1',
+                                raw_mfs=raw_mfs,
+                                raw_shifts=raw_shifts,
+                            )
+                            cur_mf = cur_mr.mini_factory if cur_mr else ''
+                            cur_mfs = cur_mr.get_mini_factories() if cur_mr else []
+                            cur_sh = cur_mr.shift if cur_mr else 'ALL'
+                            cur_shifts = cur_mr.get_shifts() if cur_mr else []
+                            if (
+                                r_val != cur_role
+                                or mod_mf != cur_mf
+                                or mod_mfs != cur_mfs
+                                or mod_shift != cur_sh
+                                or mod_shifts != cur_shifts
+                            ):
+                                UserModuleRole.objects.update_or_create(
+                                    user=user,
+                                    module_code=mod,
+                                    defaults={
+                                        'role_name': r_val,
+                                        'mini_factory': mod_mf,
+                                        'mini_factories': mod_mfs,
+                                        'shift': mod_shift,
+                                        'shifts': mod_shifts,
+                                        'assigned_by': request.user,
+                                    }
+                                )
+                                fives_sync_needed = True
                         elif r_val != cur_role:
                             UserModuleRole.objects.update_or_create(
                                 user=user,
@@ -1198,6 +1353,12 @@ class SuperAdminUserViewSet(viewsets.ModelViewSet):
                                     'assigned_by': request.user,
                                 }
                             )
+
+            if dirty_user_fields:
+                user.save(update_fields=list(dict.fromkeys(dirty_user_fields)))
+
+            if fives_sync_needed:
+                schedule_five_s_user_sync(user)
 
             # Explicit 'role' or 'role_name' if passed and kaizen_role not in data
             if ('role' in data or 'role_name' in data) and 'kaizen_role' not in data:
@@ -1212,6 +1373,9 @@ class SuperAdminUserViewSet(viewsets.ModelViewSet):
 
             if dirty_user_fields:
                 user.save(update_fields=list(dict.fromkeys(dirty_user_fields)))
+
+            if not dirty_user_fields:
+                pass
 
             new_state = {
                 'first_name': user.first_name,
@@ -1275,26 +1439,29 @@ class SuperAdminUserViewSet(viewsets.ModelViewSet):
             )
 
         new_status = not user.is_active_employee
-        user.is_active_employee = new_status
-        user.is_active = new_status
-        user.save(update_fields=['is_active_employee', 'is_active'])
+        with transaction.atomic():
+            user.is_active_employee = new_status
+            user.is_active = new_status
+            user.save(update_fields=['is_active_employee', 'is_active'])
 
-        action_name = 'user_enable' if new_status else 'user_disable'
+            action_name = 'user_enable' if new_status else 'user_disable'
 
-        # Revoke all sessions immediately if disabling
-        if not new_status:
-            delete_all_user_sessions(user.pk)
-            logger.info(f"SuperAdmin disabled user {user.username} (id={user.pk}); all active sessions revoked.")
+            # Revoke all sessions immediately if disabling
+            if not new_status:
+                delete_all_user_sessions(user.pk)
+                logger.info(f"SuperAdmin disabled user {user.username} (id={user.pk}); all active sessions revoked.")
 
-        create_audit_log(
-            user=request.user,
-            target_user=user,
-            action=action_name,
-            previous_value={'is_active_employee': not new_status, 'is_active': not new_status},
-            new_value={'is_active_employee': new_status, 'is_active': new_status},
-            remarks=f"SuperAdmin {'enabled' if new_status else 'disabled and revoked sessions for'} user {user.username}.",
-            ip_address=get_client_ip(request),
-        )
+            schedule_five_s_user_sync(user)
+
+            create_audit_log(
+                user=request.user,
+                target_user=user,
+                action=action_name,
+                previous_value={'is_active_employee': not new_status, 'is_active': not new_status},
+                new_value={'is_active_employee': new_status, 'is_active': new_status},
+                remarks=f"SuperAdmin {'enabled' if new_status else 'disabled and revoked sessions for'} user {user.username}.",
+                ip_address=get_client_ip(request),
+            )
 
         return Response({
             'success': True,
@@ -1330,11 +1497,9 @@ class SuperAdminUserViewSet(viewsets.ModelViewSet):
             user.area = new_mf
             user.save(update_fields=['mini_factory', 'area'])
 
-            # Sync scope on all assigned module roles (preserve plant-wide daily_md roles)
-            user.module_roles.exclude(
-                module_code='daily_md',
-                role_name__in=list(DAILY_MD_PLANT_WIDE_ROLES),
-            ).update(mini_factory=new_mf, mini_factories=[new_mf])
+            # Sync scope on all assigned module roles (preserve plant-wide daily_md & fives roles)
+            _sync_non_plant_wide_mf(user, new_mf)
+            schedule_five_s_user_sync(user)
 
             create_audit_log(
                 user=request.user,
@@ -1400,9 +1565,12 @@ class SuperAdminUserViewSet(viewsets.ModelViewSet):
         module_code = clean_param(request.data.get('module_code', 'kaizen')).lower()
         role_name = clean_param(request.data.get('role_name')).lower()
         mini_factory = clean_param(request.data.get('mini_factory'), default=user.mini_factory or 'MF1')
-        mini_factories = request.data.get('mini_factories') or request.data.get('daily_md_mfs')
-        shift = clean_param(request.data.get('shift') or request.data.get('daily_md_shift'), default='ALL').upper() or 'ALL'
-        shifts = request.data.get('shifts') or request.data.get('daily_md_shifts')
+        mini_factories = request.data.get('mini_factories') or request.data.get('daily_md_mfs') or request.data.get('fives_mfs')
+        shift = clean_param(
+            request.data.get('shift') or request.data.get('daily_md_shift') or request.data.get('fives_shift'),
+            default='ALL',
+        ).upper() or 'ALL'
+        shifts = request.data.get('shifts') or request.data.get('daily_md_shifts') or request.data.get('fives_shifts')
 
         valid_modules = list(MODULE_ROLES_MAP.keys())
         if module_code not in valid_modules:
@@ -1432,6 +1600,16 @@ class SuperAdminUserViewSet(viewsets.ModelViewSet):
                 raw_mfs=mini_factories,
                 raw_shifts=shifts,
             )
+        elif module_code == 'fives':
+            default_sh = 'A' if role_name in ('shift_supervisor', 'team_leader') else 'ALL'
+            mini_factory, norm_mfs, shift, norm_shifts = _normalize_fives_scope(
+                role_name,
+                request.data.get('mini_factory') or request.data.get('fives_mf') or '',
+                request.data.get('shift') or request.data.get('fives_shift') or default_sh,
+                fallback_mf=user.mini_factory or 'MF1',
+                raw_mfs=mini_factories,
+                raw_shifts=shifts,
+            )
         else:
             if shift not in ('ALL', 'A', 'B', 'C'):
                 shift = 'ALL'
@@ -1451,6 +1629,8 @@ class SuperAdminUserViewSet(viewsets.ModelViewSet):
                     'assigned_by': request.user,
                 }
             )
+            if module_code == 'fives':
+                schedule_five_s_user_sync(user)
 
             # Sync primary user role if changing Kaizen module role
             if module_code == 'kaizen':

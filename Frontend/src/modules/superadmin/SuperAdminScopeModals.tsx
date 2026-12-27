@@ -2,6 +2,7 @@ import type React from 'react';
 import { getModuleFriendlyName } from '../../lib/rbac';
 import { Banner, Button, Card, Dialog, Field, Select } from '../../ui';
 import { SuperAdminDailyMdScopeFields } from './SuperAdminDailyMdScopeFields';
+import { SuperAdminFiveSScopeFields } from './SuperAdminFiveSScopeFields';
 import { getRoleDisplayName, getModuleRoleForUser } from './superAdminRoleLabels';
 import type { RbacMetadata, UserRow } from './types';
 
@@ -177,6 +178,14 @@ export function SuperAdminScopeModals({
 
             {moduleAssignForm.module_code === 'daily_md' ? (
               <SuperAdminDailyMdScopeFields
+                role={moduleAssignForm.role_name}
+                mfValue={moduleAssignForm.mini_factory}
+                shiftValue={moduleAssignForm.shift}
+                onChangeMf={(nextMf) => setModuleAssignForm({ ...moduleAssignForm, mini_factory: nextMf })}
+                onChangeShift={(nextShift) => setModuleAssignForm({ ...moduleAssignForm, shift: nextShift })}
+              />
+            ) : moduleAssignForm.module_code === 'fives' ? (
+              <SuperAdminFiveSScopeFields
                 role={moduleAssignForm.role_name}
                 mfValue={moduleAssignForm.mini_factory}
                 shiftValue={moduleAssignForm.shift}

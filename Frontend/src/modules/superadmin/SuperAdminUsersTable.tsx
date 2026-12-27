@@ -17,6 +17,7 @@ interface SuperAdminUsersTableProps {
   openChecklistModal: (user: UserRow) => void;
   openDailyMdModal: (user: UserRow) => void;
   openNcmModal: (user: UserRow) => void;
+  openFiveSModal: (user: UserRow) => void;
   openMiniFactoryModal: (user: UserRow) => void;
   openRoleModal: (user: UserRow, defaultModule?: string) => void;
   openEditModal: (user: UserRow) => void;
@@ -43,17 +44,18 @@ export function SuperAdminUsersTable(props: SuperAdminUsersTableProps) {
             <Th>Checklist role</Th>
             <Th>Safety desk</Th>
             <Th>Red flag role</Th>
+            <Th>5S Central</Th>
             <Th>Status</Th>
             <Th className="text-right">Actions</Th>
           </tr>
         </thead>
         <tbody>
           {loadingUsers ? (
-            <TableEmpty colSpan={12}>
+            <TableEmpty colSpan={13}>
               <span className="text-sm text-ink-muted">Loading user directory...</span>
             </TableEmpty>
           ) : users.length === 0 ? (
-            <TableEmpty colSpan={12}>
+            <TableEmpty colSpan={13}>
               <span className="text-sm text-ink-muted">No users matched the current search and filter criteria.</span>
             </TableEmpty>
           ) : (
@@ -67,6 +69,7 @@ export function SuperAdminUsersTable(props: SuperAdminUsersTableProps) {
                 openChecklistModal={rowProps.openChecklistModal}
                 openDailyMdModal={rowProps.openDailyMdModal}
                 openNcmModal={rowProps.openNcmModal}
+                openFiveSModal={rowProps.openFiveSModal}
                 openMiniFactoryModal={rowProps.openMiniFactoryModal}
                 openRoleModal={rowProps.openRoleModal}
                 openEditModal={rowProps.openEditModal}
