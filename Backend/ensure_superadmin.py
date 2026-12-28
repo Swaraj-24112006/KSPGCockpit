@@ -4,6 +4,11 @@ import django
 os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'config.settings')
 django.setup()
 
+from accounts.five_s_sync import (
+    build_five_s_sync_payload_for_user,
+    ensure_superadmin_five_s_coordinator,
+    push_five_s_sync_payload,
+)
 from accounts.models import CustomUser, Role
 
 def ensure_superadmin():
@@ -30,6 +35,9 @@ def ensure_superadmin():
     user.must_change_password = False
     user.set_password(password)
     user.save()
+
+    ensure_superadmin_five_s_coordinator(user)
+    push_five_s_sync_payload(build_five_s_sync_payload_for_user(user, action='upsert'))
 
     print(f"\nSuperadmin Credentials:")
     print(f"Username: {username}")

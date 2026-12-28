@@ -2,18 +2,34 @@ import type { AuthUser } from '../../lib/auth';
 
 function normalizeModuleRoles(rawRoles: unknown): NonNullable<AuthUser['module_roles']> {
   if (!Array.isArray(rawRoles)) return [];
-  return rawRoles.map((r: any) => ({
-    id: r.id,
-    module_code: r.moduleCode || r.module_code || '',
-    moduleCode: r.moduleCode || r.module_code || '',
-    module_display: r.moduleDisplay || r.module_display || '',
-    role_name: r.roleName || r.role_name || 'initiator',
-    roleName: r.roleName || r.role_name || 'initiator',
-    role_display: r.roleDisplay || r.role_display || '',
-    mini_factory: r.miniFactory || r.mini_factory || 'MF1',
-    miniFactory: r.miniFactory || r.mini_factory || 'MF1',
-    assigned_at: r.assignedAt || r.assigned_at,
-  }));
+  return rawRoles.map((r: any) => {
+    const mini_factory = r.miniFactory || r.mini_factory || 'MF1';
+    const rawMfs = r.miniFactories || r.mini_factories;
+    const mini_factories = Array.isArray(rawMfs)
+      ? rawMfs
+      : String(mini_factory).split(',').map((s) => s.trim()).filter(Boolean);
+    const shift = r.shift || 'ALL';
+    const rawShifts = r.shifts;
+    const shifts = Array.isArray(rawShifts)
+      ? rawShifts
+      : String(shift).split(',').map((s) => s.trim().toUpperCase()).filter(Boolean);
+    return {
+      id: r.id,
+      module_code: r.moduleCode || r.module_code || '',
+      moduleCode: r.moduleCode || r.module_code || '',
+      module_display: r.moduleDisplay || r.module_display || '',
+      role_name: r.roleName || r.role_name || 'initiator',
+      roleName: r.roleName || r.role_name || 'initiator',
+      role_display: r.roleDisplay || r.role_display || '',
+      mini_factory,
+      miniFactory: mini_factory,
+      mini_factories,
+      miniFactories: mini_factories,
+      shift,
+      shifts,
+      assigned_at: r.assignedAt || r.assigned_at,
+    };
+  });
 }
 
 export function parseLoginUser(rawFromLogin: any, cleanUsername: string): AuthUser {
@@ -41,7 +57,9 @@ export function parseLoginUser(rawFromLogin: any, cleanUsername: string): AuthUs
     rawFromLogin.is_superadmin ||
       rawFromLogin.isSuperadmin ||
       rawFromLogin.role_category === 'superadmin' ||
-      rawFromLogin.role_name === 'superadmin'
+      rawFromLogin.roleCategory === 'superadmin' ||
+      rawFromLogin.role_name === 'superadmin' ||
+      rawFromLogin.roleName === 'superadmin'
   );
 
   const rawCategory = rawFromLogin.roleCategory || rawFromLogin.role_category;

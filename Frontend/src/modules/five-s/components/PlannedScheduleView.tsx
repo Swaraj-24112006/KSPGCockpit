@@ -211,84 +211,95 @@ export const PlannedScheduleView: React.FC<PlannedScheduleViewProps> = ({
         {showAddForm && isCoordinator && (
           <form
             onSubmit={handleCreateSchedule}
-            className="p-4 border-b border-line bg-brand-tint/35 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-7 gap-3 items-end"
+            className="p-4 border-b border-line bg-brand-tint/35 space-y-4"
           >
-            <Field label="Zone">
-              <Select value={newZone} onChange={(e) => handleZoneChange(e.target.value as ZoneCode)}>
-                {zones.map((z) => (
-                  <option key={z.code} value={z.code}>
-                    {z.code}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-            <Field label="Sub-line">
-              <Select value={newSubLine} onChange={(e) => setNewSubLine(e.target.value)}>
-                {(zones.find((z) => z.code === newZone)?.sub_lines || []).map((sl) => (
-                  <option key={sl.code} value={sl.code}>
-                    {sl.code}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-            <Field label="Assigned auditor" className="sm:col-span-2" required>
-              <Select
-                value={newAuditorUsername}
-                onChange={(e) => setNewAuditorUsername(e.target.value)}
-                required
-              >
-                {eligibleAuditors.length === 0 ? (
-                  <option value="">No active auditor covers this zone/shift</option>
-                ) : (
-                  eligibleAuditors.map((aud) => (
-                    <option key={aud.username} value={aud.username}>
-                      {aud.display_name} ({aud.username})
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-4 items-start">
+              <Field label="Zone" className="lg:col-span-2">
+                <Select value={newZone} onChange={(e) => handleZoneChange(e.target.value as ZoneCode)}>
+                  {zones.map((z) => (
+                    <option key={z.code} value={z.code}>
+                      {z.code}
                     </option>
-                  ))
-                )}
-              </Select>
-            </Field>
-            <Field label="Frequency">
-              <Select
-                value={newFreq}
-                onChange={(e) => setNewFreq(e.target.value as typeof newFreq)}
-              >
-                <option value="Shift-Wise">Shift-Wise</option>
-                <option value="Daily">Daily</option>
-                <option value="Weekly">Weekly</option>
-                <option value="Bi-Weekly">Bi-Weekly</option>
-              </Select>
-            </Field>
-            <Field label="Start date & time">
-              <div className="flex gap-1.5">
+                  ))}
+                </Select>
+              </Field>
+              <Field label="Sub-line" className="lg:col-span-3">
+                <Select value={newSubLine} onChange={(e) => setNewSubLine(e.target.value)}>
+                  {(zones.find((z) => z.code === newZone)?.sub_lines || []).map((sl) => (
+                    <option key={sl.code} value={sl.code}>
+                      {sl.code}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+              <Field label="Assigned auditor" className="sm:col-span-2 lg:col-span-4" required>
+                <Select
+                  value={newAuditorUsername}
+                  onChange={(e) => setNewAuditorUsername(e.target.value)}
+                  required
+                >
+                  {eligibleAuditors.length === 0 ? (
+                    <option value="">No active auditor covers this zone/shift</option>
+                  ) : (
+                    eligibleAuditors.map((aud) => (
+                      <option key={aud.username} value={aud.username}>
+                        {aud.display_name} ({aud.username})
+                      </option>
+                    ))
+                  )}
+                </Select>
+              </Field>
+              <Field label="Frequency" className="lg:col-span-3">
+                <Select
+                  value={newFreq}
+                  onChange={(e) => setNewFreq(e.target.value as typeof newFreq)}
+                >
+                  <option value="Shift-Wise">Shift-Wise</option>
+                  <option value="Daily">Daily</option>
+                  <option value="Weekly">Weekly</option>
+                  <option value="Bi-Weekly">Bi-Weekly</option>
+                </Select>
+              </Field>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-4 items-end">
+              <Field label="Start date" className="lg:col-span-3">
                 <Input
                   type="date"
                   value={startDate}
                   onChange={(e) => setStartDate(e.target.value)}
-                  className="min-w-0"
                 />
-                {newFreq !== 'Shift-Wise' && (
+              </Field>
+              <Field label="Shift" className="lg:col-span-2">
+                {newFreq === 'Shift-Wise' ? (
+                  <Input type="text" value="All shifts" disabled aria-label="Shift" />
+                ) : (
                   <Select
                     value={newShift}
                     onChange={(e) => setNewShift(e.target.value as ShiftCode)}
-                    className="w-20 shrink-0"
                   >
-                    <option value="A">A</option>
-                    <option value="B">B</option>
-                    <option value="C">C</option>
+                    <option value="A">Shift A</option>
+                    <option value="B">Shift B</option>
+                    <option value="C">Shift C</option>
                   </Select>
                 )}
+              </Field>
+              <Field label="Due time" className="lg:col-span-3">
                 <Input
                   type="time"
                   value={newDueTime}
                   onChange={(e) => setNewDueTime(e.target.value)}
-                  className="w-24 shrink-0"
                 />
+              </Field>
+              <div className="sm:col-span-2 lg:col-span-4 flex items-center justify-end gap-2">
+                <Button type="button" variant="secondary" onClick={() => setShowAddForm(false)}>
+                  Cancel
+                </Button>
+                <Button type="submit" variant="primary" loading={saving} disabled={saving || !newAuditorUsername}>
+                  {saving ? 'Saving...' : 'Save schedule'}
+                </Button>
               </div>
-            </Field>
-            <Button type="submit" variant="primary" loading={saving} disabled={saving || !newAuditorUsername}>
-              {saving ? 'Saving...' : 'Save schedule'}
-            </Button>
+            </div>
           </form>
         )}
 

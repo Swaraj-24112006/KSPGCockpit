@@ -105,3 +105,29 @@ class StatelessAuthAndRbacTests(APITestCase):
         coord_token = make_jwt(role='coordinator', mfs=['ALL'], shifts=['ALL'])
         self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {coord_token}')
         self.assertEqual(self.client.get('/api/v1/five-s/zones/M/C/').status_code, 200)
+
+    def test_superadmin_token_defaults_to_coordinator(self):
+        now = datetime.now(timezone.utc)
+        sa_token = jwt.encode(
+            {
+                'user_id': 1,
+                'username': 'superadmin_user',
+                'token_type': 'access',
+                'role': 'superadmin',
+                'role_category': 'superadmin',
+                'is_superadmin': True,
+                'five_s_role': '',
+                'five_s_mfs': [],
+                'five_s_shifts': [],
+                'iat': int(now.timestamp()),
+                'exp': int((now + timedelta(hours=1)).timestamp()),
+            },
+            settings.JWT_SIGNING_KEY,
+            algorithm='HS256',
+        )
+        self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {sa_token}')
+        res = self.client.get('/api/v1/five-s/me/')
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.json()['five_s_role'], 'coordinator')
+        self.assertEqual(res.json()['five_s_mfs'], ['ALL'])
+        self.assertEqual(res.json()['five_s_shifts'], ['ALL'])

@@ -209,6 +209,50 @@ def schedule_five_s_user_sync(user) -> None:
     transaction.on_commit(lambda: push_five_s_sync_payload(payload))
 
 
+def ensure_superadmin_five_s_coordinator(user, *, assigned_by=None) -> bool:
+    """
+    Ensure a SuperAdmin user holds default 5S Coordinator access (ALL factories, ALL shifts).
+    Returns True if the UserModuleRole row was created or updated.
+    """
+    is_super = bool(
+        getattr(user, 'is_superuser', False)
+        or (getattr(user, 'role', None) and user.role.name == 'superadmin')
+        or getattr(user, 'is_superadmin', False)
+    )
+    if not is_super or not getattr(user, 'pk', None):
+        return False
+
+    from .models import UserModuleRole
+
+    existing = UserModuleRole.objects.filter(user=user, module_code='fives').first()
+    if (
+        existing is not None
+        and existing.role_name == 'coordinator'
+        and existing.mini_factory == 'ALL'
+        and existing.get_mini_factories() == ['ALL']
+        and existing.shift == 'ALL'
+        and existing.get_shifts() == ['ALL']
+    ):
+        return False
+
+    defaults = {
+        'role_name': 'coordinator',
+        'mini_factory': 'ALL',
+        'mini_factories': ['ALL'],
+        'shift': 'ALL',
+        'shifts': ['ALL'],
+    }
+    if assigned_by is not None:
+        defaults['assigned_by'] = assigned_by
+
+    UserModuleRole.objects.update_or_create(
+        user=user,
+        module_code='fives',
+        defaults=defaults,
+    )
+    return True
+
+
 def schedule_five_s_user_delete_sync(*, user_id: int, username: str, display_name: str = '') -> None:
     """Schedule a post-commit deactivation sync when a user is deleted in Cockpit."""
     payload = {

@@ -1650,6 +1650,73 @@ class Phase8RealShapedUsersProtectionTests(TestCase):
         _, tok_rev = issue_tokens_for_user(upg_user)
         self.assertEqual(tok_rev['five_s_role'], '')
 
+    def test_superadmin_role_has_default_fives_coordinator_access(self):
+        """Verify SuperAdmin role automatically receives 5S Coordinator (ALL/ALL) access."""
+        from accounts.views import issue_tokens_for_user
+
+        # setUp created self.superadmin -> post_save signal assigns default 5S Coordinator
+        sa_mr = UserModuleRole.objects.filter(user=self.superadmin, module_code='fives').first()
+        self.assertIsNotNone(sa_mr)
+        self.assertEqual(sa_mr.role_name, 'coordinator')
+        self.assertEqual(sa_mr.get_mini_factories(), ['ALL'])
+        self.assertEqual(sa_mr.get_shifts(), ['ALL'])
+
+        self.client.force_authenticate(user=self.superadmin)
+
+        # Creating a SuperAdmin user grants default 5S Coordinator even without fives_role in payload
+        res_create = self.client.post(
+            '/api/v1/auth/superadmin/users/',
+            data={
+                'username': 'sa_auto_fives',
+                'employee_id': 'EMP-SA-5S-01',
+                'password': 'Password@123',
+                'role': 'superadmin',
+            },
+            format='json',
+        )
+        self.assertEqual(res_create.status_code, 201, res_create.content.decode())
+        sa_created = CustomUser.objects.get(username='sa_auto_fives')
+        created_mr = UserModuleRole.objects.get(user=sa_created, module_code='fives')
+        self.assertEqual(created_mr.role_name, 'coordinator')
+        self.assertEqual(created_mr.get_mini_factories(), ['ALL'])
+        self.assertEqual(created_mr.get_shifts(), ['ALL'])
+        _, tok_created = issue_tokens_for_user(sa_created)
+        self.assertEqual(tok_created['five_s_role'], 'coordinator')
+        self.assertEqual(list(tok_created['five_s_mfs']), ['ALL'])
+        self.assertEqual(list(tok_created['five_s_shifts']), ['ALL'])
+
+        # Promoting an existing regular user to role='superadmin' grants default 5S Coordinator
+        promo_user = CustomUser.objects.create_user(
+            username='promo_to_sa',
+            employee_id='EMP-PROMO-SA',
+            password='Password@123',
+            role=self.role_initiator,
+            mini_factory='MF1',
+        )
+        self.assertFalse(UserModuleRole.objects.filter(user=promo_user, module_code='fives').exists())
+        res_promo = self.client.patch(
+            f'/api/v1/auth/superadmin/users/{promo_user.id}/',
+            data={'role_name': 'superadmin'},
+            format='json',
+        )
+        self.assertEqual(res_promo.status_code, 200, res_promo.content.decode())
+        promo_mr = UserModuleRole.objects.get(user=promo_user, module_code='fives')
+        self.assertEqual(promo_mr.role_name, 'coordinator')
+
+        # Cannot revoke default 5S Coordinator access from a SuperAdmin via assign-module-role
+        res_deny = self.client.post(
+            f'/api/v1/auth/superadmin/users/{sa_created.id}/assign-module-role/',
+            data={'module_code': 'fives', 'role_name': 'none'},
+            format='json',
+        )
+        self.assertEqual(res_deny.status_code, 400)
+
+        # Summary coordinator count includes SuperAdmins
+        summary_res = self.client.get('/api/v1/auth/superadmin/summary/')
+        self.assertEqual(summary_res.status_code, 200)
+        fives_counts = summary_res.json()['data']['moduleRolesSummary']['fives']
+        self.assertGreaterEqual(fives_counts['coordinator'], 3)
+
 
 
 

@@ -114,6 +114,14 @@ class StatelessJWTAuthentication(BaseAuthentication):
             raise AuthenticationFailed('Token user_id claim must be an integer.') from exc
 
         role = str(payload.get('five_s_role') or '').strip()
+        is_super = bool(
+            payload.get('is_superadmin')
+            or payload.get('is_superuser')
+            or str(payload.get('role_category') or '').strip().lower() == 'superadmin'
+            or str(payload.get('role') or '').strip().lower() == 'superadmin'
+        )
+        if not role and is_super:
+            role = ROLE_COORDINATOR
         display_name = str(payload.get('display_name') or username).strip()
         mfs = normalize_scope_list(payload.get('five_s_mfs'), is_factory=True)
         shifts = normalize_scope_list(payload.get('five_s_shifts'), is_factory=False)

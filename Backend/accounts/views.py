@@ -182,6 +182,23 @@ class LoginView(generics.GenericAPIView):
                 }
             }, status=status.HTTP_403_FORBIDDEN)
 
+        # ── Ensure SuperAdmins carry default 5S Coordinator access & sync ─────
+        if user.is_superadmin:
+            from .five_s_sync import (
+                build_five_s_sync_payload_for_user,
+                ensure_superadmin_five_s_coordinator,
+                push_five_s_sync_payload,
+            )
+            ensure_superadmin_five_s_coordinator(user)
+            if not getattr(settings, 'TESTING', False) or getattr(settings, 'ENABLE_FIVE_S_SYNC_IN_TESTS', False):
+                import threading
+                sync_payload = build_five_s_sync_payload_for_user(user, action='upsert')
+                threading.Thread(
+                    target=push_five_s_sync_payload,
+                    args=(sync_payload,),
+                    daemon=True,
+                ).start()
+
         # ── Issue JWT tokens (SSO enriched) ───────────────────────────────────
         refresh, access_token = issue_tokens_for_user(user)
         jti = str(access_token.get('jti', ''))

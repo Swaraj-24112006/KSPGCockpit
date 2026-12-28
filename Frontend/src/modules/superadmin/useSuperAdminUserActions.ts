@@ -318,7 +318,7 @@ export function useSuperAdminUserActions(s: SuperAdminState, currentUser: AuthUs
       plant: fullUser.plant || '',
       area: fullUser.area || '',
       mini_factory: fullUser.mini_factory || '',
-      role_name: fullUser.role_name || fullUser.role_category || '',
+      role_name: fullUser.role_detail?.name || fullUser.role_category || fullUser.role_name || '',
       kaizen_role: getModuleRoleForUser(fullUser, 'kaizen'),
       ppsr_role: getModuleRoleForUser(fullUser, 'ppsr'),
       mps_role: getModuleRoleForUser(fullUser, 'mps'),

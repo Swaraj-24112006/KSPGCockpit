@@ -82,17 +82,51 @@ export function getUser(): AuthUser | null {
   try {
     const parsed = JSON.parse(raw) as AuthUser;
     if (parsed) {
-      const rawRoles = parsed.module_roles || (parsed as any).moduleRoles || [];
+      const anyParsed = parsed as any;
+      const isSuper = Boolean(
+        parsed.is_superadmin ||
+          anyParsed.isSuperadmin ||
+          parsed.role_category === 'superadmin' ||
+          anyParsed.roleCategory === 'superadmin' ||
+          parsed.role_name === 'superadmin' ||
+          anyParsed.roleName === 'superadmin'
+      );
+      parsed.is_superadmin = isSuper;
+      if (isSuper) {
+        parsed.role_category = 'superadmin';
+      } else if (!parsed.role_category && anyParsed.roleCategory) {
+        parsed.role_category = anyParsed.roleCategory;
+      }
+      if (!parsed.mini_factory && anyParsed.miniFactory) {
+        parsed.mini_factory = anyParsed.miniFactory;
+      }
+      const rawRoles = parsed.module_roles || anyParsed.moduleRoles || [];
       if (Array.isArray(rawRoles)) {
-        const normalized = rawRoles.map((r: any) => ({
-          ...r,
-          module_code: r.module_code || r.moduleCode || '',
-          moduleCode: r.moduleCode || r.module_code || '',
-          role_name: r.role_name || r.roleName || 'initiator',
-          roleName: r.roleName || r.role_name || 'initiator',
-          mini_factory: r.mini_factory || r.miniFactory || 'MF1',
-          miniFactory: r.miniFactory || r.mini_factory || 'MF1',
-        }));
+        const normalized = rawRoles.map((r: any) => {
+          const mf = r.mini_factory || r.miniFactory || 'MF1';
+          const mfs = Array.isArray(r.mini_factories)
+            ? r.mini_factories
+            : Array.isArray(r.miniFactories)
+              ? r.miniFactories
+              : String(mf).split(',').map((s: string) => s.trim()).filter(Boolean);
+          const sh = r.shift || 'ALL';
+          const shs = Array.isArray(r.shifts)
+            ? r.shifts
+            : String(sh).split(',').map((s: string) => s.trim().toUpperCase()).filter(Boolean);
+          return {
+            ...r,
+            module_code: r.module_code || r.moduleCode || '',
+            moduleCode: r.moduleCode || r.module_code || '',
+            role_name: r.role_name || r.roleName || 'initiator',
+            roleName: r.roleName || r.role_name || 'initiator',
+            mini_factory: mf,
+            miniFactory: mf,
+            mini_factories: mfs,
+            miniFactories: mfs,
+            shift: sh,
+            shifts: shs,
+          };
+        });
         parsed.module_roles = normalized;
         parsed.moduleRoles = normalized;
       }

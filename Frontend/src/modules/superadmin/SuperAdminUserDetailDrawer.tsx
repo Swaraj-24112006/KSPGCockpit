@@ -157,43 +157,63 @@ export function SuperAdminUserDetailDrawer({
 
           <Card className="bg-sunken/40 space-y-2">
             <div className="text-xs font-semibold text-ink-muted">Module role assignments</div>
-            {selectedUser.module_roles && selectedUser.module_roles.length > 0 ? (
-              <div className="divide-y divide-line">
-                {selectedUser.module_roles.map((mr) => {
-                  const isRevoked = !mr.role_name || mr.role_name.toLowerCase() === 'none';
-                  const mfList = mr.mini_factories || mr.miniFactories;
-                  const mfLabel =
-                    Array.isArray(mfList) && mfList.length > 0
-                      ? mfList.join(', ')
-                      : mr.mini_factory || '—';
-                  const shList = mr.shifts;
-                  const rawSh =
-                    Array.isArray(shList) && shList.length > 0
-                      ? shList.join(', ')
-                      : mr.shift || '';
-                  const showShift = mr.module_code === 'fives' || mr.module_code === 'daily_md';
-                  const shiftLabel = rawSh === 'ALL' ? 'All shifts' : rawSh ? `Shift ${rawSh}` : '';
-                  return (
-                    <div key={mr.module_code} className="flex items-center justify-between py-2 text-xs">
-                      <div>
-                        <div className="font-medium text-ink">
-                          {mr.module_display || getModuleFriendlyName(mr.module_code)}
+            {(() => {
+              const hasFiveSEntry = selectedUser.module_roles?.some((r) => r.module_code === 'fives');
+              const rolesToDisplay =
+                selectedUser.is_superadmin && !hasFiveSEntry
+                  ? [
+                      ...(selectedUser.module_roles || []),
+                      {
+                        module_code: 'fives',
+                        role_name: 'coordinator',
+                        role_display: '5S Coordinator',
+                        mini_factory: 'ALL',
+                        mini_factories: ['ALL'],
+                        shift: 'ALL',
+                        shifts: ['ALL'],
+                      },
+                    ]
+                  : selectedUser.module_roles || [];
+
+              if (rolesToDisplay.length === 0) {
+                return <div className="text-xs text-ink-muted">No module roles assigned (not set)</div>;
+              }
+              return (
+                <div className="divide-y divide-line">
+                  {rolesToDisplay.map((mr) => {
+                    const isRevoked = !mr.role_name || mr.role_name.toLowerCase() === 'none';
+                    const mfList = mr.mini_factories || mr.miniFactories;
+                    const mfLabel =
+                      Array.isArray(mfList) && mfList.length > 0
+                        ? mfList.join(', ')
+                        : mr.mini_factory || '—';
+                    const shList = mr.shifts;
+                    const rawSh =
+                      Array.isArray(shList) && shList.length > 0
+                        ? shList.join(', ')
+                        : mr.shift || '';
+                    const showShift = mr.module_code === 'fives' || mr.module_code === 'daily_md';
+                    const shiftLabel = rawSh === 'ALL' ? 'All shifts' : rawSh ? `Shift ${rawSh}` : '';
+                    return (
+                      <div key={mr.module_code} className="flex items-center justify-between py-2 text-xs">
+                        <div>
+                          <div className="font-medium text-ink">
+                            {mr.module_display || getModuleFriendlyName(mr.module_code)}
+                          </div>
+                          <div className="text-ink-muted">
+                            Scope: {mfLabel}
+                            {showShift && shiftLabel ? ` · ${shiftLabel}` : rawSh && rawSh !== 'ALL' ? ` · Shift ${rawSh}` : ''}
+                          </div>
                         </div>
-                        <div className="text-ink-muted">
-                          Scope: {mfLabel}
-                          {showShift && shiftLabel ? ` · ${shiftLabel}` : rawSh && rawSh !== 'ALL' ? ` · Shift ${rawSh}` : ''}
-                        </div>
+                        <Badge tone={isRevoked ? 'danger' : getRoleBadgeTone(mr.module_code, mr.role_name)}>
+                          {isRevoked ? 'No access' : mr.role_display || mr.role_name}
+                        </Badge>
                       </div>
-                      <Badge tone={isRevoked ? 'danger' : getRoleBadgeTone(mr.module_code, mr.role_name)}>
-                        {isRevoked ? 'No access' : mr.role_display || mr.role_name}
-                      </Badge>
-                    </div>
-                  );
-                })}
-              </div>
-            ) : (
-              <div className="text-xs text-ink-muted">No module roles assigned (not set)</div>
-            )}
+                    );
+                  })}
+                </div>
+              );
+            })()}
           </Card>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">

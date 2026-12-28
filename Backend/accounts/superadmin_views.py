@@ -52,6 +52,7 @@ from .five_s_sync import (
     FIVES_MF_SCOPED_ROLES,
     FIVES_PLANT_WIDE_ROLES,
     FIVES_SHIFT_SCOPED_ROLES,
+    ensure_superadmin_five_s_coordinator,
     schedule_five_s_user_delete_sync,
     schedule_five_s_user_sync,
 )
@@ -673,9 +674,23 @@ class SuperAdminUserViewSet(viewsets.ModelViewSet):
                     qs = qs.exclude(id__in=active_users)
                 else:
                     target_roles = [role] if module_code == 'fives' else role_map.get(role, [role])
-                    qs = qs.filter(module_roles__module_code=module_code, module_roles__role_name__in=target_roles)
+                    if module_code == 'fives' and role == 'coordinator':
+                        qs = qs.filter(
+                            Q(module_roles__module_code='fives', module_roles__role_name='coordinator')
+                            | Q(is_superuser=True)
+                            | Q(role__name='superadmin')
+                        )
+                    else:
+                        qs = qs.filter(module_roles__module_code=module_code, module_roles__role_name__in=target_roles)
             else:
-                qs = qs.filter(module_roles__module_code=module_code).exclude(module_roles__role_name='none')
+                if module_code == 'fives':
+                    qs = qs.filter(
+                        (Q(module_roles__module_code='fives') & ~Q(module_roles__role_name='none'))
+                        | Q(is_superuser=True)
+                        | Q(role__name='superadmin')
+                    )
+                else:
+                    qs = qs.filter(module_roles__module_code=module_code).exclude(module_roles__role_name='none')
 
         # Apply role filter if module was NOT specified (or superadmin)
         elif role and role != 'ALL':
@@ -882,7 +897,11 @@ class SuperAdminUserViewSet(viewsets.ModelViewSet):
                         assigned_by=request.user,
                     )
 
-            if module_roles_to_set.get('fives', 'none') != 'none':
+            if user.is_superadmin:
+                ensure_superadmin_five_s_coordinator(user, assigned_by=request.user)
+                module_roles_to_set['fives'] = 'coordinator'
+
+            if user.is_superadmin or module_roles_to_set.get('fives', 'none') != 'none':
                 schedule_five_s_user_sync(user)
 
             create_audit_log(
@@ -1362,11 +1381,11 @@ class SuperAdminUserViewSet(viewsets.ModelViewSet):
                                 }
                             )
 
+            # Prevent downgrading/revoking default 5S Coordinator access on SuperAdmin accounts
+            if user.is_superadmin and 'fives_role' in data and clean_param(data.get('fives_role')).lower() != 'coordinator':
+                pass
             if dirty_user_fields:
                 user.save(update_fields=list(dict.fromkeys(dirty_user_fields)))
-
-            if fives_sync_needed:
-                schedule_five_s_user_sync(user)
 
             # Explicit 'role' or 'role_name' if passed and kaizen_role not in data
             if ('role' in data or 'role_name' in data) and 'kaizen_role' not in data:
@@ -1381,6 +1400,13 @@ class SuperAdminUserViewSet(viewsets.ModelViewSet):
 
             if dirty_user_fields:
                 user.save(update_fields=list(dict.fromkeys(dirty_user_fields)))
+
+            if user.is_superadmin:
+                if ensure_superadmin_five_s_coordinator(user, assigned_by=request.user):
+                    fives_sync_needed = True
+
+            if fives_sync_needed:
+                schedule_five_s_user_sync(user)
 
             if not dirty_user_fields:
                 pass
@@ -1609,6 +1635,16 @@ class SuperAdminUserViewSet(viewsets.ModelViewSet):
                 raw_shifts=shifts,
             )
         elif module_code == 'fives':
+            if user.is_superadmin and role_name != 'coordinator':
+                return Response(
+                    {
+                        'success': False,
+                        'error': {
+                            'message': 'SuperAdmin accounts always retain default 5S Coordinator access across all factories and shifts.'
+                        },
+                    },
+                    status=drf_status.HTTP_400_BAD_REQUEST,
+                )
             default_sh = 'A' if role_name in ('shift_supervisor', 'team_leader') else 'ALL'
             mini_factory, norm_mfs, shift, norm_shifts = _normalize_fives_scope(
                 role_name,

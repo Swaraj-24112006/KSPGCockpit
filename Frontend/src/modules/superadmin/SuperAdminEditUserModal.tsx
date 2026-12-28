@@ -158,7 +158,20 @@ export function SuperAdminEditUserModal({
               <Select
                 disabled={isSelf}
                 value={editForm.role_name}
-                onChange={(e) => setEditForm({ ...editForm, role_name: e.target.value })}
+                onChange={(e) => {
+                  const nextRoleName = e.target.value;
+                  if (nextRoleName === 'superadmin') {
+                    setEditForm({
+                      ...editForm,
+                      role_name: nextRoleName,
+                      fives_role: 'coordinator',
+                      fives_mf: 'ALL',
+                      fives_shift: 'ALL',
+                    });
+                  } else {
+                    setEditForm({ ...editForm, role_name: nextRoleName });
+                  }
+                }}
               >
                 <option value="">Not set / None</option>
                 <option value="initiator">Initiator / Operator</option>
@@ -306,8 +319,8 @@ export function SuperAdminEditUserModal({
 
               <Field label="5S Central role">
                 <Select
-                  disabled={isSelf}
-                  value={editForm.fives_role}
+                  disabled={isSelf || editForm.role_name === 'superadmin' || Boolean(selectedUser.is_superadmin)}
+                  value={editForm.role_name === 'superadmin' || selectedUser.is_superadmin ? 'coordinator' : editForm.fives_role}
                   onChange={(e) => {
                     const nextRole = e.target.value;
                     const nextScope = applyFiveSRoleScopeDefaults(
