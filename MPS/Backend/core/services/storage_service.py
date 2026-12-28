@@ -1,6 +1,8 @@
 import os
 import io
 import logging
+import socket
+import time
 from pathlib import Path
 from typing import Union, BinaryIO
 from django.conf import settings
@@ -10,21 +12,73 @@ from botocore.exceptions import ClientError, EndpointConnectionError
 
 logger = logging.getLogger(__name__)
 
+PRIMARY_MINIO_ENDPOINT = '10.23.92.83:9000'
+FALLBACK_MINIO_ENDPOINT = 'localhost:9000'
+
 
 class StorageService:
     """
     Centralized Storage Service for MinIO (S3-compatible) file uploads and retrievals.
-    Supports streaming file uploads and provides transparent local fallback
-    when running in offline/local environments without MinIO active.
+    Tries 10.23.92.83:9000 first and falls back to localhost:9000 (then local MEDIA_ROOT).
     """
 
     _s3_client = None
+    _active_endpoint = None
+    _checked_at = 0.0
+
+    @classmethod
+    def _resolve_active_endpoint(cls) -> str:
+        now = time.monotonic()
+        if cls._active_endpoint and (now - cls._checked_at < 30.0):
+            return cls._active_endpoint
+
+        candidates = list(getattr(settings, 'MINIO_ENDPOINTS', []) or [])
+        if not candidates:
+            raw = str(getattr(settings, 'MINIO_ENDPOINT', '') or '').strip()
+            if not raw or raw.lower() in ('localhost:9000', '127.0.0.1:9000'):
+                candidates = [PRIMARY_MINIO_ENDPOINT, FALLBACK_MINIO_ENDPOINT]
+            elif ',' in raw:
+                candidates = [p.strip() for p in raw.split(',') if p.strip()]
+            elif raw == PRIMARY_MINIO_ENDPOINT:
+                candidates = [PRIMARY_MINIO_ENDPOINT, FALLBACK_MINIO_ENDPOINT]
+            else:
+                candidates = [raw]
+
+        use_https = bool(getattr(settings, 'MINIO_USE_HTTPS', False))
+        for candidate in candidates:
+            host_port = candidate.split('://', 1)[-1].split('/', 1)[0]
+            if ':' in host_port:
+                host, port_str = host_port.rsplit(':', 1)
+                port = int(port_str)
+            else:
+                host = host_port
+                port = 443 if use_https else 80
+            try:
+                with socket.create_connection((host, port), timeout=0.35):
+                    if cls._active_endpoint != candidate:
+                        cls._s3_client = None
+                    cls._active_endpoint = candidate
+                    cls._checked_at = now
+                    return candidate
+            except OSError:
+                continue
+
+        cls._active_endpoint = candidates[-1]
+        cls._checked_at = now
+        return candidates[-1]
+
+    @classmethod
+    def reset_client(cls):
+        cls._s3_client = None
+        cls._active_endpoint = None
+        cls._checked_at = 0.0
 
     @classmethod
     def get_client(cls):
         """Lazy initialization of boto3 S3 client configured for MinIO."""
+        active_ep = cls._resolve_active_endpoint()
         if cls._s3_client is None:
-            endpoint_url = f"{'https' if settings.MINIO_USE_HTTPS else 'http'}://{settings.MINIO_ENDPOINT}"
+            endpoint_url = active_ep if '://' in active_ep else f"{'https' if settings.MINIO_USE_HTTPS else 'http'}://{active_ep}"
             cls._s3_client = boto3.client(
                 's3',
                 endpoint_url=endpoint_url,
@@ -32,7 +86,7 @@ class StorageService:
                 aws_secret_access_key=settings.MINIO_SECRET_KEY,
                 config=Config(
                     signature_version='s3v4',
-                    connect_timeout=2,
+                    connect_timeout=1,
                     read_timeout=3,
                     retries={'max_attempts': 1}
                 ),
@@ -61,6 +115,7 @@ class StorageService:
             logger.warning(f"[StorageService] Bucket check error: {e}")
             return False
         except (EndpointConnectionError, Exception) as e:
+            cls.reset_client()
             logger.warning(f"[StorageService] MinIO connection error: {e}")
             return False
 
@@ -129,6 +184,7 @@ class StorageService:
             return f"{bucket}/{clean_path}"
 
         except (EndpointConnectionError, ClientError, Exception) as err:
+            cls.reset_client()
             logger.warning(
                 f"[StorageService] MinIO unreachable or error ({err}). Falling back to local MEDIA storage."
             )

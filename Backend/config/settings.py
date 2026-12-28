@@ -6,10 +6,39 @@ All secrets loaded from environment variables via python-decouple.
 """
 
 import os
+import socket
 import sys
 from pathlib import Path
 from datetime import timedelta
 from decouple import config, Csv
+
+PRIMARY_MINIO_ENDPOINT = '10.23.92.83:9000'
+FALLBACK_MINIO_ENDPOINT = 'localhost:9000'
+
+
+def _build_minio_candidates(raw_value: str) -> list[str]:
+    parts = [p.strip() for p in str(raw_value or '').split(',') if p.strip()]
+    if not parts or (len(parts) == 1 and parts[0].lower() in ('localhost:9000', '127.0.0.1:9000')):
+        return [PRIMARY_MINIO_ENDPOINT, FALLBACK_MINIO_ENDPOINT]
+    return parts
+
+
+def resolve_minio_endpoint(raw_value: str, *, use_https: bool = False, timeout: float = 0.35) -> tuple[list[str], str]:
+    candidates = _build_minio_candidates(raw_value)
+    for candidate in candidates:
+        host_port = candidate.split('://', 1)[-1].split('/', 1)[0]
+        if ':' in host_port:
+            host, port_str = host_port.rsplit(':', 1)
+            port = int(port_str)
+        else:
+            host = host_port
+            port = 443 if use_https else 80
+        try:
+            with socket.create_connection((host, port), timeout=timeout):
+                return candidates, candidate
+        except OSError:
+            continue
+    return candidates, candidates[-1]
 
 if sys.platform == "win32":
     gtk_bin = r"C:\Program Files\GTK3-Runtime-Win64\bin"
@@ -345,11 +374,12 @@ DATA_UPLOAD_MAX_MEMORY_SIZE = MAX_UPLOAD_SIZE_BYTES
 # =============================================================================
 # MinIO Object Storage Config
 # =============================================================================
-MINIO_ENDPOINT = config('MINIO_ENDPOINT', default='localhost:9000')
+MINIO_USE_HTTPS = config('MINIO_USE_HTTPS', default=False, cast=bool)
+_MINIO_ENDPOINT_RAW = config('MINIO_ENDPOINT', default=f'{PRIMARY_MINIO_ENDPOINT},{FALLBACK_MINIO_ENDPOINT}')
+MINIO_ENDPOINTS, MINIO_ENDPOINT = resolve_minio_endpoint(_MINIO_ENDPOINT_RAW, use_https=MINIO_USE_HTTPS)
 MINIO_ACCESS_KEY = config('MINIO_ACCESS_KEY', default='minioadmin')
 MINIO_SECRET_KEY = config('MINIO_SECRET_KEY', default='minioadmin')
 MINIO_BUCKET_NAME = config('MINIO_BUCKET_NAME', default='kaizenimages')
-MINIO_USE_HTTPS = config('MINIO_USE_HTTPS', default=False, cast=bool)
 MINIO_REGION = config('MINIO_REGION', default='us-east-1')
 
 # Modern Django 4.2+ STORAGES definition with MinIO Media Storage

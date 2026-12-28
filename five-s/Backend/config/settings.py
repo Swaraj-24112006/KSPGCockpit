@@ -1,11 +1,40 @@
 """Django settings for standalone 5S backend (port 8009)."""
 
 import os
+import socket
 import sys
 from datetime import timedelta
 from pathlib import Path
 
 from dotenv import load_dotenv
+
+PRIMARY_MINIO_ENDPOINT = '10.23.92.83:9000'
+FALLBACK_MINIO_ENDPOINT = 'localhost:9000'
+
+
+def _build_minio_candidates(raw_value: str) -> list[str]:
+    parts = [p.strip() for p in str(raw_value or '').split(',') if p.strip()]
+    if not parts or (len(parts) == 1 and parts[0].lower() in ('localhost:9000', '127.0.0.1:9000')):
+        return [PRIMARY_MINIO_ENDPOINT, FALLBACK_MINIO_ENDPOINT]
+    return parts
+
+
+def _resolve_minio_endpoint(raw_value: str, *, use_https: bool = False, timeout: float = 0.35) -> tuple[list[str], str]:
+    candidates = _build_minio_candidates(raw_value)
+    for candidate in candidates:
+        host_port = candidate.split('://', 1)[-1].split('/', 1)[0]
+        if ':' in host_port:
+            host, port_str = host_port.rsplit(':', 1)
+            port = int(port_str)
+        else:
+            host = host_port
+            port = 443 if use_https else 80
+        try:
+            with socket.create_connection((host, port), timeout=timeout):
+                return candidates, candidate
+        except OSError:
+            continue
+    return candidates, candidates[-1]
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 load_dotenv(BASE_DIR / '.env')
@@ -119,10 +148,11 @@ STATIC_URL = 'static/'
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
 # MinIO configuration
-MINIO_ENDPOINT = os.environ.get('MINIO_ENDPOINT', '127.0.0.1:9000')
+MINIO_SECURE = _env_bool('MINIO_SECURE', default=_env_bool('MINIO_USE_HTTPS', default=False))
+_MINIO_ENDPOINT_RAW = os.environ.get('MINIO_ENDPOINT', f'{PRIMARY_MINIO_ENDPOINT},{FALLBACK_MINIO_ENDPOINT}')
+MINIO_ENDPOINTS, MINIO_ENDPOINT = _resolve_minio_endpoint(_MINIO_ENDPOINT_RAW, use_https=MINIO_SECURE)
 MINIO_ACCESS_KEY = os.environ.get('MINIO_ACCESS_KEY', 'minioadmin')
 MINIO_SECRET_KEY = os.environ.get('MINIO_SECRET_KEY', 'minioadmin')
-MINIO_SECURE = _env_bool('MINIO_SECURE', default=_env_bool('MINIO_USE_HTTPS', default=False))
 MINIO_BUCKET_FIVE_S = os.environ.get('MINIO_BUCKET_FIVE_S', 'five-s-evidence')
 MINIO_PUBLIC_URL = os.environ.get('MINIO_PUBLIC_URL', '').strip()
 

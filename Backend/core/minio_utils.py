@@ -17,36 +17,94 @@ from django.conf import settings
 
 logger = logging.getLogger(__name__)
 
-# Cache for MinIO reachability to prevent repeated connection hangs
-_minio_health_cache = {"online": None, "last_checked": 0.0}
+# Cache for MinIO reachability and resolved endpoint to avoid repeated connection hangs
+_minio_health_cache = {"online": None, "endpoint": None, "last_checked": 0.0}
+
+PRIMARY_MINIO_ENDPOINT = '10.23.92.83:9000'
+FALLBACK_MINIO_ENDPOINT = 'localhost:9000'
+
+
+def get_minio_endpoint_candidates() -> list[str]:
+    """Return ordered MinIO host:port candidates, trying 10.23.92.83:9000 before localhost:9000."""
+    configured = list(getattr(settings, 'MINIO_ENDPOINTS', []) or [])
+    if configured:
+        return configured
+    ep = str(getattr(settings, 'MINIO_ENDPOINT', '') or '').strip()
+    if not ep or ep.lower() in ('localhost:9000', '127.0.0.1:9000'):
+        return [PRIMARY_MINIO_ENDPOINT, FALLBACK_MINIO_ENDPOINT]
+    if ',' in ep:
+        return [p.strip() for p in ep.split(',') if p.strip()]
+    if ep == PRIMARY_MINIO_ENDPOINT:
+        return [PRIMARY_MINIO_ENDPOINT, FALLBACK_MINIO_ENDPOINT]
+    return [ep]
+
+
+def _invalidate_minio_cache() -> None:
+    _minio_health_cache["online"] = None
+    _minio_health_cache["endpoint"] = None
+    _minio_health_cache["last_checked"] = 0.0
+
+
+def _probe_minio_endpoint(endpoint: str, timeout: float = 0.4) -> bool:
+    try:
+        host_port = endpoint.split('://', 1)[-1].split('/', 1)[0]
+        if ':' in host_port:
+            host, port_str = host_port.rsplit(':', 1)
+            port = int(port_str)
+        else:
+            host = host_port
+            port = 443 if getattr(settings, 'MINIO_USE_HTTPS', False) else 80
+        with socket.create_connection((host, port), timeout=timeout):
+            return True
+    except Exception:
+        return False
+
+
+def resolve_active_minio_endpoint() -> str:
+    """Resolve the active reachable MinIO endpoint (10.23.92.83:9000 first, then localhost:9000)."""
+    now = time.time()
+    if (
+        _minio_health_cache["online"] is True
+        and _minio_health_cache["endpoint"]
+        and (now - _minio_health_cache["last_checked"] < 30.0)
+    ):
+        return _minio_health_cache["endpoint"]
+
+    candidates = get_minio_endpoint_candidates()
+    for candidate in candidates:
+        if _probe_minio_endpoint(candidate):
+            _minio_health_cache["online"] = True
+            _minio_health_cache["endpoint"] = candidate
+            _minio_health_cache["last_checked"] = now
+            return candidate
+
+    _minio_health_cache["online"] = False
+    _minio_health_cache["endpoint"] = candidates[-1]
+    _minio_health_cache["last_checked"] = now
+    return candidates[-1]
 
 
 def is_minio_available() -> bool:
     """
-    Fast, non-blocking check to verify if the MinIO service is reachable.
-    Caches the result for 30 seconds to avoid repeating socket connections.
+    Fast, non-blocking check to verify if any configured MinIO service is reachable.
+    Tries 10.23.92.83:9000 first, then localhost:9000, caching the result for 30s.
     """
     now = time.time()
     if _minio_health_cache["online"] is not None and (now - _minio_health_cache["last_checked"] < 30.0):
         return _minio_health_cache["online"]
 
-    endpoint = getattr(settings, 'MINIO_ENDPOINT', 'localhost:9000')
-    try:
-        if ':' in endpoint:
-            host, port_str = endpoint.split(':', 1)
-            port = int(port_str)
-        else:
-            host = endpoint
-            port = 443 if getattr(settings, 'MINIO_USE_HTTPS', False) else 80
-
-        with socket.create_connection((host, port), timeout=0.4):
+    candidates = get_minio_endpoint_candidates()
+    for candidate in candidates:
+        if _probe_minio_endpoint(candidate):
             _minio_health_cache["online"] = True
+            _minio_health_cache["endpoint"] = candidate
             _minio_health_cache["last_checked"] = now
             return True
-    except Exception:
-        _minio_health_cache["online"] = False
-        _minio_health_cache["last_checked"] = now
-        return False
+
+    _minio_health_cache["online"] = False
+    _minio_health_cache["endpoint"] = candidates[-1]
+    _minio_health_cache["last_checked"] = now
+    return False
 
 
 def get_minio_client():
@@ -65,7 +123,7 @@ def get_minio_client():
     )
 
     return Minio(
-        endpoint=settings.MINIO_ENDPOINT,
+        endpoint=resolve_active_minio_endpoint(),
         access_key=settings.MINIO_ACCESS_KEY,
         secret_key=settings.MINIO_SECRET_KEY,
         secure=settings.MINIO_USE_HTTPS,
@@ -155,6 +213,7 @@ def upload_file_to_minio(object_name: str, file_path_or_data, content_type: str 
             logger.info(f"MinIO: Successfully uploaded stream '{norm_name}' ({size} bytes)")
             return True
     except Exception as exc:
+        _invalidate_minio_cache()
         logger.warning(f"MinIO: Upload failed for '{norm_name}': {exc}")
         return False
 
@@ -190,6 +249,7 @@ def get_presigned_url(object_name: str, expires_seconds: int = 3600, request=Non
 
         return url
     except Exception as exc:
+        _invalidate_minio_cache()
         logger.debug(f'MinIO: Could not generate presigned URL for {norm_name}: {exc}')
         return None
 
@@ -206,5 +266,6 @@ def delete_object(object_name: str) -> bool:
         client.remove_object(settings.MINIO_BUCKET_NAME, norm_name)
         return True
     except Exception as exc:
+        _invalidate_minio_cache()
         logger.warning(f'MinIO: Could not delete {norm_name}: {exc}')
         return False

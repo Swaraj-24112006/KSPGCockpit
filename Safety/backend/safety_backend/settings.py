@@ -4,8 +4,37 @@ Integrated with PostgreSQL, MinIO Object Storage, and Role-Based Access Control.
 """
 
 import os
+import socket
 from pathlib import Path
 from dotenv import load_dotenv
+
+PRIMARY_MINIO_ENDPOINT = '10.23.92.83:9000'
+FALLBACK_MINIO_ENDPOINT = 'localhost:9000'
+
+
+def _build_minio_candidates(raw_value: str) -> list[str]:
+    parts = [p.strip() for p in str(raw_value or '').split(',') if p.strip()]
+    if not parts or (len(parts) == 1 and parts[0].lower() in ('localhost:9000', '127.0.0.1:9000')):
+        return [PRIMARY_MINIO_ENDPOINT, FALLBACK_MINIO_ENDPOINT]
+    return parts
+
+
+def _resolve_minio_endpoint(raw_value: str, *, secure: bool = False, timeout: float = 0.35) -> tuple[list[str], str]:
+    candidates = _build_minio_candidates(raw_value)
+    for candidate in candidates:
+        host_port = candidate.split('://', 1)[-1].split('/', 1)[0]
+        if ':' in host_port:
+            host, port_str = host_port.rsplit(':', 1)
+            port = int(port_str)
+        else:
+            host = host_port
+            port = 443 if secure else 80
+        try:
+            with socket.create_connection((host, port), timeout=timeout):
+                return candidates, candidate
+        except OSError:
+            continue
+    return candidates, candidates[-1]
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -115,14 +144,15 @@ else:
     }
 
 # ==============================================================================
-# MinIO OBJECT STORAGE CONFIGURATION (Easily editable)
+# MinIO OBJECT STORAGE CONFIGURATION (tries 10.23.92.83:9000 first, then localhost:9000)
 # ==============================================================================
-MINIO_ENDPOINT = os.getenv('MINIO_ENDPOINT', 'localhost:9000')
+MINIO_SECURE = os.getenv('MINIO_SECURE', 'False').lower() in ('true', '1', 't')
+_MINIO_ENDPOINT_RAW = os.getenv('MINIO_ENDPOINT', f'{PRIMARY_MINIO_ENDPOINT},{FALLBACK_MINIO_ENDPOINT}')
+MINIO_ENDPOINTS, MINIO_ENDPOINT = _resolve_minio_endpoint(_MINIO_ENDPOINT_RAW, secure=MINIO_SECURE)
 MINIO_CONSOLE_PORT = os.getenv('MINIO_CONSOLE_PORT', '9001')
 MINIO_ACCESS_KEY = os.getenv('MINIO_ACCESS_KEY', 'minioadmin')
 MINIO_SECRET_KEY = os.getenv('MINIO_SECRET_KEY', 'minioadmin')
 MINIO_BUCKET_NAME = os.getenv('MINIO_BUCKET_NAME', 'safety-media')
-MINIO_SECURE = os.getenv('MINIO_SECURE', 'False').lower() in ('true', '1', 't')
 
 # ==============================================================================
 # CORS & CSRF CONFIGURATION

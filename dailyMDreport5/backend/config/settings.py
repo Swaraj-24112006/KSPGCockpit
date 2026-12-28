@@ -7,9 +7,41 @@ are needed when merging into an existing Django monolith.
 from __future__ import annotations
 
 import os
+import socket
 from pathlib import Path
 
 from dotenv import load_dotenv
+
+PRIMARY_MIS_MINIO_URL = "http://10.23.92.83:9000"
+FALLBACK_MIS_MINIO_URL = "http://localhost:9000"
+
+
+def _build_mis_minio_candidates(raw_value: str) -> list[str]:
+    parts = [p.strip() for p in str(raw_value or "").split(",") if p.strip()]
+    if not parts or (
+        len(parts) == 1
+        and parts[0].rstrip("/").lower() in ("http://localhost:9000", "http://127.0.0.1:9000", "localhost:9000", "127.0.0.1:9000")
+    ):
+        return [PRIMARY_MIS_MINIO_URL, FALLBACK_MIS_MINIO_URL]
+    return [p if "://" in p else f"http://{p}" for p in parts]
+
+
+def _resolve_mis_minio_url(raw_value: str, timeout: float = 0.35) -> tuple[list[str], str]:
+    candidates = _build_mis_minio_candidates(raw_value)
+    for candidate in candidates:
+        host_port = candidate.split("://", 1)[-1].split("/", 1)[0]
+        if ":" in host_port:
+            host, port_str = host_port.rsplit(":", 1)
+            port = int(port_str)
+        else:
+            host = host_port
+            port = 443 if candidate.lower().startswith("https://") else 80
+        try:
+            with socket.create_connection((host, port), timeout=timeout):
+                return candidates, candidate
+        except OSError:
+            continue
+    return candidates, candidates[-1]
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 PROJECT_ROOT = BASE_DIR.parent
@@ -137,7 +169,11 @@ FILE_UPLOAD_MAX_MEMORY_SIZE = 30 * 1024 * 1024   # 30 MB
 # ==============================================================================
 # Storage (MinIO S3-compatible object store; "local" is dev-only fallback)
 MIS_STORAGE_BACKEND = os.environ.get("MIS_STORAGE_BACKEND", "minio").strip().lower()
-MIS_MINIO_ENDPOINT_URL = os.environ.get("MIS_MINIO_ENDPOINT_URL", "http://127.0.0.1:9000").strip()
+_MIS_MINIO_RAW = os.environ.get(
+    "MIS_MINIO_ENDPOINT_URL",
+    f"{PRIMARY_MIS_MINIO_URL},{FALLBACK_MIS_MINIO_URL}",
+).strip()
+MIS_MINIO_ENDPOINT_URLS, MIS_MINIO_ENDPOINT_URL = _resolve_mis_minio_url(_MIS_MINIO_RAW)
 MIS_MINIO_ACCESS_KEY = os.environ.get("MIS_MINIO_ACCESS_KEY", "minioadmin").strip()
 MIS_MINIO_SECRET_KEY = os.environ.get("MIS_MINIO_SECRET_KEY", "minioadmin").strip()
 MIS_MINIO_BUCKET_NAME = os.environ.get("MIS_MINIO_BUCKET_NAME", "executive-mis").strip()

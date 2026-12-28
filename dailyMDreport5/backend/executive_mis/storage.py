@@ -4,9 +4,10 @@ from __future__ import annotations
 import logging
 import mimetypes
 import re
+import socket
 import uuid
 from pathlib import Path, PurePosixPath
-from typing import Optional, Tuple
+from typing import List, Optional, Tuple
 
 import boto3
 from botocore.config import Config
@@ -17,6 +18,39 @@ logger = logging.getLogger(__name__)
 
 _STORAGE_SINGLETON: Optional["MisObjectStorage"] = None
 _STORAGE_CONFIG_KEY: Optional[Tuple] = None
+PRIMARY_MIS_MINIO_URL = "http://10.23.92.83:9000"
+FALLBACK_MIS_MINIO_URL = "http://localhost:9000"
+
+
+def _expand_minio_url_candidates(raw_value: str) -> List[str]:
+    parts = [p.strip() for p in str(raw_value or "").split(",") if p.strip()]
+    if not parts or (
+        len(parts) == 1
+        and parts[0].rstrip("/").lower() in ("http://localhost:9000", "http://127.0.0.1:9000", "localhost:9000", "127.0.0.1:9000")
+    ):
+        return [PRIMARY_MIS_MINIO_URL, FALLBACK_MIS_MINIO_URL]
+    out = [p if "://" in p else f"http://{p}" for p in parts]
+    if out == [PRIMARY_MIS_MINIO_URL]:
+        out.append(FALLBACK_MIS_MINIO_URL)
+    return out
+
+
+def _resolve_active_minio_url(raw_value: str, timeout: float = 0.35) -> str:
+    candidates = _expand_minio_url_candidates(raw_value)
+    for candidate in candidates:
+        host_port = candidate.split("://", 1)[-1].split("/", 1)[0]
+        if ":" in host_port:
+            host, port_str = host_port.rsplit(":", 1)
+            port = int(port_str)
+        else:
+            host = host_port
+            port = 443 if candidate.lower().startswith("https://") else 80
+        try:
+            with socket.create_connection((host, port), timeout=timeout):
+                return candidate
+        except OSError:
+            continue
+    return candidates[-1]
 
 
 def guess_excel_content_type(filename: str) -> str:
@@ -67,7 +101,7 @@ class MisObjectStorage:
         self,
         *,
         backend: str = "minio",
-        endpoint_url: str = "http://127.0.0.1:9000",
+        endpoint_url: str = f"{PRIMARY_MIS_MINIO_URL},{FALLBACK_MIS_MINIO_URL}",
         access_key: str = "minioadmin",
         secret_key: str = "minioadmin",
         bucket_name: str = "executive-mis",
@@ -76,7 +110,8 @@ class MisObjectStorage:
         local_dir: str = "",
     ) -> None:
         self.backend = (backend or "minio").strip().lower()
-        self.endpoint_url = (endpoint_url or "http://127.0.0.1:9000").strip()
+        self._endpoint_candidates = _expand_minio_url_candidates(endpoint_url)
+        self.endpoint_url = _resolve_active_minio_url(endpoint_url)
         self.access_key = access_key
         self.secret_key = secret_key
         self.bucket_name = (bucket_name or "executive-mis").strip()
@@ -89,6 +124,7 @@ class MisObjectStorage:
 
     def _get_s3_client(self):
         if self._client is None:
+            self.endpoint_url = _resolve_active_minio_url(",".join(self._endpoint_candidates))
             boto_cfg = Config(
                 signature_version="s3v4",
                 s3={"addressing_style": "path"},
@@ -219,9 +255,13 @@ class MisObjectStorage:
 
 
 def _current_storage_config_key() -> Tuple:
+    urls = list(getattr(settings, "MIS_MINIO_ENDPOINT_URLS", []) or [])
+    raw_ep = ",".join(urls) if urls else str(
+        getattr(settings, "MIS_MINIO_ENDPOINT_URL", f"{PRIMARY_MIS_MINIO_URL},{FALLBACK_MIS_MINIO_URL}") or ""
+    ).strip()
     return (
         str(getattr(settings, "MIS_STORAGE_BACKEND", "minio") or "minio").strip().lower(),
-        str(getattr(settings, "MIS_MINIO_ENDPOINT_URL", "http://127.0.0.1:9000") or "").strip(),
+        raw_ep,
         str(getattr(settings, "MIS_MINIO_ACCESS_KEY", "minioadmin") or "").strip(),
         str(getattr(settings, "MIS_MINIO_SECRET_KEY", "minioadmin") or "").strip(),
         str(getattr(settings, "MIS_MINIO_BUCKET_NAME", "executive-mis") or "executive-mis").strip(),

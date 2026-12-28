@@ -1,7 +1,39 @@
 from pathlib import Path
+import socket
 import sys
 from decouple import Config, Csv, RepositoryEnv, config as default_config
 from django.core.exceptions import ImproperlyConfigured
+
+PRIMARY_S3_ENDPOINT_URL = "http://10.23.92.83:9000"
+FALLBACK_S3_ENDPOINT_URL = "http://localhost:9000"
+
+
+def _build_s3_endpoint_candidates(raw_value: str) -> list[str]:
+    parts = [p.strip() for p in str(raw_value or "").split(",") if p.strip()]
+    if not parts or (
+        len(parts) == 1
+        and parts[0].rstrip("/").lower() in ("http://localhost:9000", "http://127.0.0.1:9000", "localhost:9000", "127.0.0.1:9000")
+    ):
+        return [PRIMARY_S3_ENDPOINT_URL, FALLBACK_S3_ENDPOINT_URL]
+    return [p if "://" in p else f"http://{p}" for p in parts]
+
+
+def _resolve_s3_endpoint_url(raw_value: str, timeout: float = 0.35) -> tuple[list[str], str]:
+    candidates = _build_s3_endpoint_candidates(raw_value)
+    for candidate in candidates:
+        host_port = candidate.split("://", 1)[-1].split("/", 1)[0]
+        if ":" in host_port:
+            host, port_str = host_port.rsplit(":", 1)
+            port = int(port_str)
+        else:
+            host = host_port
+            port = 443 if candidate.lower().startswith("https://") else 80
+        try:
+            with socket.create_connection((host, port), timeout=timeout):
+                return candidates, candidate
+        except OSError:
+            continue
+    return candidates, candidates[-1]
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -171,11 +203,12 @@ SPECTACULAR_SETTINGS = {
     ],
 }
 
-# MinIO / S3 Object Storage
+# MinIO / S3 Object Storage (tries http://10.23.92.83:9000 first, then http://localhost:9000)
 AWS_ACCESS_KEY_ID = env("AWS_ACCESS_KEY_ID", default="minioadmin")
 AWS_SECRET_ACCESS_KEY = env("AWS_SECRET_ACCESS_KEY", default="minioadmin")
 AWS_STORAGE_BUCKET_NAME = env("AWS_STORAGE_BUCKET_NAME", default="kspg-media")
-AWS_S3_ENDPOINT_URL = env("AWS_S3_ENDPOINT_URL", default="http://localhost:9000")
+_RAW_S3_ENDPOINT_URL = env("AWS_S3_ENDPOINT_URL", default=f"{PRIMARY_S3_ENDPOINT_URL},{FALLBACK_S3_ENDPOINT_URL}")
+AWS_S3_ENDPOINT_URLS, AWS_S3_ENDPOINT_URL = _resolve_s3_endpoint_url(_RAW_S3_ENDPOINT_URL)
 AWS_S3_REGION_NAME = env("AWS_S3_REGION_NAME", default="us-east-1")
 AWS_S3_USE_SSL = env("AWS_S3_USE_SSL", default=False, cast=bool)
 AWS_S3_VERIFY = env("AWS_S3_VERIFY", default=False, cast=bool)

@@ -252,6 +252,9 @@ def main() -> int:
         npm_bin = check_prerequisites()
 
         print("[2/4] Starting MinIO object storage...")
+        remote_minio_up = is_port_open("10.23.92.83", 9000, timeout=0.4)
+        local_minio_up = is_port_open("localhost", 9000, timeout=0.4) or is_port_open("127.0.0.1", 9000, timeout=0.4)
+        active_minio_host = "10.23.92.83" if remote_minio_up else "localhost"
         minio_spec = ServiceSpec(
             name="minio",
             port=9000,
@@ -265,9 +268,9 @@ def main() -> int:
                 "--console-address",
                 ":9001",
             ),
-            health_url="http://127.0.0.1:9000/minio/health/live",
+            health_url=f"http://{active_minio_host}:9000/minio/health/live",
         )
-        if not is_port_open("127.0.0.1", 9000):
+        if not (remote_minio_up or local_minio_up):
             if not DEFAULT_MINIO_EXE.exists():
                 raise FileNotFoundError(
                     f"MinIO executable not found at {DEFAULT_MINIO_EXE}. Set MINIO_EXE env var or start MinIO manually."
@@ -277,9 +280,11 @@ def main() -> int:
             if m_proc and m_log:
                 started_procs.append((minio_spec.name, m_proc, m_log))
             wait_for_services([(minio_spec, m_proc, m_log_path, m_state)], timeout_seconds=20.0)
-            print("  minio       :9000  [STARTED]")
+            print("  minio       :9000  [STARTED] (localhost:9000)")
+        elif remote_minio_up:
+            print("  minio       :9000  [REUSED] (10.23.92.83:9000)")
         else:
-            print("  minio       :9000  [REUSED]")
+            print("  minio       :9000  [REUSED] (localhost:9000)")
 
         print("[3/4] Starting all 9 backend microservices and waiting for ports...")
         backend_specs = build_backend_specs(python_exe)

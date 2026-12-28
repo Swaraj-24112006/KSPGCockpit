@@ -2,13 +2,69 @@ import io
 import re
 import json
 import base64
+import socket
+import time
 import boto3
 from botocore.client import Config
 from botocore.exceptions import ClientError
 from django.conf import settings
 
 _s3_client = None
+_active_endpoint = None
+_checked_at = 0.0
 _storage_config = None
+PRIMARY_MINIO_URL = 'http://10.23.92.83:9000'
+FALLBACK_MINIO_URL = 'http://localhost:9000'
+
+
+def _expand_endpoint_candidates(cfg: dict) -> list[str]:
+    explicit = cfg.get('endpoints')
+    if isinstance(explicit, list) and explicit:
+        return [str(e).strip() for e in explicit if str(e).strip()]
+    raw = str(cfg.get('endpoint', '') or '').strip()
+    fallback = str(cfg.get('fallbackEndpoint', '') or '').strip()
+    parts = [p.strip() for p in raw.split(',') if p.strip()]
+    if fallback and fallback not in parts:
+        parts.append(fallback)
+    if not parts or (
+        len(parts) == 1
+        and parts[0].rstrip('/').lower() in ('http://localhost:9000', 'http://127.0.0.1:9000', 'localhost:9000', '127.0.0.1:9000')
+    ):
+        return [PRIMARY_MINIO_URL, FALLBACK_MINIO_URL]
+    out = [p if '://' in p else f'http://{p}' for p in parts]
+    if out == [PRIMARY_MINIO_URL]:
+        out.append(FALLBACK_MINIO_URL)
+    return out
+
+
+def _resolve_active_endpoint(cfg: dict, force: bool = False) -> str:
+    global _s3_client, _active_endpoint, _checked_at
+    now = time.monotonic()
+    if not force and _active_endpoint and (now - _checked_at < 30.0):
+        return _active_endpoint
+
+    candidates = _expand_endpoint_candidates(cfg)
+    for candidate in candidates:
+        host_port = candidate.split('://', 1)[-1].split('/', 1)[0]
+        if ':' in host_port:
+            host, port_str = host_port.rsplit(':', 1)
+            port = int(port_str)
+        else:
+            host = host_port
+            port = 443 if candidate.lower().startswith('https://') else 80
+        try:
+            with socket.create_connection((host, port), timeout=0.35):
+                if _active_endpoint != candidate:
+                    _s3_client = None
+                _active_endpoint = candidate
+                _checked_at = now
+                return candidate
+        except OSError:
+            continue
+
+    _active_endpoint = candidates[-1]
+    _checked_at = now
+    return candidates[-1]
 
 
 def get_storage_config():
@@ -22,12 +78,14 @@ def get_storage_config():
             _storage_config = cfg.get('storage', {})
     except Exception:
         _storage_config = {
-            'endpoint': 'http://127.0.0.1:9000',
+            'endpoints': [PRIMARY_MINIO_URL, FALLBACK_MINIO_URL],
+            'endpoint': PRIMARY_MINIO_URL,
+            'fallbackEndpoint': FALLBACK_MINIO_URL,
             'bucket': 'tpm-evidence',
             'region': 'us-east-1',
             'accessKey': 'minioadmin',
             'secretKey': 'minioadmin',
-            'publicBaseUrl': 'http://127.0.0.1:9000/tpm-evidence',
+            'publicBaseUrl': f'{PRIMARY_MINIO_URL}/tpm-evidence',
             'objectPrefix': 'evidence/',
         }
     return _storage_config
@@ -35,17 +93,24 @@ def get_storage_config():
 
 def get_s3_client():
     global _s3_client
+    cfg = get_storage_config()
+    endpoint = _resolve_active_endpoint(cfg)
     if _s3_client is not None:
         return _s3_client
 
-    cfg = get_storage_config()
     _s3_client = boto3.client(
         's3',
-        endpoint_url=cfg.get('endpoint', 'http://127.0.0.1:9000'),
+        endpoint_url=endpoint,
         aws_access_key_id=cfg.get('accessKey', 'minioadmin'),
         aws_secret_access_key=cfg.get('secretKey', 'minioadmin'),
         region_name=cfg.get('region', 'us-east-1'),
-        config=Config(s3={'addressing_style': 'path'}, signature_version='s3v4'),
+        config=Config(
+            s3={'addressing_style': 'path'},
+            signature_version='s3v4',
+            connect_timeout=1,
+            read_timeout=3,
+            retries={'max_attempts': 1},
+        ),
     )
     return _s3_client
 
@@ -105,7 +170,8 @@ def upload_evidence(object_key, data, content_type='image/jpeg', metadata=None):
         Metadata=s3_meta,
     )
 
-    public_base = cfg.get('publicBaseUrl', f"http://127.0.0.1:9000/{bucket}")
+    active_ep = _resolve_active_endpoint(cfg).rstrip('/')
+    public_base = f"{active_ep}/{bucket}"
     return {
         'key': full_key,
         'bucket': bucket,
@@ -117,6 +183,7 @@ def check_minio_health():
     client = get_s3_client()
     cfg = get_storage_config()
     bucket = cfg.get('bucket', 'tpm-evidence')
+    active_ep = _resolve_active_endpoint(cfg, force=True)
 
     try:
         client.head_bucket(Bucket=bucket)
@@ -126,14 +193,14 @@ def check_minio_health():
         return {
             'connected': True,
             'bucket': bucket,
-            'endpoint': cfg.get('endpoint'),
+            'endpoint': active_ep,
             'objectCount': object_count,
         }
     except Exception as err:
         return {
             'connected': False,
             'bucket': bucket,
-            'endpoint': cfg.get('endpoint'),
+            'endpoint': active_ep,
             'error': str(err),
             'objectCount': 0,
         }

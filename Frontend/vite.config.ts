@@ -1,7 +1,30 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
+import net from 'net';
 import path from 'path';
 import {defineConfig} from 'vite';
+
+function isTcpPortOpen(host: string, port: number, timeoutMs = 350): Promise<boolean> {
+  return new Promise((resolve) => {
+    const socket = net.createConnection({host, port});
+    const finish = (ok: boolean) => {
+      socket.destroy();
+      resolve(ok);
+    };
+    socket.setTimeout(timeoutMs);
+    socket.once('connect', () => finish(true));
+    socket.once('timeout', () => finish(false));
+    socket.once('error', () => finish(false));
+  });
+}
+
+async function resolveMinioTarget(): Promise<string> {
+  if (process.env.VITE_MINIO_TARGET) {
+    return process.env.VITE_MINIO_TARGET;
+  }
+  const primaryReachable = await isTcpPortOpen('10.23.92.83', 9000);
+  return primaryReachable ? 'http://10.23.92.83:9000' : 'http://localhost:9000';
+}
 
 function patchHtml2CanvasPlugin() {
   return {
@@ -19,7 +42,8 @@ function patchHtml2CanvasPlugin() {
   };
 }
 
-export default defineConfig(() => {
+export default defineConfig(async () => {
+  const minioTarget = await resolveMinioTarget();
   return {
     plugins: [react(), tailwindcss(), patchHtml2CanvasPlugin()],
     resolve: {
@@ -73,9 +97,9 @@ export default defineConfig(() => {
           changeOrigin: true,
           secure: false,
         },
-        // Proxy MinIO S3 object storage
+        // Proxy MinIO S3 object storage (tries 10.23.92.83:9000 first, then localhost:9000)
         '/kaizenimages': {
-          target: 'http://127.0.0.1:9000',
+          target: minioTarget,
           changeOrigin: true,
           secure: false,
         },

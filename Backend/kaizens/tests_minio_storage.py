@@ -188,3 +188,44 @@ class MinioStorageAndMigrationTests(TestCase):
         out_verify = io.StringIO()
         call_command('migrate_media_to_minio', verify_only=True, stdout=out_verify)
         self.assertIn('VERIFY ONLY MODE', out_verify.getvalue())
+
+
+class MinioEndpointResolutionTests(TestCase):
+    """Verify MinIO endpoint resolution tries 10.23.92.83:9000 first, then localhost:9000."""
+
+    def test_prefers_primary_then_falls_back_to_localhost(self):
+        from unittest.mock import patch, MagicMock
+        from django.test import override_settings
+        from core.minio_utils import (
+            _invalidate_minio_cache,
+            get_minio_endpoint_candidates,
+            is_minio_available,
+            resolve_active_minio_endpoint,
+        )
+
+        with override_settings(
+            MINIO_ENDPOINTS=['10.23.92.83:9000', 'localhost:9000'],
+            MINIO_ENDPOINT='10.23.92.83:9000',
+        ):
+            self.assertEqual(get_minio_endpoint_candidates(), ['10.23.92.83:9000', 'localhost:9000'])
+
+            _invalidate_minio_cache()
+            with patch('core.minio_utils.socket.create_connection') as mock_conn:
+                mock_conn.return_value = MagicMock()
+                self.assertTrue(is_minio_available())
+                self.assertEqual(resolve_active_minio_endpoint(), '10.23.92.83:9000')
+                mock_conn.assert_called_with(('10.23.92.83', 9000), timeout=0.4)
+
+            _invalidate_minio_cache()
+            attempted = []
+
+            def connect_only_localhost(addr, timeout=0.4):
+                attempted.append(addr)
+                if addr[0] == 'localhost':
+                    return MagicMock()
+                raise OSError('timed out')
+
+            with patch('core.minio_utils.socket.create_connection', side_effect=connect_only_localhost):
+                self.assertTrue(is_minio_available())
+                self.assertEqual(resolve_active_minio_endpoint(), 'localhost:9000')
+            self.assertEqual(attempted, [('10.23.92.83', 9000), ('localhost', 9000)])

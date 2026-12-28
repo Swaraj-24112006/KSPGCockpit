@@ -6,6 +6,8 @@ cap dimensions, store sha256. SVG rejected.
 """
 import hashlib
 import io
+import socket
+import time
 import uuid
 import logging
 from datetime import datetime
@@ -21,21 +23,82 @@ logger = logging.getLogger(__name__)
 
 ALLOWED_CONTENT_TYPES = {'image/jpeg', 'image/png', 'image/webp'}
 MAX_DIMENSION = 4096  # Cap width/height
-
+PRIMARY_MINIO_ENDPOINT = '10.23.92.83:9000'
+FALLBACK_MINIO_ENDPOINT = 'localhost:9000'
 
 _s3_client = None
+_active_endpoint_url = None
+_checked_at = 0.0
+
+
+def _resolve_s3_endpoint_url(*, force: bool = False) -> str:
+    global _s3_client, _active_endpoint_url, _checked_at
+    now = time.monotonic()
+    if not force and _active_endpoint_url and (now - _checked_at < 30.0):
+        return _active_endpoint_url
+
+    use_https = bool(getattr(settings, 'MINIO_USE_HTTPS', False))
+    scheme = 'https' if use_https else 'http'
+    candidates = list(getattr(settings, 'MINIO_ENDPOINTS', []) or [])
+    if not candidates:
+        raw = str(getattr(settings, 'MINIO_ENDPOINT', '') or getattr(settings, 'AWS_S3_ENDPOINT_URL', '') or '').strip()
+        clean = raw.split('://', 1)[-1].split('/', 1)[0]
+        if not clean or clean.lower() in ('localhost:9000', '127.0.0.1:9000'):
+            candidates = [PRIMARY_MINIO_ENDPOINT, FALLBACK_MINIO_ENDPOINT]
+        elif ',' in raw:
+            candidates = [p.strip() for p in raw.split(',') if p.strip()]
+        elif clean == PRIMARY_MINIO_ENDPOINT:
+            candidates = [PRIMARY_MINIO_ENDPOINT, FALLBACK_MINIO_ENDPOINT]
+        else:
+            candidates = [raw]
+
+    urls = [c if '://' in c else f"{scheme}://{c}" for c in candidates]
+    for url in urls:
+        host_port = url.split('://', 1)[-1].split('/', 1)[0]
+        if ':' in host_port:
+            host, port_str = host_port.rsplit(':', 1)
+            port = int(port_str)
+        else:
+            host = host_port
+            port = 443 if url.lower().startswith('https://') else 80
+        try:
+            with socket.create_connection((host, port), timeout=0.35):
+                if _active_endpoint_url != url:
+                    _s3_client = None
+                _active_endpoint_url = url
+                _checked_at = now
+                return url
+        except OSError:
+            continue
+
+    _active_endpoint_url = urls[-1]
+    _checked_at = now
+    return urls[-1]
+
+
+def _reset_s3_client() -> None:
+    global _s3_client, _active_endpoint_url, _checked_at
+    _s3_client = None
+    _active_endpoint_url = None
+    _checked_at = 0.0
 
 
 def get_s3_client():
     global _s3_client
+    endpoint_url = _resolve_s3_endpoint_url()
     if _s3_client is None:
         _s3_client = boto3.client(
             's3',
-            endpoint_url=settings.AWS_S3_ENDPOINT_URL,
+            endpoint_url=endpoint_url,
             aws_access_key_id=settings.AWS_ACCESS_KEY_ID,
             aws_secret_access_key=settings.AWS_SECRET_ACCESS_KEY,
             region_name=settings.AWS_S3_REGION_NAME,
-            config=BotoConfig(signature_version='s3v4'),
+            config=BotoConfig(
+                signature_version='s3v4',
+                connect_timeout=1,
+                read_timeout=3,
+                retries={'max_attempts': 1},
+            ),
         )
     return _s3_client
 
@@ -163,6 +226,7 @@ def upload_to_minio(processed_bytes, content_type, kind, flag_uuid=None):
         )
         logger.info("Uploaded %s to MinIO: %s", kind, object_key)
     except Exception as exc:
+        _reset_s3_client()
         logger.warning("MinIO upload failed (%s). Storing key offline: %s", exc, object_key)
     return object_key
 
@@ -199,6 +263,7 @@ def presign(attachment, request=None):
                 pass
         return url
     except Exception as exc:
+        _reset_s3_client()
         logger.warning("MinIO presign failed (%s). Returning fallback URL.", exc)
         return f"/media/{attachment.object_key}"
 
