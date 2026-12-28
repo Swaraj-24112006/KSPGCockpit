@@ -95,23 +95,8 @@ export default function NearMissForm({
       return;
     }
 
-    if (!saveAsDraft) {
-      const isBeforePhotoMissing = !photoBefore || photoBefore === nearMissPresets.genericBefore;
-      const isAfterPhotoMissing = !photoAfter || photoAfter === nearMissPresets.genericAfter;
-
-      if (isBeforePhotoMissing && isAfterPhotoMissing) {
-        setError('Attach both before (incident) and after (containment) photos, or load a sample preset.');
-        return;
-      }
-      if (isBeforePhotoMissing) {
-        setError('Attach a before photo documenting the near-miss scene.');
-        return;
-      }
-      if (isAfterPhotoMissing) {
-        setError('Attach an after photo documenting containment.');
-        return;
-      }
-    }
+    const hasBeforePhoto = Boolean(photoBefore && photoBefore !== nearMissPresets.genericBefore);
+    const hasAfterPhoto = Boolean(photoAfter && photoAfter !== nearMissPresets.genericAfter);
 
     setIsSubmitting(true);
     setError(null);
@@ -132,8 +117,8 @@ export default function NearMissForm({
         ticketNo,
         exactLocation,
         briefDescription: descriptionWithAction,
-        photoBefore,
-        photoAfter: isCoordinatorRole ? photoAfter : undefined,
+        photoBefore: hasBeforePhoto ? photoBefore : '',
+        photoAfter: isCoordinatorRole && hasAfterPhoto ? photoAfter : undefined,
         isRestricted,
         reviewStatus: saveAsDraft ? 'Draft' : 'Pending Committee Review',
         ...(isCoordinatorRole
@@ -281,8 +266,7 @@ export default function NearMissForm({
           </div>
 
           <SafetyPhotoCaptureGrid
-            title="Before and after visual proof documentation"
-            showCompulsoryBadge
+            title="Before and after visual proof documentation (optional)"
             beforeLabel="Before (incident scene)"
             afterLabel="After (containment)"
             beforeAlt="Near miss incident scene"
@@ -293,6 +277,10 @@ export default function NearMissForm({
             defaultAfter={nearMissPresets.genericAfter}
             onOpenCamera={setCameraTarget}
             onPhotoUpload={handlePhotoUpload}
+            onClearPhoto={(target) => {
+              if (target === 'before') setPhotoBefore(nearMissPresets.genericBefore);
+              else setPhotoAfter(nearMissPresets.genericAfter);
+            }}
           />
 
           <div className="flex flex-col sm:flex-row items-center justify-between pt-4 border-t border-line gap-3">

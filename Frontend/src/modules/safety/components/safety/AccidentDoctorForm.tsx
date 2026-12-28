@@ -142,21 +142,8 @@ export default function AccidentDoctorForm({ onAddAccident, onCancel, onSuccess 
       return;
     }
 
-    const isBeforePhotoMissing = !photoBefore || photoBefore === accidentPresets.genericBefore;
-    const isAfterPhotoMissing = !photoAfter || photoAfter === accidentPresets.genericAfter;
-
-    if (isBeforePhotoMissing && isAfterPhotoMissing) {
-      setError('Attach both before (injury/site) and after (medical treatment) photos, or load a preset.');
-      return;
-    }
-    if (isBeforePhotoMissing) {
-      setError('Attach the before photo documenting the injury or site.');
-      return;
-    }
-    if (isAfterPhotoMissing) {
-      setError('Attach the after / medical treatment photo.');
-      return;
-    }
+    const hasBeforePhoto = Boolean(photoBefore && photoBefore !== accidentPresets.genericBefore);
+    const hasAfterPhoto = Boolean(photoAfter && photoAfter !== accidentPresets.genericAfter);
 
     setIsSubmitting(true);
     setError(null);
@@ -197,8 +184,8 @@ export default function AccidentDoctorForm({ onAddAccident, onCancel, onSuccess 
         mandaysLost: Number(mandaysLost) || 0,
         medicalOfficerName,
         medicalReportDate: accidentRepDate,
-        photoBefore,
-        photoAfter,
+        photoBefore: hasBeforePhoto ? photoBefore : '',
+        photoAfter: hasAfterPhoto ? photoAfter : '',
         status: 'Reported by Doctor',
         ishikawaCauses: {
           ppe: [],
@@ -379,8 +366,7 @@ export default function AccidentDoctorForm({ onAddAccident, onCancel, onSuccess 
           />
 
           <SafetyPhotoCaptureGrid
-            title="Before and after visual proof documentation"
-            showCompulsoryBadge
+            title="Before and after visual proof documentation (optional)"
             beforeLabel="Before (injury / incident site)"
             afterLabel="After (medical treatment / guard)"
             beforeAlt="Accident injury / site before"
@@ -391,6 +377,10 @@ export default function AccidentDoctorForm({ onAddAccident, onCancel, onSuccess 
             defaultAfter={accidentPresets.genericAfter}
             onOpenCamera={setCameraTarget}
             onPhotoUpload={handlePhotoUpload}
+            onClearPhoto={(target) => {
+              if (target === 'before') setPhotoBefore(accidentPresets.genericBefore);
+              else setPhotoAfter(accidentPresets.genericAfter);
+            }}
           />
 
           <div className="flex flex-col sm:flex-row items-center justify-between pt-4 border-t border-line gap-3">

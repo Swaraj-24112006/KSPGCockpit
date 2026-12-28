@@ -15,6 +15,7 @@ interface SafetyPhotoCaptureGridProps {
   defaultAfter: string;
   onOpenCamera: (target: 'before' | 'after') => void;
   onPhotoUpload: (e: React.ChangeEvent<HTMLInputElement>, target: 'before' | 'after') => void;
+  onClearPhoto?: (target: 'before' | 'after') => void;
 }
 
 export default function SafetyPhotoCaptureGrid({
@@ -30,6 +31,7 @@ export default function SafetyPhotoCaptureGrid({
   defaultAfter,
   onOpenCamera,
   onPhotoUpload,
+  onClearPhoto,
 }: SafetyPhotoCaptureGridProps) {
   const renderSlot = (
     target: 'before' | 'after',
@@ -45,11 +47,16 @@ export default function SafetyPhotoCaptureGrid({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <span className="text-xs font-medium text-ink">{label}</span>
-            <Badge tone={attached ? 'ok' : 'danger'}>
-              {attached ? 'Attached' : 'Required'}
+            <Badge tone={attached ? 'ok' : 'neutral'}>
+              {attached ? 'Attached' : 'Optional'}
             </Badge>
           </div>
           <div className="flex items-center gap-2">
+            {attached && onClearPhoto && (
+              <Button type="button" size="sm" variant="ghost" onClick={() => onClearPhoto(target)}>
+                Clear
+              </Button>
+            )}
             <Button type="button" size="sm" variant="secondary" icon={Camera} onClick={() => onOpenCamera(target)}>
               Take photo
             </Button>
@@ -71,7 +78,7 @@ export default function SafetyPhotoCaptureGrid({
         </div>
         <div
           className={`bg-surface border rounded-lg overflow-hidden aspect-video flex items-center justify-center p-2 ${
-            attached ? 'border-ok' : 'border-danger/40 bg-danger-tint/20'
+            attached ? 'border-ok' : 'border-line bg-sunken/30'
           }`}
         >
           <img src={src} alt={alt} className="max-h-full max-w-full object-contain rounded" />
@@ -84,7 +91,7 @@ export default function SafetyPhotoCaptureGrid({
     <Card className="p-4 space-y-4">
       <div className="flex flex-wrap items-center justify-between border-b border-line pb-2 gap-2">
         <h3 className="text-sm font-semibold text-ink">{title}</h3>
-        {showCompulsoryBadge && <Badge tone="danger">Compulsory photos required</Badge>}
+        <Badge tone="neutral">{showCompulsoryBadge ? 'Optional photos' : 'Optional'}</Badge>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">

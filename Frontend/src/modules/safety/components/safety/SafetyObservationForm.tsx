@@ -92,23 +92,8 @@ export default function SafetyObservationForm({
       return;
     }
 
-    if (!saveAsDraft) {
-      const isBeforePhotoMissing = !photoBefore || photoBefore === safetyPresets.genericBefore;
-      const isAfterPhotoMissing = !photoAfter || photoAfter === safetyPresets.genericAfter;
-
-      if (isBeforePhotoMissing && isAfterPhotoMissing) {
-        setError('Attach both before and after photos, or load a sample preset to continue.');
-        return;
-      }
-      if (isBeforePhotoMissing) {
-        setError('Attach a before photo documenting the hazard.');
-        return;
-      }
-      if (isAfterPhotoMissing) {
-        setError('Attach an after / containment photo documenting the action taken.');
-        return;
-      }
-    }
+    const hasBeforePhoto = Boolean(photoBefore && photoBefore !== safetyPresets.genericBefore);
+    const hasAfterPhoto = Boolean(photoAfter && photoAfter !== safetyPresets.genericAfter);
 
     setIsSubmitting(true);
     setError(null);
@@ -128,8 +113,8 @@ export default function SafetyObservationForm({
         station,
         legend,
         beforeCondition: descriptionWithControl,
-        photoBefore,
-        photoAfter: isCoordinatorRole ? photoAfter : undefined,
+        photoBefore: hasBeforePhoto ? photoBefore : '',
+        photoAfter: isCoordinatorRole && hasAfterPhoto ? photoAfter : undefined,
         isRestricted,
         reviewStatus: saveAsDraft ? 'Draft' : 'Pending Committee Review',
         ...(isCoordinatorRole
@@ -274,7 +259,7 @@ export default function SafetyObservationForm({
           </div>
 
           <SafetyPhotoCaptureGrid
-            title="Before and after photos"
+            title="Before and after photos (optional)"
             beforeLabel="Before condition photo"
             afterLabel="After / contained photo"
             beforeAlt="Hazard before condition"
@@ -285,6 +270,10 @@ export default function SafetyObservationForm({
             defaultAfter={safetyPresets.genericAfter}
             onOpenCamera={setCameraTarget}
             onPhotoUpload={handlePhotoUpload}
+            onClearPhoto={(target) => {
+              if (target === 'before') setPhotoBefore(safetyPresets.genericBefore);
+              else setPhotoAfter(safetyPresets.genericAfter);
+            }}
           />
 
           <div className="flex flex-col sm:flex-row items-center justify-between pt-4 border-t border-line gap-3">
