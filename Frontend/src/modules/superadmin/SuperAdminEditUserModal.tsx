@@ -2,7 +2,10 @@ import type React from 'react';
 import type { AuthUser } from '../../lib/auth';
 import { Banner, Button, Dialog, Field, Input, Select } from '../../ui';
 import { SuperAdminDailyMdScopeFields } from './SuperAdminDailyMdScopeFields';
-import { SuperAdminFiveSScopeFields } from './SuperAdminFiveSScopeFields';
+import {
+  SuperAdminFiveSScopeFields,
+  applyFiveSRoleScopeDefaults,
+} from './SuperAdminFiveSScopeFields';
 import { getRoleDisplayName } from './superAdminRoleLabels';
 import type { SuperAdminEditFormState } from './superAdminFormDefaults';
 import type { UserRow } from './types';
@@ -305,15 +308,30 @@ export function SuperAdminEditUserModal({
                 <Select
                   disabled={isSelf}
                   value={editForm.fives_role}
-                  onChange={(e) => setEditForm({ ...editForm, fives_role: e.target.value })}
+                  onChange={(e) => {
+                    const nextRole = e.target.value;
+                    const nextScope = applyFiveSRoleScopeDefaults(
+                      nextRole,
+                      editForm.fives_mf,
+                      editForm.fives_shift,
+                      editForm.mini_factory || 'MF1',
+                      editForm.fives_role
+                    );
+                    setEditForm({
+                      ...editForm,
+                      fives_role: nextRole,
+                      fives_mf: nextScope.mf,
+                      fives_shift: nextScope.shift,
+                    });
+                  }}
                 >
                   <option value="none">No access / Not set</option>
-                  <option value="coordinator">5S Coordinator (Plant-wide)</option>
-                  <option value="plant_head">Plant Head (Gemba oversight)</option>
-                  <option value="mf_manager">Minifactory Manager (MF scoped)</option>
-                  <option value="shift_supervisor">Shift Supervisor (MF &amp; Shift)</option>
-                  <option value="team_leader">Team Leader (MF &amp; Shift)</option>
-                  <option value="auditor">5S Auditor (MF &amp; Shift)</option>
+                  <option value="coordinator">5S Coordinator (All factories · All shifts)</option>
+                  <option value="plant_head">Plant Head (All factories · All shifts)</option>
+                  <option value="mf_manager">Minifactory Manager (MF scoped · All shifts)</option>
+                  <option value="shift_supervisor">Shift Supervisor (MF &amp; Shift / All shifts)</option>
+                  <option value="team_leader">Team Leader (MF &amp; Shift / All shifts)</option>
+                  <option value="auditor">5S Auditor (MF &amp; Shift / All shifts)</option>
                 </Select>
               </Field>
 

@@ -261,14 +261,24 @@ def sync_user_assignments(payload: dict) -> dict:
     )
     stats['deactivated'] += wrong_role_count
 
+    target_zones = _target_zones_for_sync(role, mfs)
+    target_shifts = _target_shifts_for_sync(role, shifts)
+    target_pairs = {
+        (z.id if z is not None else None, sh)
+        for z in target_zones
+        for sh in target_shifts
+    }
+
     for row in ShiftAssignment.objects.select_related('zone').filter(username=username, role=role, active=True):
-        if not _assignment_matches_scope(row, mfs=mfs, shifts=shifts):
+        keep_row = (
+            _assignment_matches_scope(row, mfs=mfs, shifts=shifts)
+            if row.sub_line_id is not None
+            else (row.zone_id, row.shift) in target_pairs
+        )
+        if not keep_row:
             row.active = False
             row.save(update_fields=['active', 'updated_at'])
             stats['deactivated'] += 1
-
-    target_zones = _target_zones_for_sync(role, mfs)
-    target_shifts = _target_shifts_for_sync(role, shifts)
 
     for target_zone in target_zones:
         for target_shift in target_shifts:

@@ -9,14 +9,14 @@ interface SuperAdminFiveSScopeFieldsProps {
   disabled?: boolean;
 }
 
-const FIVES_MF_CHOICES: Array<{ id: 'MF1' | 'MF2' | 'MF3' | 'M/C'; label: string }> = [
+export const FIVES_MF_CHOICES: Array<{ id: 'MF1' | 'MF2' | 'MF3' | 'M/C'; label: string }> = [
   { id: 'MF1', label: 'MF1 - Pumps' },
   { id: 'MF2', label: 'MF2 - EGR/Cooler' },
   { id: 'MF3', label: 'MF3 - ETB (ESD)' },
   { id: 'M/C', label: 'M/C - Machining' },
 ];
 
-const FIVES_SHIFT_CHOICES: Array<{ id: 'A' | 'B' | 'C'; label: string }> = [
+export const FIVES_SHIFT_CHOICES: Array<{ id: 'A' | 'B' | 'C'; label: string }> = [
   { id: 'A', label: 'Shift A' },
   { id: 'B', label: 'Shift B' },
   { id: 'C', label: 'Shift C' },
@@ -25,30 +25,60 @@ const FIVES_SHIFT_CHOICES: Array<{ id: 'A' | 'B' | 'C'; label: string }> = [
 const FIVES_PLANT_WIDE_ROLES = new Set(['coordinator', 'plant_head']);
 const FIVES_SHIFT_SCOPED_ROLES = new Set(['shift_supervisor', 'team_leader', 'auditor']);
 
-function normalizeMfToken(raw: string): string {
+export function normalizeFiveSMfToken(raw: string): string {
   const up = raw.trim().toUpperCase();
   if (up === 'MACHINING' || up === 'MC' || up === 'M/C') return 'M/C';
   return up;
 }
 
-function parseMfSelection(raw: string, allowAll: boolean): string[] {
+export function parseFiveSMfSelection(raw: string, allowAll: boolean, fallbackMf = 'MF1'): string[] {
   const parts = String(raw || '')
     .split(',')
-    .map(normalizeMfToken)
+    .map(normalizeFiveSMfToken)
     .filter(Boolean);
   if (allowAll && parts.includes('ALL')) return ['ALL'];
   const valid = new Set(FIVES_MF_CHOICES.map((c) => c.id));
   const picked = parts.filter((s) => valid.has(s as 'MF1' | 'MF2' | 'MF3' | 'M/C'));
-  return picked.length ? Array.from(new Set(picked)) : ['MF1'];
+  if (picked.length) return Array.from(new Set(picked));
+  const fb = normalizeFiveSMfToken(fallbackMf);
+  return valid.has(fb as 'MF1' | 'MF2' | 'MF3' | 'M/C') ? [fb] : ['MF1'];
 }
 
-function parseShiftSelection(raw: string): string[] {
-  const parts = String(raw || 'ALL')
-    .split(',')
-    .map((s) => s.trim().toUpperCase())
-    .filter((s) => s === 'A' || s === 'B' || s === 'C' || s === 'ALL');
-  if (!parts.length || parts.includes('ALL') || parts.length === 3) return ['ALL'];
-  return Array.from(new Set(parts));
+export function parseFiveSShiftSelection(raw: string): string[] {
+  const unique = Array.from(
+    new Set(
+      String(raw || 'ALL')
+        .split(',')
+        .map((s) => s.trim().toUpperCase())
+        .map((s) => (s.startsWith('SHIFT ') ? s.slice(6).trim() : s))
+        .filter((s) => s === 'A' || s === 'B' || s === 'C' || s === 'ALL')
+    )
+  );
+  if (!unique.length || unique.includes('ALL') || unique.length === 3) return ['ALL'];
+  return unique;
+}
+
+export function applyFiveSRoleScopeDefaults(
+  nextRole: string,
+  currentMf: string,
+  currentShift: string,
+  userDefaultMf = 'MF1',
+  prevRole = 'none'
+): { mf: string; shift: string } {
+  const role = String(nextRole || 'none').toLowerCase().trim();
+  if (FIVES_PLANT_WIDE_ROLES.has(role)) {
+    return { mf: 'ALL', shift: 'ALL' };
+  }
+  const allowAllMf = role === 'auditor';
+  const mf = parseFiveSMfSelection(currentMf, allowAllMf, userDefaultMf).join(',');
+  if (role === 'mf_manager' || role === 'none') {
+    return { mf, shift: 'ALL' };
+  }
+  if (role === 'auditor' && prevRole === 'none' && !String(currentShift || '').trim()) {
+    return { mf, shift: 'ALL' };
+  }
+  const shift = parseFiveSShiftSelection(currentShift || (role === 'auditor' ? 'ALL' : 'A')).join(',');
+  return { mf, shift };
 }
 
 export function SuperAdminFiveSScopeFields({
@@ -78,10 +108,10 @@ export function SuperAdminFiveSScopeFields({
   }
 
   const allowAllMf = cleanRole === 'auditor';
-  const selectedMfs = parseMfSelection(mfValue, allowAllMf);
+  const selectedMfs = parseFiveSMfSelection(mfValue, allowAllMf);
   const isAllMfs = allowAllMf && selectedMfs.includes('ALL');
   const isShiftScoped = FIVES_SHIFT_SCOPED_ROLES.has(cleanRole);
-  const selectedShifts = parseShiftSelection(shiftValue);
+  const selectedShifts = parseFiveSShiftSelection(shiftValue);
   const isAllShifts = selectedShifts.includes('ALL');
 
   const toggleMf = (mfId: string) => {

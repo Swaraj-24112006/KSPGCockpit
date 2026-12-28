@@ -1,7 +1,10 @@
 import { FIVE_S_ROLE_DEFINITIONS, getFiveSRoleBadge, type FiveSRole } from '../../lib/rbac';
 import { cx } from '../../lib/cx';
 import { Badge, Banner, Button, Card, Dialog } from '../../ui';
-import { SuperAdminFiveSScopeFields } from './SuperAdminFiveSScopeFields';
+import {
+  SuperAdminFiveSScopeFields,
+  applyFiveSRoleScopeDefaults,
+} from './SuperAdminFiveSScopeFields';
 import { getRoleBadgeTone } from './superAdminRoleLabels';
 import type { UserRow } from './types';
 
@@ -34,6 +37,23 @@ export function SuperAdminFiveSRoleModal({
 }: SuperAdminFiveSRoleModalProps) {
   const fsR = user?.module_roles?.find((r) => r.module_code === 'fives');
   const currentBadge = fsR && fsR.role_name !== 'none' ? getFiveSRoleBadge(fsR.role_name as FiveSRole) : null;
+
+  const handleSelectRole = (nextRole: string) => {
+    if (!user) {
+      onSelectRole(nextRole);
+      return;
+    }
+    const nextScope = applyFiveSRoleScopeDefaults(
+      nextRole,
+      selectedMf,
+      selectedShift,
+      user.mini_factory || 'MF1',
+      selectedRole
+    );
+    onSelectRole(nextRole);
+    onSelectMf(nextScope.mf);
+    onSelectShift(nextScope.shift);
+  };
 
   return (
     <Dialog
@@ -86,7 +106,7 @@ export function SuperAdminFiveSRoleModal({
                 <button
                   key={def.id}
                   type="button"
-                  onClick={() => onSelectRole(def.id)}
+                  onClick={() => handleSelectRole(def.id)}
                   className={cx(
                     'w-full text-left rounded-lg border px-3 py-2 flex items-start justify-between gap-2 cursor-pointer transition-colors',
                     active ? 'border-brand bg-brand-tint/40' : 'border-line bg-surface hover:bg-sunken'
@@ -104,7 +124,7 @@ export function SuperAdminFiveSRoleModal({
 
           <button
             type="button"
-            onClick={() => onSelectRole('none')}
+            onClick={() => handleSelectRole('none')}
             className={cx(
               'w-full text-left rounded-lg border px-3.5 py-2.5 flex items-center justify-between gap-3 cursor-pointer transition-colors',
               selectedRole === 'none' ? 'border-danger bg-danger-tint/40' : 'border-line bg-surface hover:bg-sunken'

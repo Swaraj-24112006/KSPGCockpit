@@ -1,8 +1,11 @@
 import type React from 'react';
-import { getModuleFriendlyName } from '../../lib/rbac';
+import { getModuleFriendlyName, normalizeFiveSRole } from '../../lib/rbac';
 import { Banner, Button, Card, Dialog, Field, Select } from '../../ui';
 import { SuperAdminDailyMdScopeFields } from './SuperAdminDailyMdScopeFields';
-import { SuperAdminFiveSScopeFields } from './SuperAdminFiveSScopeFields';
+import {
+  SuperAdminFiveSScopeFields,
+  applyFiveSRoleScopeDefaults,
+} from './SuperAdminFiveSScopeFields';
 import { getRoleDisplayName, getModuleRoleForUser } from './superAdminRoleLabels';
 import type { RbacMetadata, UserRow } from './types';
 
@@ -143,16 +146,45 @@ export function SuperAdminScopeModals({
                 onChange={(e) => {
                   const mod = e.target.value;
                   const allowed = getAllowedRolesForModule(mod);
-                  const existing = getModuleRoleForUser(selectedUser, mod);
+                  const rawExisting = getModuleRoleForUser(selectedUser, mod);
+                  const existing = mod === 'fives' ? normalizeFiveSRole(rawExisting) : rawExisting;
                   const defaultRole =
                     existing && allowed.includes(existing)
                       ? existing
                       : allowed.find((r) => r !== 'none') || 'none';
-                  setModuleAssignForm({
-                    ...moduleAssignForm,
-                    module_code: mod,
-                    role_name: defaultRole,
-                  });
+                  const modEntry = selectedUser.module_roles?.find((r) => r.module_code === mod);
+                  const mfList = modEntry?.mini_factories || modEntry?.miniFactories;
+                  const rawMf =
+                    Array.isArray(mfList) && mfList.length > 0
+                      ? mfList.join(',')
+                      : modEntry?.mini_factory || selectedUser.mini_factory || 'MF1';
+                  const shList = modEntry?.shifts;
+                  const rawSh =
+                    Array.isArray(shList) && shList.length > 0
+                      ? shList.join(',')
+                      : modEntry?.shift || 'ALL';
+                  if (mod === 'fives') {
+                    const normalized = applyFiveSRoleScopeDefaults(
+                      defaultRole,
+                      rawMf,
+                      rawSh,
+                      selectedUser.mini_factory || 'MF1',
+                      rawExisting
+                    );
+                    setModuleAssignForm({
+                      module_code: mod,
+                      role_name: defaultRole,
+                      mini_factory: normalized.mf,
+                      shift: normalized.shift,
+                    });
+                  } else {
+                    setModuleAssignForm({
+                      module_code: mod,
+                      role_name: defaultRole,
+                      mini_factory: rawMf,
+                      shift: rawSh,
+                    });
+                  }
                 }}
               >
                 {availableModules.map((mod) => (
@@ -166,7 +198,26 @@ export function SuperAdminScopeModals({
             <Field label="Select role for module" required>
               <Select
                 value={moduleAssignForm.role_name}
-                onChange={(e) => setModuleAssignForm({ ...moduleAssignForm, role_name: e.target.value })}
+                onChange={(e) => {
+                  const nextRole = e.target.value;
+                  if (moduleAssignForm.module_code === 'fives') {
+                    const nextScope = applyFiveSRoleScopeDefaults(
+                      nextRole,
+                      moduleAssignForm.mini_factory,
+                      moduleAssignForm.shift,
+                      selectedUser.mini_factory || 'MF1',
+                      moduleAssignForm.role_name
+                    );
+                    setModuleAssignForm({
+                      ...moduleAssignForm,
+                      role_name: nextRole,
+                      mini_factory: nextScope.mf,
+                      shift: nextScope.shift,
+                    });
+                  } else {
+                    setModuleAssignForm({ ...moduleAssignForm, role_name: nextRole });
+                  }
+                }}
               >
                 {getAllowedRolesForModule(moduleAssignForm.module_code).map((r) => (
                   <option key={r} value={r}>

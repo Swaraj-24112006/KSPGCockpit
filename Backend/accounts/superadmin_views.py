@@ -672,7 +672,7 @@ class SuperAdminUserViewSet(viewsets.ModelViewSet):
                     ).exclude(role_name='none').values_list('user_id', flat=True)
                     qs = qs.exclude(id__in=active_users)
                 else:
-                    target_roles = role_map.get(role, [role])
+                    target_roles = [role] if module_code == 'fives' else role_map.get(role, [role])
                     qs = qs.filter(module_roles__module_code=module_code, module_roles__role_name__in=target_roles)
             else:
                 qs = qs.filter(module_roles__module_code=module_code).exclude(module_roles__role_name='none')
@@ -688,9 +688,17 @@ class SuperAdminUserViewSet(viewsets.ModelViewSet):
         # Apply Mini-Factory filter
         if mini_factory and mini_factory != 'ALL':
             if module_code and module_code != 'ALL':
-                qs = qs.filter(Q(mini_factory=mini_factory) | Q(module_roles__module_code=module_code, module_roles__mini_factory=mini_factory))
+                qs = qs.filter(
+                    Q(mini_factory=mini_factory)
+                    | Q(module_roles__module_code=module_code, module_roles__mini_factory=mini_factory)
+                    | Q(module_roles__module_code=module_code, module_roles__mini_factory__icontains=mini_factory)
+                )
             else:
-                qs = qs.filter(Q(mini_factory=mini_factory) | Q(module_roles__mini_factory=mini_factory))
+                qs = qs.filter(
+                    Q(mini_factory=mini_factory)
+                    | Q(module_roles__mini_factory=mini_factory)
+                    | Q(module_roles__mini_factory__icontains=mini_factory)
+                )
 
         # Status filter
         status_param = request.query_params.get('status', '').strip()

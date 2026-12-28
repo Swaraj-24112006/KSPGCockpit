@@ -1,7 +1,13 @@
 import type React from 'react';
-import { ExternalLink, FilterX, Layers, Search, SlidersHorizontal } from 'lucide-react';
+import { ExternalLink, FilterX, Layers, Search, SlidersHorizontal, UserPlus } from 'lucide-react';
 import { getFiveSRoleBadge, normalizeFiveSRole, type FiveSRole } from '../../lib/rbac';
 import { Badge, Banner, Button, Card, Input, Select, Table, TableEmpty, Td, Th, Tr } from '../../ui';
+import {
+  FIVES_MF_CHOICES,
+  applyFiveSRoleScopeDefaults,
+  parseFiveSMfSelection,
+  parseFiveSShiftSelection,
+} from './SuperAdminFiveSScopeFields';
 import { getRoleBadgeTone } from './superAdminRoleLabels';
 import type { SummaryData, UserRow } from './types';
 
@@ -22,6 +28,7 @@ interface SuperAdminFiveSTabProps {
   onRetry: () => void;
   onQuickAssign: (user: UserRow, roleName: string, miniFactory?: string, shift?: string) => void;
   onOpenModal: (user: UserRow) => void;
+  onOpenCreateModal?: () => void;
   onLaunchFiveS?: () => void;
 }
 
@@ -42,6 +49,7 @@ export function SuperAdminFiveSTab({
   onRetry,
   onQuickAssign,
   onOpenModal,
+  onOpenCreateModal,
   onLaunchFiveS,
 }: SuperAdminFiveSTabProps) {
   const modSummary = summary?.module_roles_summary || (summary as any)?.moduleRolesSummary || {};
@@ -71,11 +79,18 @@ export function SuperAdminFiveSTab({
             </div>
           </div>
 
-          {onLaunchFiveS && (
-            <Button variant="secondary" size="sm" icon={ExternalLink} onClick={onLaunchFiveS}>
-              Launch 5S workspace
-            </Button>
-          )}
+          <div className="flex items-center gap-2">
+            {onOpenCreateModal && (
+              <Button variant="primary" size="sm" icon={UserPlus} onClick={onOpenCreateModal}>
+                Add user
+              </Button>
+            )}
+            {onLaunchFiveS && (
+              <Button variant="secondary" size="sm" icon={ExternalLink} onClick={onLaunchFiveS}>
+                Launch 5S workspace
+              </Button>
+            )}
+          </div>
         </div>
 
         <Banner tone="info" title="5S 6-role RBAC & 4x3 factory-shift coverage">
@@ -209,8 +224,15 @@ export function SuperAdminFiveSTab({
             )}
           </div>
 
-          <div className="text-xs text-ink-muted tabular-nums">
-            Showing <span className="font-semibold text-ink">{totalCount}</span> users
+          <div className="flex items-center gap-3">
+            <div className="text-xs text-ink-muted tabular-nums">
+              Showing <span className="font-semibold text-ink">{totalCount}</span> users
+            </div>
+            {onOpenCreateModal && (
+              <Button variant="primary" size="sm" icon={UserPlus} onClick={onOpenCreateModal}>
+                Add user
+              </Button>
+            )}
           </div>
         </div>
 
@@ -222,7 +244,7 @@ export function SuperAdminFiveSTab({
               <Th>Department &amp; role</Th>
               <Th>Assigned 5S scope</Th>
               <Th>Current 5S role</Th>
-              <Th>Quick role assignment</Th>
+              <Th>Quick role &amp; shift assignment</Th>
               <Th className="text-right">Actions</Th>
             </tr>
           </thead>
@@ -244,22 +266,35 @@ export function SuperAdminFiveSTab({
                 const isUpdating = updatingUserId === u.id;
                 const initial = (u.first_name?.[0] || u.username?.[0] || '?').toUpperCase();
                 const mfList = fsRole?.mini_factories || fsRole?.miniFactories;
-                const mfScope =
+                const rawMfVal =
+                  Array.isArray(mfList) && mfList.length > 0
+                    ? mfList.join(',')
+                    : fsRole?.mini_factory || u.mini_factory || 'MF1';
+                const normMfs =
                   curRoleVal === 'coordinator' || curRoleVal === 'plant_head'
-                    ? 'ALL'
-                    : Array.isArray(mfList) && mfList.length > 0
-                      ? mfList.join(', ')
-                      : fsRole?.mini_factory || u.mini_factory || 'MF1';
+                    ? ['ALL']
+                    : parseFiveSMfSelection(rawMfVal, curRoleVal === 'auditor', u.mini_factory || 'MF1');
+                const mfScope = normMfs.join(',');
+                const mfBadgeText = mfScope === 'ALL' ? 'All factories' : normMfs.join(', ');
+
                 const shList = fsRole?.shifts;
-                const rawShift = Array.isArray(shList) && shList.length > 0
-                  ? shList.join(', ')
-                  : fsRole?.shift || 'ALL';
+                const rawShiftVal =
+                  Array.isArray(shList) && shList.length > 0
+                    ? shList.join(',')
+                    : fsRole?.shift || 'ALL';
+                const normShifts =
+                  curRoleVal === 'coordinator' || curRoleVal === 'plant_head' || curRoleVal === 'mf_manager'
+                    ? ['ALL']
+                    : parseFiveSShiftSelection(rawShiftVal);
+                const curShiftStr = normShifts.join(',');
+                const isFactoryScopedRole = ['mf_manager', 'shift_supervisor', 'team_leader', 'auditor'].includes(curRoleVal);
                 const isShiftScopedRole = ['shift_supervisor', 'team_leader', 'auditor'].includes(curRoleVal);
-                const shiftScopeText = isShiftScopedRole
-                  ? rawShift === 'ALL'
-                    ? 'All shifts'
-                    : `Shift ${rawShift}`
-                  : '';
+                const shiftScopeText =
+                  curRoleVal === 'none'
+                    ? ''
+                    : curShiftStr === 'ALL'
+                      ? 'All shifts'
+                      : `Shift ${normShifts.join(', ')}`;
 
                 return (
                   <Tr key={u.id}>
@@ -288,10 +323,16 @@ export function SuperAdminFiveSTab({
                       <div className="text-xs text-ink-muted">{u.designation || u.role_name}</div>
                     </Td>
                     <Td>
-                      <div className="flex flex-wrap items-center gap-1">
-                        <Badge tone="info">{mfScope}</Badge>
-                        {shiftScopeText && <Badge tone="warn">{shiftScopeText}</Badge>}
-                      </div>
+                      {curRoleVal === 'none' && !isSuper ? (
+                        <span className="text-xs text-ink-muted">—</span>
+                      ) : (
+                        <div className="flex flex-wrap items-center gap-1">
+                          <Badge tone="info">{isSuper ? 'All factories' : mfBadgeText}</Badge>
+                          <Badge tone={isSuper || curShiftStr === 'ALL' ? 'ok' : 'warn'}>
+                            {isSuper ? 'All shifts' : shiftScopeText}
+                          </Badge>
+                        </div>
+                      )}
                     </Td>
                     <Td>
                       {isSuper ? (
@@ -306,21 +347,69 @@ export function SuperAdminFiveSTab({
                       {isSuper ? (
                         <span className="text-xs text-ink-muted">Global coordinator via SuperAdmin</span>
                       ) : (
-                        <Select
-                          disabled={isUpdating}
-                          value={curRoleVal}
-                          onChange={(e) => onQuickAssign(u, e.target.value, mfScope, rawShift || 'A')}
-                          aria-label={`Assign 5S role for ${u.username}`}
-                          className="w-auto min-w-[190px]"
-                        >
-                          <option value="none">No access</option>
-                          <option value="coordinator">5S Coordinator</option>
-                          <option value="plant_head">Plant Head</option>
-                          <option value="mf_manager">Minifactory Manager</option>
-                          <option value="shift_supervisor">Shift Supervisor</option>
-                          <option value="team_leader">Team Leader</option>
-                          <option value="auditor">5S Auditor</option>
-                        </Select>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <Select
+                            disabled={isUpdating}
+                            value={curRoleVal}
+                            onChange={(e) => {
+                              const nextRole = e.target.value;
+                              const nextScope = applyFiveSRoleScopeDefaults(
+                                nextRole,
+                                mfScope,
+                                curShiftStr,
+                                u.mini_factory || 'MF1',
+                                curRoleVal
+                              );
+                              onQuickAssign(u, nextRole, nextScope.mf, nextScope.shift);
+                            }}
+                            aria-label={`Assign 5S role for ${u.username}`}
+                            className="w-auto min-w-[165px]"
+                          >
+                            <option value="none">No access</option>
+                            <option value="coordinator">5S Coordinator</option>
+                            <option value="plant_head">Plant Head</option>
+                            <option value="mf_manager">Minifactory Manager</option>
+                            <option value="shift_supervisor">Shift Supervisor</option>
+                            <option value="team_leader">Team Leader</option>
+                            <option value="auditor">5S Auditor</option>
+                          </Select>
+
+                          {isFactoryScopedRole && (
+                            <Select
+                              disabled={isUpdating}
+                              value={mfScope}
+                              onChange={(e) => onQuickAssign(u, curRoleVal, e.target.value, curShiftStr)}
+                              aria-label={`Assign 5S factory for ${u.username}`}
+                              className="w-auto min-w-[115px]"
+                            >
+                              {normMfs.length > 1 && <option value={mfScope}>{mfScope}</option>}
+                              {FIVES_MF_CHOICES.map((mf) => (
+                                <option key={mf.id} value={mf.id}>
+                                  {mf.id}
+                                </option>
+                              ))}
+                              {curRoleVal === 'auditor' && <option value="ALL">All factories</option>}
+                            </Select>
+                          )}
+
+                          {isShiftScopedRole && (
+                            <Select
+                              disabled={isUpdating}
+                              value={curShiftStr}
+                              onChange={(e) => onQuickAssign(u, curRoleVal, mfScope, e.target.value)}
+                              aria-label={`Assign 5S shift for ${u.username}`}
+                              className="w-auto min-w-[110px]"
+                            >
+                              {normShifts.length > 1 && curShiftStr !== 'ALL' && (
+                                <option value={curShiftStr}>Shifts {normShifts.join(', ')}</option>
+                              )}
+                              <option value="ALL">All shifts</option>
+                              <option value="A">Shift A</option>
+                              <option value="B">Shift B</option>
+                              <option value="C">Shift C</option>
+                            </Select>
+                          )}
+                        </div>
                       )}
                     </Td>
                     <Td className="text-right">

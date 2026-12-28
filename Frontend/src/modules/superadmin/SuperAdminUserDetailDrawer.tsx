@@ -161,6 +161,18 @@ export function SuperAdminUserDetailDrawer({
               <div className="divide-y divide-line">
                 {selectedUser.module_roles.map((mr) => {
                   const isRevoked = !mr.role_name || mr.role_name.toLowerCase() === 'none';
+                  const mfList = mr.mini_factories || mr.miniFactories;
+                  const mfLabel =
+                    Array.isArray(mfList) && mfList.length > 0
+                      ? mfList.join(', ')
+                      : mr.mini_factory || '—';
+                  const shList = mr.shifts;
+                  const rawSh =
+                    Array.isArray(shList) && shList.length > 0
+                      ? shList.join(', ')
+                      : mr.shift || '';
+                  const showShift = mr.module_code === 'fives' || mr.module_code === 'daily_md';
+                  const shiftLabel = rawSh === 'ALL' ? 'All shifts' : rawSh ? `Shift ${rawSh}` : '';
                   return (
                     <div key={mr.module_code} className="flex items-center justify-between py-2 text-xs">
                       <div>
@@ -168,8 +180,8 @@ export function SuperAdminUserDetailDrawer({
                           {mr.module_display || getModuleFriendlyName(mr.module_code)}
                         </div>
                         <div className="text-ink-muted">
-                          Scope: {mr.mini_factory || '—'}
-                          {mr.shift && mr.shift !== 'ALL' ? ` · Shift ${mr.shift}` : ''}
+                          Scope: {mfLabel}
+                          {showShift && shiftLabel ? ` · ${shiftLabel}` : rawSh && rawSh !== 'ALL' ? ` · Shift ${rawSh}` : ''}
                         </div>
                       </div>
                       <Badge tone={isRevoked ? 'danger' : getRoleBadgeTone(mr.module_code, mr.role_name)}>

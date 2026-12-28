@@ -1503,6 +1503,153 @@ class Phase8RealShapedUsersProtectionTests(TestCase):
         sync_off = build_five_s_sync_payload_for_user(tl_user)
         self.assertFalse(sync_off['is_active'])
 
+    def test_fives_all_shifts_create_update_assign_and_filters(self):
+        """
+        Verify All Shifts ('ALL') works end-to-end across Create, PATCH update,
+        assign-module-role, JWT claims, sync payloads, and SuperAdmin filters.
+        """
+        from accounts.five_s_sync import build_five_s_sync_payload_for_user
+        from accounts.views import issue_tokens_for_user
+
+        self.client.force_authenticate(user=self.superadmin)
+
+        # 1. Create Shift Supervisor, Team Leader, and Auditor assigned to All shifts
+        for idx, (uname, role_val, mf, sh_input) in enumerate([
+            ('fives_sup_all', 'shift_supervisor', 'MF2', 'ALL'),
+            ('fives_tl_all', 'team_leader', 'M/C', 'ALL'),
+            ('fives_aud_all', 'auditor', 'ALL', 'A,B,C'),
+        ], start=1):
+            res = self.client.post(
+                '/api/v1/auth/superadmin/users/',
+                data={
+                    'username': uname,
+                    'employee_id': f'EMP-5S-ALL-{idx}',
+                    'first_name': 'AllShift',
+                    'last_name': role_val,
+                    'password': 'Password@123',
+                    'mini_factory': 'MF1' if mf == 'ALL' else mf,
+                    'fives_role': role_val,
+                    'fives_mf': mf,
+                    'fives_shift': sh_input,
+                    'fives_shifts': [s.strip() for s in sh_input.split(',')],
+                },
+                format='json',
+            )
+            self.assertEqual(res.status_code, 201, res.content.decode())
+            u_obj = CustomUser.objects.get(username=uname)
+            _, tok = issue_tokens_for_user(u_obj)
+            self.assertEqual(tok['five_s_role'], role_val)
+            self.assertEqual(list(tok['five_s_shifts']), ['ALL'])
+            sync_payload = build_five_s_sync_payload_for_user(u_obj)
+            self.assertEqual(sync_payload['five_s_shifts'], ['ALL'])
+
+        # 2. Create a Team Leader on Shift A, then PATCH update to Shift Supervisor + All shifts
+        res_tl = self.client.post(
+            '/api/v1/auth/superadmin/users/',
+            data={
+                'username': 'fives_upgrade_user',
+                'employee_id': 'EMP-5S-UPG',
+                'password': 'Password@123',
+                'mini_factory': 'MF1',
+                'fives_role': 'team_leader',
+                'fives_mf': 'MF1',
+                'fives_shift': 'A',
+            },
+            format='json',
+        )
+        self.assertEqual(res_tl.status_code, 201, res_tl.content.decode())
+        upg_user = CustomUser.objects.get(username='fives_upgrade_user')
+
+        res_patch = self.client.patch(
+            f'/api/v1/auth/superadmin/users/{upg_user.id}/',
+            data={
+                'fives_role': 'shift_supervisor',
+                'fives_mf': 'MF2',
+                'fives_mfs': ['MF2'],
+                'fives_shift': 'ALL',
+                'fives_shifts': ['ALL'],
+            },
+            format='json',
+        )
+        self.assertEqual(res_patch.status_code, 200, res_patch.content.decode())
+        upg_user.refresh_from_db()
+        _, tok_upg = issue_tokens_for_user(upg_user)
+        self.assertEqual(tok_upg['five_s_role'], 'shift_supervisor')
+        self.assertEqual(list(tok_upg['five_s_mfs']), ['MF2'])
+        self.assertEqual(list(tok_upg['five_s_shifts']), ['ALL'])
+
+        # 3. Assign via assign-module-role with Shift = ALL and multi-MF, then revoke
+        res_assign = self.client.post(
+            f'/api/v1/auth/superadmin/users/{upg_user.id}/assign-module-role/',
+            data={
+                'module_code': 'fives',
+                'role_name': 'auditor',
+                'mini_factory': 'MF1,M/C',
+                'mini_factories': ['MF1', 'M/C'],
+                'shift': 'ALL',
+                'shifts': ['ALL'],
+            },
+            format='json',
+        )
+        self.assertEqual(res_assign.status_code, 200, res_assign.content.decode())
+        _, tok_assign = issue_tokens_for_user(upg_user)
+        self.assertEqual(tok_assign['five_s_role'], 'auditor')
+        self.assertEqual(list(tok_assign['five_s_mfs']), ['MF1', 'M/C'])
+        self.assertEqual(list(tok_assign['five_s_shifts']), ['ALL'])
+
+        # 4. SuperAdmin module=fives filters should isolate 5S coordinators cleanly and match M/C
+        role_lead, _ = Role.objects.get_or_create(name='kaizen_lead')
+        kaizen_coord = CustomUser.objects.create_user(
+            username='only_kaizen_coord',
+            employee_id='EMP-KZ-ONLY',
+            password='Password@123',
+            role=role_lead,
+            mini_factory='MF1',
+        )
+        UserModuleRole.objects.create(
+            user=kaizen_coord,
+            module_code='kaizen',
+            role_name='coordinator',
+            mini_factory='MF1',
+            mini_factories=['MF1'],
+        )
+        fives_coord_only = CustomUser.objects.create_user(
+            username='only_fives_coord',
+            employee_id='EMP-5S-COORD-ONLY',
+            password='Password@123',
+            mini_factory='ALL',
+        )
+        UserModuleRole.objects.create(
+            user=fives_coord_only,
+            module_code='fives',
+            role_name='coordinator',
+            mini_factory='ALL',
+            mini_factories=['ALL'],
+            shift='ALL',
+            shifts=['ALL'],
+        )
+        res_f_coord = self.client.get('/api/v1/auth/superadmin/users/?module=fives&role=coordinator')
+        self.assertEqual(res_f_coord.status_code, 200)
+        coord_usernames = {row['username'] for row in res_f_coord.json()['results']}
+        self.assertIn('only_fives_coord', coord_usernames)
+        self.assertNotIn('only_kaizen_coord', coord_usernames)
+
+        res_mc = self.client.get('/api/v1/auth/superadmin/users/?module=fives&mini_factory=M/C')
+        self.assertEqual(res_mc.status_code, 200)
+        mc_usernames = {row['username'] for row in res_mc.json()['results']}
+        self.assertIn('fives_tl_all', mc_usernames)
+        self.assertIn('fives_upgrade_user', mc_usernames)
+
+        # Revoke 5S role
+        res_revoke = self.client.post(
+            f'/api/v1/auth/superadmin/users/{upg_user.id}/assign-module-role/',
+            data={'module_code': 'fives', 'role_name': 'none'},
+            format='json',
+        )
+        self.assertEqual(res_revoke.status_code, 200)
+        _, tok_rev = issue_tokens_for_user(upg_user)
+        self.assertEqual(tok_rev['five_s_role'], '')
+
 
 
 

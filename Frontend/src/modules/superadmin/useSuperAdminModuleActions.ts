@@ -6,8 +6,10 @@ import {
   NCM_ROLE_DEFINITIONS,
   FIVE_S_ROLE_DEFINITIONS,
   getModuleFriendlyName,
+  normalizeFiveSRole,
 } from '../../lib/rbac';
 import { superAdminApi } from './api';
+import { applyFiveSRoleScopeDefaults } from './SuperAdminFiveSScopeFields';
 import { getRoleDisplayName, getModuleRoleForUser } from './superAdminRoleLabels';
 import type { SuperAdminState } from './useSuperAdminState';
 import type { UserRow } from './types';
@@ -45,7 +47,7 @@ export function useSuperAdminModuleActions(s: SuperAdminState) {
         shift?: string;
         shifts?: string[];
       } = { ...moduleAssignForm };
-      if (moduleAssignForm.module_code === 'daily_md' || moduleAssignForm.module_code === 'fives') {
+      if (moduleAssignForm.module_code === 'daily_md') {
         payload.mini_factories = String(moduleAssignForm.mini_factory || 'MF1')
           .split(',')
           .map((s) => s.trim())
@@ -54,6 +56,18 @@ export function useSuperAdminModuleActions(s: SuperAdminState) {
           .split(',')
           .map((s) => s.trim().toUpperCase())
           .filter(Boolean);
+      } else if (moduleAssignForm.module_code === 'fives') {
+        const normalized = applyFiveSRoleScopeDefaults(
+          moduleAssignForm.role_name,
+          moduleAssignForm.mini_factory,
+          moduleAssignForm.shift,
+          selectedUser.mini_factory || 'MF1',
+          moduleAssignForm.role_name
+        );
+        payload.mini_factory = normalized.mf;
+        payload.mini_factories = normalized.mf.split(',').map((s) => s.trim()).filter(Boolean);
+        payload.shift = normalized.shift;
+        payload.shifts = normalized.shift.split(',').map((s) => s.trim().toUpperCase()).filter(Boolean);
       }
       const res = await superAdminApi.assignModuleRole(selectedUser.id, payload);
       setShowRoleModal(false);
@@ -251,25 +265,28 @@ export function useSuperAdminModuleActions(s: SuperAdminState) {
   const openFiveSModal = (user: UserRow) => {
     setSelectedUserForFiveS(user);
     const fsEntry = user.module_roles?.find((r) => r.module_code === 'fives');
-    const existing = fsEntry?.role_name || 'none';
-    const normMap: Record<string, string> = {
-      admin: 'coordinator',
-      committee: 'shift_supervisor',
-      initiator: 'auditor',
-    };
-    const resolved = normMap[existing] || existing;
-    setNewFiveSRole(resolved !== 'none' ? resolved : 'auditor');
+    const resolved = normalizeFiveSRole(fsEntry?.role_name || 'none');
+    const targetRole = resolved !== 'none' ? resolved : 'auditor';
+    setNewFiveSRole(targetRole);
     const fsMfsList = fsEntry?.mini_factories || fsEntry?.miniFactories;
-    setNewFiveSMf(
+    const rawMf =
       Array.isArray(fsMfsList) && fsMfsList.length > 0
         ? fsMfsList.join(',')
-        : fsEntry?.mini_factory || user.mini_factory || 'MF1'
-    );
+        : fsEntry?.mini_factory || user.mini_factory || 'MF1';
     const fsShiftsList = fsEntry?.shifts;
-    const curShift = Array.isArray(fsShiftsList) && fsShiftsList.length > 0
-      ? fsShiftsList.map((sh) => String(sh).toUpperCase()).join(',')
-      : String(fsEntry?.shift || 'ALL').toUpperCase();
-    setNewFiveSShift(curShift || 'ALL');
+    const rawShift =
+      Array.isArray(fsShiftsList) && fsShiftsList.length > 0
+        ? fsShiftsList.map((sh) => String(sh).toUpperCase()).join(',')
+        : String(fsEntry?.shift || 'ALL').toUpperCase();
+    const normalized = applyFiveSRoleScopeDefaults(
+      targetRole,
+      rawMf,
+      rawShift,
+      user.mini_factory || 'MF1',
+      resolved
+    );
+    setNewFiveSMf(normalized.mf);
+    setNewFiveSShift(normalized.shift);
     setShowFiveSModal(true);
   };
 
@@ -281,22 +298,32 @@ export function useSuperAdminModuleActions(s: SuperAdminState) {
   ) => {
     setUpdatingFiveSUserId(user.id);
     try {
-      const isPlantWide = roleName === 'coordinator' || roleName === 'plant_head';
-      const mfStr = isPlantWide ? 'ALL' : miniFactory || user.mini_factory || 'MF1';
-      const shStr = isPlantWide || roleName === 'mf_manager' ? 'ALL' : shift || 'A';
+      const normalized = applyFiveSRoleScopeDefaults(
+        roleName,
+        miniFactory ?? user.mini_factory ?? 'MF1',
+        shift ?? (roleName === 'auditor' ? 'ALL' : 'A'),
+        user.mini_factory || 'MF1',
+        roleName
+      );
       const res = await superAdminApi.assignModuleRole(user.id, {
         module_code: 'fives',
         role_name: roleName,
-        mini_factory: mfStr,
-        mini_factories: mfStr.split(',').map((item) => item.trim()).filter(Boolean),
-        shift: shStr,
-        shifts: shStr.split(',').map((item) => item.trim().toUpperCase()).filter(Boolean),
+        mini_factory: normalized.mf,
+        mini_factories: normalized.mf.split(',').map((item) => item.trim()).filter(Boolean),
+        shift: normalized.shift,
+        shifts: normalized.shift.split(',').map((item) => item.trim().toUpperCase()).filter(Boolean),
       });
       setShowFiveSModal(false);
       const roleLabel =
         FIVE_S_ROLE_DEFINITIONS.find((r) => r.id === roleName)?.label ||
         (roleName === 'none' ? 'No Access' : roleName);
-      toast.success(`Assigned ${roleLabel} to ${user.full_name || user.username}`);
+      const shiftDisplay =
+        roleName === 'none'
+          ? ''
+          : normalized.shift === 'ALL'
+            ? ' (All shifts)'
+            : ` (Shift ${normalized.shift})`;
+      toast.success(`Assigned ${roleLabel}${shiftDisplay} to ${user.full_name || user.username}`);
       if (selectedUser?.id === user.id && res.data) {
         setSelectedUser(res.data);
       }
@@ -313,17 +340,45 @@ export function useSuperAdminModuleActions(s: SuperAdminState) {
   const openRoleModal = (user: UserRow, defaultModule: string = 'kaizen') => {
     setSelectedUser(user);
     const allowed = getAllowedRolesForModule(defaultModule);
-    const existing = getModuleRoleForUser(user, defaultModule);
-    const roleToSet = (existing && allowed.includes(existing))
-      ? existing
-      : (allowed.find((r) => r !== 'none') || 'none');
+    const rawExisting = getModuleRoleForUser(user, defaultModule);
+    const existing = defaultModule === 'fives' ? normalizeFiveSRole(rawExisting) : rawExisting;
+    const roleToSet =
+      existing && allowed.includes(existing)
+        ? existing
+        : allowed.find((r) => r !== 'none') || 'none';
     const modEntry = user.module_roles?.find((r) => r.module_code === defaultModule);
-    setModuleAssignForm({
-      module_code: defaultModule,
-      role_name: roleToSet,
-      mini_factory: modEntry?.mini_factory || user.mini_factory || 'MF1',
-      shift: modEntry?.shift || 'ALL',
-    });
+    const mfList = modEntry?.mini_factories || modEntry?.miniFactories;
+    const rawMf =
+      Array.isArray(mfList) && mfList.length > 0
+        ? mfList.join(',')
+        : modEntry?.mini_factory || user.mini_factory || 'MF1';
+    const shList = modEntry?.shifts;
+    const rawShift =
+      Array.isArray(shList) && shList.length > 0
+        ? shList.join(',')
+        : modEntry?.shift || 'ALL';
+    if (defaultModule === 'fives') {
+      const normalized = applyFiveSRoleScopeDefaults(
+        roleToSet,
+        rawMf,
+        rawShift,
+        user.mini_factory || 'MF1',
+        rawExisting
+      );
+      setModuleAssignForm({
+        module_code: defaultModule,
+        role_name: roleToSet,
+        mini_factory: normalized.mf,
+        shift: normalized.shift,
+      });
+    } else {
+      setModuleAssignForm({
+        module_code: defaultModule,
+        role_name: roleToSet,
+        mini_factory: rawMf,
+        shift: rawShift,
+      });
+    }
     setShowRoleModal(true);
   };
 

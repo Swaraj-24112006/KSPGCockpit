@@ -235,6 +235,7 @@ export default function SuperAdminDashboard({
               onRetry={() => s.fetchFiveSUsers()}
               onQuickAssign={(u, roleName, mf, shift) => modActions.handleAssignFiveSRole(u, roleName, mf, shift)}
               onOpenModal={modActions.openFiveSModal}
+              onOpenCreateModal={() => s.setShowCreateModal(true)}
               onLaunchFiveS={onNavigateToFiveS}
             />
           )}

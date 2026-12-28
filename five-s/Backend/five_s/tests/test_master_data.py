@@ -280,3 +280,62 @@ class MasterDataAndChecklistTests(APITestCase):
                 self.assertEqual(ok_res.status_code, 201, ok_res.content)
                 self.assertEqual(ok_res.json()['display_name'], 'Cockpit Authoritative TL')
                 self.assertEqual(ok_res.json()['user_id'], 77)
+
+    def test_sync_upgrade_single_shift_to_all_shifts_deactivates_stale_slot(self):
+        call_command('seed_five_s')
+        coord_token = make_jwt(role='coordinator', mfs=['ALL'], shifts=['ALL'])
+        self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {coord_token}')
+
+        # Seed required supervisor, manager, coordinator for MF1
+        for payload in (
+            {'action': 'upsert', 'user_id': 81, 'username': 'sup_mf1_all', 'display_name': 'Sup MF1 All', 'is_active': True, 'five_s_role': 'shift_supervisor', 'five_s_mfs': ['MF1'], 'five_s_shifts': ['ALL']},
+            {'action': 'upsert', 'user_id': 82, 'username': 'mgr_mf1_all', 'display_name': 'Mgr MF1 All', 'is_active': True, 'five_s_role': 'mf_manager', 'five_s_mfs': ['MF1'], 'five_s_shifts': ['ALL']},
+            {'action': 'upsert', 'user_id': 83, 'username': 'coord_83', 'display_name': 'Coord 83', 'is_active': True, 'five_s_role': 'coordinator', 'five_s_mfs': ['ALL'], 'five_s_shifts': ['ALL']},
+            {'action': 'upsert', 'user_id': 84, 'username': 'tl_mf1', 'display_name': 'TL MF1', 'is_active': True, 'five_s_role': 'team_leader', 'five_s_mfs': ['MF1'], 'five_s_shifts': ['A']},
+        ):
+            self.assertEqual(self.client.post('/api/v1/five-s/sync-user/', payload, format='json').status_code, 200)
+
+        # Upgrade tl_mf1 from Shift A -> All shifts
+        res_upg = self.client.post(
+            '/api/v1/five-s/sync-user/',
+            {
+                'action': 'upsert',
+                'user_id': 84,
+                'username': 'tl_mf1',
+                'display_name': 'TL MF1',
+                'is_active': True,
+                'five_s_role': 'team_leader',
+                'five_s_mfs': ['MF1'],
+                'five_s_shifts': ['ALL'],
+            },
+            format='json',
+        )
+        self.assertEqual(res_upg.status_code, 200, res_upg.content)
+        self.assertFalse(
+            ShiftAssignment.objects.filter(username='tl_mf1', zone__code='MF1', shift='A', active=True).exists()
+        )
+        self.assertTrue(
+            ShiftAssignment.objects.filter(username='tl_mf1', zone__code='MF1', shift='ALL', active=True).exists()
+        )
+
+        # Another dedicated Shift A TL can now be synced cleanly alongside the All-shifts fallback
+        res_dedicated = self.client.post(
+            '/api/v1/five-s/sync-user/',
+            {
+                'action': 'upsert',
+                'user_id': 85,
+                'username': 'tl_mf1_a_only',
+                'display_name': 'TL MF1 A Only',
+                'is_active': True,
+                'five_s_role': 'team_leader',
+                'five_s_mfs': ['MF1'],
+                'five_s_shifts': ['A'],
+            },
+            format='json',
+        )
+        self.assertEqual(res_dedicated.status_code, 200, res_dedicated.content)
+
+        mf1 = Zone.objects.get(code='MF1')
+        self.assertEqual(resolve_people(mf1, None, 'A').team_leader.username, 'tl_mf1_a_only')
+        self.assertEqual(resolve_people(mf1, None, 'B').team_leader.username, 'tl_mf1')
+        self.assertEqual(resolve_people(mf1, None, 'C').team_leader.username, 'tl_mf1')

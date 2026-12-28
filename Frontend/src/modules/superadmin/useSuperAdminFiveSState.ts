@@ -18,7 +18,11 @@ export function useSuperAdminFiveSState(isTabActive: boolean) {
   const [selectedUserForFiveS, setSelectedUserForFiveS] = useState<UserRow | null>(null);
   const [newFiveSRole, setNewFiveSRole] = useState<string>('auditor');
   const [newFiveSMf, setNewFiveSMf] = useState<string>('MF1');
-  const [newFiveSShift, setNewFiveSShift] = useState<string>('A');
+  const [newFiveSShift, setNewFiveSShift] = useState<string>('ALL');
+
+  useEffect(() => {
+    setFiveSPage(1);
+  }, [debouncedFiveSSearch, filterFiveSRole]);
 
   const fetchFiveSUsers = useCallback(
     async (signal?: AbortSignal) => {

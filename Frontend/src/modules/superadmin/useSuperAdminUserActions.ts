@@ -4,6 +4,7 @@ import type { AuthUser } from '../../lib/auth';
 import { normalizeFiveSRole } from '../../lib/rbac';
 import { superAdminApi, SuperAdminApiError } from './api';
 import { INITIAL_CREATE_FORM } from './superAdminFormDefaults';
+import { applyFiveSRoleScopeDefaults } from './SuperAdminFiveSScopeFields';
 import { getModuleRoleForUser } from './superAdminRoleLabels';
 import type { SuperAdminState } from './useSuperAdminState';
 import type { UserRow } from './types';
@@ -36,7 +37,7 @@ export function useSuperAdminUserActions(s: SuperAdminState, currentUser: AuthUs
     createForm, setCreateForm, setCreateFieldErrors, setCreateFormError, setShowCreateModal,
     savingEdit, setSavingEdit,
     editForm, setEditForm, initialEditForm, setInitialEditForm, setEditFieldErrors, setShowEditModal,
-    fetchUsers, fetchSummary,
+    fetchUsers, fetchFiveSUsers, fetchSummary,
   } = s;
 
   const openUserDetailDrawer = async (user: UserRow) => {
@@ -76,6 +77,7 @@ export function useSuperAdminUserActions(s: SuperAdminState, currentUser: AuthUs
       toast.success(`User ${userToToggleStatus.username} status updated successfully.`);
       setUserToToggleStatus(null);
       fetchUsers();
+      fetchFiveSUsers();
       fetchSummary();
     } catch (err: any) {
       toast.error(err?.message || 'Failed to update user status.');
@@ -102,6 +104,7 @@ export function useSuperAdminUserActions(s: SuperAdminState, currentUser: AuthUs
       }
       toast.success(`Mini-Factory scope updated to ${newMiniFactoryScope || 'Not set'}.`);
       fetchUsers();
+      fetchFiveSUsers();
       fetchSummary();
     } catch (err: any) {
       toast.error(err?.message || 'Failed to update Mini-Factory scope.');
@@ -188,24 +191,17 @@ export function useSuperAdminUserActions(s: SuperAdminState, currentUser: AuthUs
     if (createForm.ncm_role && createForm.ncm_role !== 'none') payload.ncm_role = createForm.ncm_role;
     if (createForm.fives_role && createForm.fives_role !== 'none') {
       payload.fives_role = createForm.fives_role;
-      if (createForm.fives_role === 'coordinator' || createForm.fives_role === 'plant_head') {
-        payload.fives_mf = 'ALL';
-        payload.fives_mfs = ['ALL'];
-        payload.fives_shift = 'ALL';
-        payload.fives_shifts = ['ALL'];
-      } else {
-        const mfStr = createForm.fives_mf || createForm.mini_factory || 'MF1';
-        payload.fives_mf = mfStr;
-        payload.fives_mfs = mfStr.split(',').map((item) => item.trim()).filter(Boolean);
-        if (createForm.fives_role === 'mf_manager') {
-          payload.fives_shift = 'ALL';
-          payload.fives_shifts = ['ALL'];
-        } else {
-          const shStr = createForm.fives_shift || 'A';
-          payload.fives_shift = shStr;
-          payload.fives_shifts = shStr.split(',').map((item) => item.trim().toUpperCase()).filter(Boolean);
-        }
-      }
+      const normalized = applyFiveSRoleScopeDefaults(
+        createForm.fives_role,
+        createForm.fives_mf || createForm.mini_factory || 'MF1',
+        createForm.fives_shift || (createForm.fives_role === 'auditor' ? 'ALL' : 'A'),
+        createForm.mini_factory || 'MF1',
+        createForm.fives_role
+      );
+      payload.fives_mf = normalized.mf;
+      payload.fives_mfs = normalized.mf.split(',').map((item) => item.trim()).filter(Boolean);
+      payload.fives_shift = normalized.shift;
+      payload.fives_shifts = normalized.shift.split(',').map((item) => item.trim().toUpperCase()).filter(Boolean);
     }
 
     setSavingCreate(true);
@@ -221,6 +217,7 @@ export function useSuperAdminUserActions(s: SuperAdminState, currentUser: AuthUs
       setCreateForm({ ...INITIAL_CREATE_FORM });
       setCreateFormError(null);
       fetchUsers();
+      fetchFiveSUsers();
       fetchSummary();
     } catch (err: any) {
       if (err instanceof SuperAdminApiError && err.fields) {
@@ -252,6 +249,7 @@ export function useSuperAdminUserActions(s: SuperAdminState, currentUser: AuthUs
       }
       toast.success(`User ${user.username} permanently deleted.`);
       fetchUsers();
+      fetchFiveSUsers();
       fetchSummary();
     } catch (err: any) {
       const hasProtected = err?.data?.error?.has_protected_records || err?.data?.error?.hasProtectedRecords;
@@ -364,31 +362,26 @@ export function useSuperAdminUserActions(s: SuperAdminState, currentUser: AuthUs
         changedFields[rKey] = editForm[rKey];
       }
     }
-    if (editForm.fives_mf !== initialEditForm.fives_mf) {
-      changedFields.fives_mf = editForm.fives_mf;
-      changedFields.fives_mfs = editForm.fives_mf.split(',').map((item) => item.trim()).filter(Boolean);
-    }
-    if (editForm.fives_shift !== initialEditForm.fives_shift) {
-      changedFields.fives_shift = editForm.fives_shift;
-      changedFields.fives_shifts = editForm.fives_shift.split(',').map((item) => item.trim().toUpperCase()).filter(Boolean);
-    }
     if (
-      editForm.fives_role !== initialEditForm.fives_role &&
-      ['shift_supervisor', 'team_leader', 'auditor'].includes(editForm.fives_role) &&
-      !changedFields.fives_shift
+      editForm.fives_role !== initialEditForm.fives_role ||
+      editForm.fives_mf !== initialEditForm.fives_mf ||
+      editForm.fives_shift !== initialEditForm.fives_shift
     ) {
-      const shStr = editForm.fives_shift || 'A';
-      changedFields.fives_shift = shStr;
-      changedFields.fives_shifts = shStr.split(',').map((item) => item.trim().toUpperCase()).filter(Boolean);
-    }
-    if (
-      editForm.fives_role !== initialEditForm.fives_role &&
-      ['mf_manager', 'shift_supervisor', 'team_leader', 'auditor'].includes(editForm.fives_role) &&
-      !changedFields.fives_mf
-    ) {
-      const mfStr = editForm.fives_mf || editForm.mini_factory || 'MF1';
-      changedFields.fives_mf = mfStr;
-      changedFields.fives_mfs = mfStr.split(',').map((item) => item.trim()).filter(Boolean);
+      const normalized = applyFiveSRoleScopeDefaults(
+        editForm.fives_role,
+        editForm.fives_mf || editForm.mini_factory || 'MF1',
+        editForm.fives_shift || (editForm.fives_role === 'auditor' ? 'ALL' : 'A'),
+        editForm.mini_factory || 'MF1',
+        editForm.fives_role
+      );
+      if (editForm.fives_mf !== initialEditForm.fives_mf || editForm.fives_role !== initialEditForm.fives_role) {
+        changedFields.fives_mf = normalized.mf;
+        changedFields.fives_mfs = normalized.mf.split(',').map((item) => item.trim()).filter(Boolean);
+      }
+      if (editForm.fives_shift !== initialEditForm.fives_shift || editForm.fives_role !== initialEditForm.fives_role) {
+        changedFields.fives_shift = normalized.shift;
+        changedFields.fives_shifts = normalized.shift.split(',').map((item) => item.trim().toUpperCase()).filter(Boolean);
+      }
     }
     if (editForm.daily_md_mf !== initialEditForm.daily_md_mf) {
       changedFields.daily_md_mf = editForm.daily_md_mf;
@@ -432,6 +425,7 @@ export function useSuperAdminUserActions(s: SuperAdminState, currentUser: AuthUs
       }
       toast.success('User updated successfully.');
       fetchUsers();
+      fetchFiveSUsers();
       fetchSummary();
     } catch (err: any) {
       if (err instanceof SuperAdminApiError && err.fields) {

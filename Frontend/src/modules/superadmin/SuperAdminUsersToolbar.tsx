@@ -91,6 +91,7 @@ export function SuperAdminUsersToolbar({
             <option value="MF1">MF1 (Mini-Factory 1)</option>
             <option value="MF2">MF2 (Mini-Factory 2)</option>
             <option value="MF3">MF3 (Mini-Factory 3)</option>
+            <option value="M/C">M/C (Machining)</option>
             <option value="Central">Central / Shared</option>
           </Select>
 
