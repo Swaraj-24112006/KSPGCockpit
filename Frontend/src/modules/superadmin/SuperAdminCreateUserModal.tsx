@@ -278,6 +278,8 @@ export function SuperAdminCreateUserModal({
                 <option value="production_coordinator">Production coordinator (MF scoped)</option>
                 <option value="shift_supervisor">Shift supervisor (MF &amp; Shift A/B/C/All)</option>
                 <option value="team_leader">Team leader (MF &amp; Shift A/B/C/All)</option>
+                <option value="hr_team">HR team member (Plant-wide Biometric &amp; Data Hub)</option>
+                <option value="procurement_team">Purchase &amp; procurement (Plant-wide RMPM &amp; Inv Tower)</option>
               </Select>
             </Field>
 

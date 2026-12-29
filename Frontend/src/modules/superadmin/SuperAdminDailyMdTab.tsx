@@ -54,9 +54,12 @@ export function SuperAdminDailyMdTab({
   const pcCount = dmCounts.production_coordinator ?? 0;
   const supCount = dmCounts.shift_supervisor ?? 0;
   const tlCount = dmCounts.team_leader ?? 0;
+  const hrCount = dmCounts.hr_team ?? 0;
+  const procCount = dmCounts.procurement_team ?? 0;
   const floorCount = supCount + tlCount;
   const mfOpsCount = pcCount + mfMgrCount;
   const execAdminCount = daCount + phCount + ohCount;
+  const supportTeamCount = plannerCount + hrCount + procCount;
 
   return (
     <div className="space-y-4">
@@ -83,16 +86,16 @@ export function SuperAdminDailyMdTab({
           )}
         </div>
 
-        <Banner tone="info" title="Daily MD 8-role RBAC & organizational scope">
+        <Banner tone="info" title="Daily MD 10-role RBAC & organizational scope">
           <ul className="list-disc pl-4 space-y-0.5 text-xs mt-1">
             <li>
-              <strong>Plant-wide Leadership &amp; Admin:</strong> Data Admin (full governance &amp; user admin), Plant Head (all views, Data Hub, workflow, exports), and Operation Head (read-only oversight).
+              <strong>Plant-wide Leadership &amp; Admin:</strong> Data Admin (full governance &amp; user admin), Plant Head (all views, Data Hub, workflow, exports), and Operation Head (read-only oversight including Control Tower).
             </li>
             <li>
-              <strong>Production Planner:</strong> Plant-wide scheduling, monthly DB setup, CRM rollover, and planner dataset maintenance in Data Hub.
+              <strong>Planner, HR &amp; Procurement Teams:</strong> Production Planner (Data Hub &amp; Inventory Tower), HR Team (Biometric Manpower &amp; attendance uploads), and Procurement Team (RMPM, Inventory Control Tower &amp; RM/BOM uploads).
             </li>
             <li>
-              <strong>Mini-Factory Scoped:</strong> Mini-Factory Manager (4M/manpower/shift entry + R Data Hub) and Production Coordinator (4M/manpower/shift entry + own-MF attendance upload).
+              <strong>Mini-Factory Scoped:</strong> Mini-Factory Manager (4M/To Do, Manpower Calc &amp; OT ARF, shift entry, Inventory Tower, Data Hub params) and Production Coordinator (4M/To Do, Biometric Manpower follow-up, shift entry, Inventory Tower, Data Hub).
             </li>
             <li>
               <strong>Shift Scoped (Shift A / B / C / All):</strong> Shift Supervisor and Team Leader operate within their assigned Mini-Factory and selected shift(s), including All shifts.
@@ -130,14 +133,14 @@ export function SuperAdminDailyMdTab({
 
         <Card stripe="warn" className="flex flex-col justify-between gap-2">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-sm font-semibold text-ink">Production planner</span>
-            <Badge tone="warn">Data Hub</Badge>
+            <span className="text-sm font-semibold text-ink">Planner, HR &amp; Procurement</span>
+            <Badge tone="warn">Plant-wide</Badge>
           </div>
           <p className="text-xs text-ink-muted leading-relaxed">
-            Maintain Data Hub datasets, monthly databases, and CRM rollover runs.
+            Planners ({plannerCount}), HR Team ({hrCount}), and Procurement ({procCount}).
           </p>
           <div className="text-xs text-ink-muted tabular-nums">
-            <span className="text-xl font-semibold text-warn-ink mr-1">{plannerCount}</span> active assignments
+            <span className="text-xl font-semibold text-warn-ink mr-1">{supportTeamCount}</span> active assignments
           </div>
         </Card>
 
@@ -198,6 +201,8 @@ export function SuperAdminDailyMdTab({
               <option value="production_coordinator">Production coordinator</option>
               <option value="shift_supervisor">Shift supervisor</option>
               <option value="team_leader">Team leader</option>
+              <option value="hr_team">HR team member</option>
+              <option value="procurement_team">Purchase &amp; procurement</option>
               <option value="none">No access (unassigned)</option>
             </Select>
 
@@ -328,6 +333,8 @@ export function SuperAdminDailyMdTab({
                           <option value="production_coordinator">Production coordinator</option>
                           <option value="shift_supervisor">Shift supervisor</option>
                           <option value="team_leader">Team leader</option>
+                          <option value="hr_team">HR team member</option>
+                          <option value="procurement_team">Purchase &amp; procurement</option>
                         </Select>
                       )}
                     </Td>

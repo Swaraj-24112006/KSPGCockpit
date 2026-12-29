@@ -95,7 +95,7 @@ def build_backend_specs(python_exe: str) -> List[ServiceSpec]:
         ServiceSpec(
             name="daily-md",
             port=8008,
-            cwd=ROOT_DIR / "dailyMDreport5" / "backend",
+            cwd=ROOT_DIR / "dailyMDreportnew" / "backend",
             cmd=(python_exe, "manage.py", "runserver", "0.0.0.0:8008", "--noreload"),
             health_url="http://127.0.0.1:8008/api/auth/status",
         ),

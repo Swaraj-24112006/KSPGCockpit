@@ -66,7 +66,7 @@ call :launch_backend "Red Flag Quality Backend" 8003 "SFC-Final\Backend"
 call :launch_backend "Safety Desk Backend"      8004 "Safety\backend"
 call :launch_backend "Ford Traceability"        8005 "Ford\backend"
 call :launch_backend "NCM Quarantine Backend"   8007 "NCM\Backend"
-call :launch_backend "Daily MD Report Backend"  8008 "dailyMDreport5\backend"
+call :launch_backend "Daily MD Report Backend"  8008 "dailyMDreportnew\backend"
 call :launch_backend "5S Central Backend"       8009 "five-s\Backend"
 echo.
 

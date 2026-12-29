@@ -218,6 +218,8 @@ MODULE_ROLES_MAP = {
         'production_coordinator',
         'shift_supervisor',
         'team_leader',
+        'hr_team',
+        'procurement_team',
         'none',
     ],
     'ncm': ['ncm_coordinator', 'scanner', 'cft_member', 'qa', 'none'],
@@ -252,6 +254,8 @@ DAILY_MD_PLANT_WIDE_ROLES = frozenset({
     'plant_head',
     'operation_head',
     'production_planner',
+    'hr_team',
+    'procurement_team',
 })
 DAILY_MD_MF_SCOPED_ROLES = frozenset({
     'mf_manager',
@@ -527,6 +531,8 @@ class SuperAdminSummaryView(APIView):
                 'production_coordinator': UserModuleRole.objects.filter(module_code='daily_md', role_name='production_coordinator').count(),
                 'shift_supervisor': UserModuleRole.objects.filter(module_code='daily_md', role_name='shift_supervisor').count(),
                 'team_leader': UserModuleRole.objects.filter(module_code='daily_md', role_name='team_leader').count(),
+                'hr_team': UserModuleRole.objects.filter(module_code='daily_md', role_name='hr_team').count(),
+                'procurement_team': UserModuleRole.objects.filter(module_code='daily_md', role_name='procurement_team').count(),
             },
             'ncm': {
                 'ncm_coordinator': UserModuleRole.objects.filter(module_code='ncm', role_name='ncm_coordinator').count(),

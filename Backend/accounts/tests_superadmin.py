@@ -1184,7 +1184,7 @@ class Phase8RealShapedUsersProtectionTests(TestCase):
 
     def test_daily_md_expanded_roles_create_edit_and_assign(self):
         """
-        Verify exact 8 Daily MD Report RBAC roles + shift scoping:
+        Verify exact 10 Daily MD Report RBAC roles + shift scoping:
         - Listed in /rbac-metadata/
         - Assignable via Create, Edit (PATCH), and assign-module-role with shift scoping
         - Rejects deprecated/invalid roles and invalid shift values
@@ -1208,6 +1208,8 @@ class Phase8RealShapedUsersProtectionTests(TestCase):
             'production_coordinator',
             'shift_supervisor',
             'team_leader',
+            'hr_team',
+            'procurement_team',
             'none',
         ]
         self.assertEqual(dm_roles, expected_roles)
@@ -1229,7 +1231,7 @@ class Phase8RealShapedUsersProtectionTests(TestCase):
             )
             self.assertEqual(res_c.status_code, 201, res_c.content.decode())
             mod_roles = get_field(res_c.json()['data'], 'module_roles', 'moduleRoles')
-            expected_mf = 'ALL' if role_val in ('data_admin', 'plant_head', 'operation_head', 'production_planner') else 'MF2'
+            expected_mf = 'ALL' if role_val in ('data_admin', 'plant_head', 'operation_head', 'production_planner', 'hr_team', 'procurement_team') else 'MF2'
             expected_shift = 'B' if role_val in ('shift_supervisor', 'team_leader') else 'ALL'
             self.assertTrue(
                 any(

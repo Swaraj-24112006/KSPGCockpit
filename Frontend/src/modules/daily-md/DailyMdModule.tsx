@@ -110,7 +110,10 @@ export default function DailyMdModule({
     dailyMdRole === 'operation_head' ||
     dailyMdRole === 'superadmin'
       ? 'info'
-      : dailyMdRole === 'production_planner' || dailyMdRole === 'shift_supervisor'
+      : dailyMdRole === 'production_planner' ||
+          dailyMdRole === 'shift_supervisor' ||
+          dailyMdRole === 'hr_team' ||
+          dailyMdRole === 'procurement_team'
         ? 'warn'
         : 'ok';
   const showMfBadge =

@@ -31,6 +31,8 @@ export const DAILY_MD_PLANT_WIDE_ROLES = new Set([
   'plant_head',
   'operation_head',
   'production_planner',
+  'hr_team',
+  'procurement_team',
 ]);
 
 export const DAILY_MD_MF_SCOPED_ROLES = new Set([
@@ -46,67 +48,80 @@ export const DAILY_MD_SHIFT_SCOPED_ROLES = new Set([
 ]);
 
 export const DAILY_MD_TAB_DEFS: readonly DailyMdTabDef[] = [
-  { id: 'daily-exec', label: '1. Daily Executive Update' },
-  { id: 'exec2', label: '2. Executive Summary II' },
-  { id: 'parts', label: '3. Product Plan vs Actual' },
-  { id: '4m', label: '4. 4M & Escalation Register' },
-  { id: 'rmpm', label: '5. RMPM Monitoring', hasRmpmSubtabs: true },
-  { id: 'crm', label: '6. CRM Weekly Rollover' },
-  { id: 'manpower', label: '7. Manpower & Absenteeism' },
-  { id: 'missing-price', label: '8. Missing Price Exception' },
-  { id: 'daily-report', label: '9. Daily Report & Morning Plan' },
-  { id: 'shift-report', label: '10. Shift Plan vs Actual' },
-  { id: 'team-leader', label: '11. Team Leader Shift Entry' },
-  { id: 'workflow', label: '12. Approval & Escalation Hub' },
-  { id: 'users', label: '13. Users & Roles' },
-  { id: 'data-hub', label: '14. Data Entry & Uploads' },
+  { id: 'todo', label: 'To Do List' },
+  { id: 'daily-report', label: 'Daily Report & Morning Plan' },
+  { id: 'shift-report', label: 'Shift Plan vs Actual' },
+  { id: 'team-leader', label: 'Team Leader Shift Entry' },
+  { id: 'control-tower', label: 'Control Tower' },
+  { id: 'daily-exec', label: 'Daily Executive Update' },
+  { id: 'exec2', label: 'Executive Summary II' },
+  { id: 'parts', label: 'Product Plan vs Actual' },
+  { id: '4m', label: '4M & Escalation Register' },
+  { id: 'rmpm', label: 'RMPM Monitoring', hasRmpmSubtabs: true },
+  { id: 'crm', label: 'CRM Weekly Rollover' },
+  { id: 'inv-tower', label: 'Inventory Control Tower' },
+  { id: 'manpower-bio', label: 'Biometric Manpower' },
+  { id: 'mp-calc', label: 'Manpower Calc & OT ARF' },
+  { id: 'missing-price', label: 'Missing Price Exception' },
+  { id: 'users', label: 'Users & Roles' },
+  { id: 'data-hub', label: 'Data Entry & Uploads' },
 ];
 
 export const DAILY_MD_VIEW_ACCESS: Record<string, Record<string, ViewAccessLevel>> = {
   DATA_ADMIN: {
-    'daily-exec': 'W', exec2: 'W', parts: 'W', '4m': 'W', rmpm: 'W', crm: 'W',
-    manpower: 'W', 'missing-price': 'W', 'daily-report': 'W', 'shift-report': 'W',
-    'team-leader': 'W', workflow: 'W', users: 'W', 'data-hub': 'W',
+    'control-tower': 'R', 'daily-exec': 'W', exec2: 'W', parts: 'W', '4m': 'W', rmpm: 'W', crm: 'W', 'inv-tower': 'W',
+    'manpower-bio': 'W', 'mp-calc': 'W', 'missing-price': 'W', 'daily-report': 'W', 'shift-report': 'W',
+    'team-leader': 'W', todo: 'W', users: 'W', 'data-hub': 'W',
   },
   PRODUCTION_PLANNER: {
-    'daily-exec': 'R', exec2: 'R', parts: 'R', '4m': 'R', rmpm: 'R', crm: 'R',
-    manpower: 'R', 'missing-price': 'N', 'daily-report': 'R', 'shift-report': 'R',
-    'team-leader': 'R', workflow: 'N', users: 'N', 'data-hub': 'W',
+    'control-tower': 'R', 'daily-exec': 'R', exec2: 'R', parts: 'R', '4m': 'R', rmpm: 'R', crm: 'R', 'inv-tower': 'W',
+    'manpower-bio': 'N', 'mp-calc': 'N', 'missing-price': 'N', 'daily-report': 'R', 'shift-report': 'R',
+    'team-leader': 'R', todo: 'N', users: 'N', 'data-hub': 'W',
   },
   PRODUCTION_COORDINATOR: {
-    'daily-exec': 'R', exec2: 'R', parts: 'W', '4m': 'W', rmpm: 'R', crm: 'R',
-    manpower: 'W', 'missing-price': 'N', 'daily-report': 'W', 'shift-report': 'W',
-    'team-leader': 'W', workflow: 'R', users: 'N', 'data-hub': 'R',
+    'control-tower': 'R', 'daily-exec': 'R', exec2: 'R', parts: 'W', '4m': 'W', rmpm: 'R', crm: 'R', 'inv-tower': 'W',
+    'manpower-bio': 'W', 'mp-calc': 'N', 'missing-price': 'N', 'daily-report': 'W', 'shift-report': 'W',
+    'team-leader': 'W', todo: 'W', users: 'N', 'data-hub': 'R',
   },
   MF_MANAGER: {
-    'daily-exec': 'R', exec2: 'R', parts: 'W', '4m': 'W', rmpm: 'R', crm: 'R',
-    manpower: 'W', 'missing-price': 'N', 'daily-report': 'W', 'shift-report': 'W',
-    'team-leader': 'W', workflow: 'R', users: 'N', 'data-hub': 'R',
+    'control-tower': 'R', 'daily-exec': 'R', exec2: 'R', parts: 'W', '4m': 'W', rmpm: 'R', crm: 'R', 'inv-tower': 'W',
+    'manpower-bio': 'W', 'mp-calc': 'W', 'missing-price': 'N', 'daily-report': 'W', 'shift-report': 'W',
+    'team-leader': 'W', todo: 'W', users: 'N', 'data-hub': 'R',
   },
   PLANT_HEAD: {
-    'daily-exec': 'W', exec2: 'W', parts: 'W', '4m': 'W', rmpm: 'W', crm: 'W',
-    manpower: 'W', 'missing-price': 'W', 'daily-report': 'W', 'shift-report': 'W',
-    'team-leader': 'W', workflow: 'W', users: 'N', 'data-hub': 'W',
+    'control-tower': 'R', 'daily-exec': 'W', exec2: 'W', parts: 'W', '4m': 'W', rmpm: 'W', crm: 'W', 'inv-tower': 'W',
+    'manpower-bio': 'W', 'mp-calc': 'W', 'missing-price': 'W', 'daily-report': 'W', 'shift-report': 'W',
+    'team-leader': 'W', todo: 'R', users: 'N', 'data-hub': 'W',
   },
   OPERATION_HEAD: {
-    'daily-exec': 'R', exec2: 'R', parts: 'R', '4m': 'R', rmpm: 'R', crm: 'R',
-    manpower: 'R', 'missing-price': 'N', 'daily-report': 'R', 'shift-report': 'R',
-    'team-leader': 'N', workflow: 'R', users: 'N', 'data-hub': 'N',
+    'control-tower': 'R', 'daily-exec': 'R', exec2: 'R', parts: 'R', '4m': 'R', rmpm: 'R', crm: 'R', 'inv-tower': 'R',
+    'manpower-bio': 'N', 'mp-calc': 'N', 'missing-price': 'N', 'daily-report': 'R', 'shift-report': 'R',
+    'team-leader': 'N', todo: 'R', users: 'N', 'data-hub': 'N',
   },
   SHIFT_SUPERVISOR: {
-    'daily-exec': 'R', exec2: 'N', parts: 'W', '4m': 'W', rmpm: 'N', crm: 'N',
-    manpower: 'R', 'missing-price': 'N', 'daily-report': 'W', 'shift-report': 'R',
-    'team-leader': 'W', workflow: 'R', users: 'N', 'data-hub': 'N',
+    'control-tower': 'R', 'daily-exec': 'R', exec2: 'N', parts: 'W', '4m': 'W', rmpm: 'N', crm: 'N', 'inv-tower': 'N',
+    'manpower-bio': 'N', 'mp-calc': 'N', 'missing-price': 'N', 'daily-report': 'W', 'shift-report': 'R',
+    'team-leader': 'W', todo: 'W', users: 'N', 'data-hub': 'N',
   },
   TEAM_LEADER: {
-    'daily-exec': 'N', exec2: 'N', parts: 'N', '4m': 'N', rmpm: 'N', crm: 'N',
-    manpower: 'N', 'missing-price': 'N', 'daily-report': 'N', 'shift-report': 'N',
-    'team-leader': 'W', workflow: 'N', users: 'N', 'data-hub': 'N',
+    'control-tower': 'N', 'daily-exec': 'N', exec2: 'N', parts: 'N', '4m': 'N', rmpm: 'N', crm: 'N', 'inv-tower': 'N',
+    'manpower-bio': 'N', 'mp-calc': 'N', 'missing-price': 'N', 'daily-report': 'N', 'shift-report': 'N',
+    'team-leader': 'W', todo: 'N', users: 'N', 'data-hub': 'N',
+  },
+  HR_TEAM: {
+    'control-tower': 'N', 'daily-exec': 'N', exec2: 'N', parts: 'N', '4m': 'N', rmpm: 'N', crm: 'N', 'inv-tower': 'N',
+    'manpower-bio': 'W', 'mp-calc': 'N', 'missing-price': 'N', 'daily-report': 'N', 'shift-report': 'N',
+    'team-leader': 'N', todo: 'N', users: 'N', 'data-hub': 'W',
+  },
+  PROCUREMENT_TEAM: {
+    'control-tower': 'N', 'daily-exec': 'N', exec2: 'N', parts: 'N', '4m': 'N', rmpm: 'W', crm: 'N', 'inv-tower': 'W',
+    'manpower-bio': 'N', 'mp-calc': 'N', 'missing-price': 'N', 'daily-report': 'N', 'shift-report': 'N',
+    'team-leader': 'N', todo: 'N', users: 'N', 'data-hub': 'W',
   },
   EXECUTIVE_VIEWER: {
-    'daily-exec': 'R', exec2: 'R', parts: 'R', '4m': 'R', rmpm: 'R', crm: 'R',
-    manpower: 'R', 'missing-price': 'N', 'daily-report': 'R', 'shift-report': 'R',
-    'team-leader': 'N', workflow: 'R', users: 'N', 'data-hub': 'N',
+    'control-tower': 'R', 'daily-exec': 'R', exec2: 'R', parts: 'R', '4m': 'R', rmpm: 'R', crm: 'R', 'inv-tower': 'R',
+    'manpower-bio': 'N', 'mp-calc': 'N', 'missing-price': 'N', 'daily-report': 'R', 'shift-report': 'R',
+    'team-leader': 'N', todo: 'R', users: 'N', 'data-hub': 'N',
   },
 };
 
@@ -119,7 +134,7 @@ export const DAILY_MD_ACTION_ROLES: Record<string, string[]> = {
   A6: ['DATA_ADMIN', 'PRODUCTION_COORDINATOR', 'MF_MANAGER', 'PLANT_HEAD'],
   A7: ['DATA_ADMIN', 'PLANT_HEAD'],
   A8: ['DATA_ADMIN', 'PLANT_HEAD'],
-  A9: ['DATA_ADMIN', 'PRODUCTION_COORDINATOR', 'MF_MANAGER', 'PLANT_HEAD'],
+  A9: ['DATA_ADMIN', 'PRODUCTION_COORDINATOR', 'MF_MANAGER', 'PLANT_HEAD', 'HR_TEAM'],
   A10: ['DATA_ADMIN'],
 };
 
@@ -136,6 +151,8 @@ const MIS_COCKPIT_ALIAS: Record<string, string> = {
   mf_manager: 'MF_MANAGER',
   shift_supervisor: 'SHIFT_SUPERVISOR',
   team_leader: 'TEAM_LEADER',
+  hr_team: 'HR_TEAM',
+  procurement_team: 'PROCUREMENT_TEAM',
   operator: 'OPERATION_HEAD',
   executive_viewer: 'EXECUTIVE_VIEWER',
 };

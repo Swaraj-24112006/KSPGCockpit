@@ -35,6 +35,8 @@ export function resolveAllowedRolesForModule(rbacMetadata: RbacMetadata | null, 
       'production_coordinator',
       'shift_supervisor',
       'team_leader',
+      'hr_team',
+      'procurement_team',
       'none',
     ];
   }
@@ -124,7 +126,7 @@ export function getRoleBadgeTone(moduleCode: string, roleName: string): BadgeTon
   if (moduleCode === 'daily_md') {
     const nr = normalizeDailyMdRole(roleName);
     if (nr === 'data_admin' || nr === 'plant_head' || nr === 'operation_head') return 'info';
-    if (nr === 'production_planner' || nr === 'shift_supervisor') return 'warn';
+    if (nr === 'production_planner' || nr === 'shift_supervisor' || nr === 'hr_team' || nr === 'procurement_team') return 'warn';
     if (nr === 'mf_manager' || nr === 'production_coordinator' || nr === 'team_leader') return 'ok';
     return 'neutral';
   }

@@ -69,7 +69,7 @@ graph TD
 | **Ford FG Traceability** | `Ford/backend/` | `8005` | Direct `http://localhost:8005/api/v1` (`VITE_TRACEABILITY_API_URL`) | Active |
 | *Legacy Daily MD Standalone* | *(Deprecated)* | `8006` | *(Reserved — do not allocate without explicit instruction)* | Deprecated |
 | **NCM Quarantine Control** | `NCM/Backend/` | `8007` | `/api/v1/ncm` (`VITE_NCM_API_URL`) | Active |
-| **Daily MD Report & Executive MIS** | `dailyMDreport5/backend/` | `8008` | `/api/daily-md` (`VITE_DAILY_MD_API_URL`) | Active |
+| **Daily MD Report & Executive MIS** | `dailyMDreportnew/backend/` | `8008` | `/api/daily-md` (`VITE_DAILY_MD_API_URL`) | Active |
 | **5S Central Auditing & CAPA** | `five-s/Backend/` | `8009` | `/api/v1/five-s` (`VITE_FIVE_S_API_URL`) | Active |
 | **Next New Module(s)** | `<Project>/backend/` | **`{{BACKEND_PORT}}` (`8010+` ONLY as assigned by user)** | `/api/<route_slug>` or `/api/v1/<route_slug>` | User-Assigned Only |
 | **MinIO S3 Storage** | `MINIO_EXE` (`9000` / `9001`) | `9000` (API) / `9001` (Console) | `/kaizenimages`, bucket-mapped via IIS | Active |
@@ -123,7 +123,7 @@ Users authenticate **once** on KSPG Cockpit (`/login` -> Core `Backend/` on `800
 ```
 
 #### 1.3 Microservice Authorization Rules (Fail-Closed)
-1. **Verify JWT Bearer tokens directly (`HS256`):** Standard DRF microservices use `rest_framework_simplejwt.authentication.JWTAuthentication`; custom Django JSON backends (like `dailyMDreport5/backend/executive_mis/auth_service.py`) verify the Bearer token with `PyJWT` using `COCKPIT_JWT_SECRET` / `SECRET_KEY`, reject `"token_type": "refresh"`, sync a local user/scope projection if needed, and **fail closed (`401`)** when unauthenticated.
+1. **Verify JWT Bearer tokens directly (`HS256`):** Standard DRF microservices use `rest_framework_simplejwt.authentication.JWTAuthentication`; custom Django JSON backends (like `dailyMDreportnew/backend/executive_mis/auth_service.py`) verify the Bearer token with `PyJWT` using `COCKPIT_JWT_SECRET` / `SECRET_KEY`, reject `"token_type": "refresh"`, sync a local user/scope projection if needed, and **fail closed (`401`)** when unauthenticated.
 2. **Never create cross-DB SQL ForeignKeys** to `Backend`'s `CustomUser`. Store `user_id` integer or `username` string references locally.
 3. **Server-side RBAC enforcement (`401` / `403`):** Always resolve role, factory (`MF1`/`MF2`/`MF3`/`M/C`/`ALL`), and shift (`A`/`B`/`C`/`ALL`) from server-verified identity/JWT claims — never trust role or scope fields sent in request bodies/query params.
 4. **SuperAdmin & Cockpit RBAC Integration (when introducing new module roles):**
@@ -143,11 +143,11 @@ Every layer below **MUST** route explicitly to `127.0.0.1:{{BACKEND_PORT}}` and 
 #### 2.1 URL Prefix & Trailing-Slash Alignment
 Match your proxy rewrite rule to how your microservice `urls.py` mounts endpoints:
 - **Subpath style (e.g. NCM `/api/v1/ncm/...`, Checklist `/api/v1/checklist/...`):** keep the prefix intact (`http://127.0.0.1:{{BACKEND_PORT}}/api/v1/<slug>/{R:1}`), no Vite `rewrite` needed unless stripping prefix.
-- **Root `/api/...` style (e.g. Daily MD `dailyMDreport5/backend`, MPS `/api/mps` -> `/api`):** strip `/api/<route_slug>` down to `/api`:
+- **Root `/api/...` style (e.g. Daily MD `dailyMDreportnew/backend`, MPS `/api/mps` -> `/api`):** strip `/api/<route_slug>` down to `/api`:
   - Vite: `rewrite: (p) => p.replace(/^\/api\/<route_slug>/, '/api')`
   - Express proxy: `pathRewrite: { '^/api/<route_slug>': '/api' }`
   - IIS ARR: `<match url="^api/<route_slug>(?:/(.*))?$" />` -> `url="http://127.0.0.1:{{BACKEND_PORT}}/api/{R:1}"`
-  - Note whether your Django `urls.py` expects trailing slashes (DRF `DefaultRouter`) or no trailing slashes (`dailyMDreport5`).
+  - Note whether your Django `urls.py` expects trailing slashes (DRF `DefaultRouter`) or no trailing slashes (`dailyMDreportnew`).
 
 #### 2.2 Required Files Across the 4 Routing Layers
 1. **Frontend Env Files:**

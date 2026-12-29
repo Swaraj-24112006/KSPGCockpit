@@ -194,6 +194,8 @@ class UserModuleRole(models.Model):
         ('plant_head', 'Plant Head'),
         ('operation_head', 'Operation Head'),
         ('data_admin', 'Data Admin'),
+        ('hr_team', 'HR Team Member'),
+        ('procurement_team', 'Purchase & Procurement Team'),
         ('medical_officer', 'Medical Officer (OHC)'),
         ('ncm_coordinator', 'NCM Coordinator'),
         ('scanner', 'Scanner'),

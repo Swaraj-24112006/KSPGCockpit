@@ -826,6 +826,8 @@ export type DailyMdRole =
   | 'production_coordinator'
   | 'shift_supervisor'
   | 'team_leader'
+  | 'hr_team'
+  | 'procurement_team'
   | 'none';
 
 export interface DailyMdRoleDefinition {
@@ -840,7 +842,7 @@ export const DAILY_MD_ROLE_DEFINITIONS: DailyMdRoleDefinition[] = [
     id: 'data_admin',
     label: 'Data Admin',
     shortLabel: 'Data Admin',
-    description: 'Plant-wide (ALL MFs, ALL Shifts) — Full governance across all 12 views, Data Hub, workflow approvals, exports, and users.',
+    description: 'Plant-wide (ALL MFs, ALL Shifts) — Full governance across all 17 views, Data Hub, workflow approvals, exports, and users.',
   },
   {
     id: 'plant_head',
@@ -852,37 +854,49 @@ export const DAILY_MD_ROLE_DEFINITIONS: DailyMdRoleDefinition[] = [
     id: 'operation_head',
     label: 'Operation Head',
     shortLabel: 'Operation Head',
-    description: 'Plant-wide (ALL MFs, ALL Shifts) — Read-only oversight across operational KPIs, RMPM, CRM, Manpower, and Workflow Hub.',
+    description: 'Plant-wide (ALL MFs, ALL Shifts) — Read-only oversight across operational KPIs, Control Tower, RMPM, CRM, and Inventory.',
   },
   {
     id: 'production_planner',
     label: 'Production Planner',
     shortLabel: 'Planner',
-    description: 'Plant-wide (ALL MFs, ALL Shifts) — Data Hub scheduling, monthly DBs, production plan maintenance, and CRM rollover runs.',
+    description: 'Plant-wide (ALL MFs, ALL Shifts) — Data Hub scheduling, monthly DBs, Inventory Control Tower, and CRM rollover runs.',
   },
   {
     id: 'mf_manager',
     label: 'Mini Factory Manager',
     shortLabel: 'MF Manager',
-    description: 'Assigned Mini Factory only — Manage 4M issues, manpower actions, shift entry, and read-only workflow/Data Hub oversight.',
+    description: 'Assigned Mini Factory only — Manage 4M/To Do, Manpower Calc & OT ARF, shift entry, Inventory Tower, and Data Hub params.',
   },
   {
     id: 'production_coordinator',
     label: 'Production Coordinator',
     shortLabel: 'Prod. Coordinator',
-    description: 'Assigned Mini Factory only — Manage 4M issues, shift entry, manpower actions, and own-MF attendance uploads.',
+    description: 'Assigned Mini Factory only — Manage 4M/To Do, Biometric Manpower follow-up, shift entry, Inventory Tower, and Data Hub.',
   },
   {
     id: 'shift_supervisor',
     label: 'Shift Supervisor',
     shortLabel: 'Shift Supervisor',
-    description: 'Plant-wide MFs, assigned Shift (A/B/C) — Submit shift production entries, log/edit 4M issues, and view shift-scoped KPIs.',
+    description: 'Assigned MF(s) & Shift (A/B/C/All) — Verify shift production entries, log/edit 4M To Do issues, and view shift KPIs.',
   },
   {
     id: 'team_leader',
     label: 'Team Leader',
     shortLabel: 'Team Leader',
-    description: 'Assigned Mini Factory and Shift (A/B/C) only — Submit shift production entries and log/edit shift 4M issues.',
+    description: 'Assigned Mini Factory and Shift (A/B/C/All) only — Submit shift production entries and log/edit shift 4M issues.',
+  },
+  {
+    id: 'hr_team',
+    label: 'HR Team Member',
+    shortLabel: 'HR Team',
+    description: 'Plant-wide — Manage Biometric Manpower attendance, HR follow-ups, and upload biometric attendance files in Data Hub.',
+  },
+  {
+    id: 'procurement_team',
+    label: 'Purchase & Procurement Team',
+    shortLabel: 'Procurement',
+    description: 'Plant-wide — Manage RMPM Monitoring, Inventory Control Tower escalations, and upload RMPM / RM / BOM / Open PO datasets.',
   },
 ];
 
@@ -902,6 +916,8 @@ const DAILY_MD_VALID_ROLES = new Set<DailyMdRole>([
   'production_coordinator',
   'shift_supervisor',
   'team_leader',
+  'hr_team',
+  'procurement_team',
   'none',
 ]);
 
