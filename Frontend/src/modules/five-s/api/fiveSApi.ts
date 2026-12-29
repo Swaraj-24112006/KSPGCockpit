@@ -53,7 +53,12 @@ export const fiveSApi = {
       method: 'POST',
       body: JSON.stringify(body),
     }),
-  updateQuestion: (id: number, body: Partial<ChecklistQuestion>) =>
+  updateQuestion: (
+    id: number,
+    body: Partial<Omit<ChecklistQuestion, 'options'>> & {
+      options?: Array<{ score: number; label: string }>;
+    }
+  ) =>
     apiJson<ChecklistQuestion>(`/checklist/${id}/`, {
       method: 'PATCH',
       body: JSON.stringify(body),

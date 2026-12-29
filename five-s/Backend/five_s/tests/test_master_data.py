@@ -339,3 +339,97 @@ class MasterDataAndChecklistTests(APITestCase):
         self.assertEqual(resolve_people(mf1, None, 'A').team_leader.username, 'tl_mf1_a_only')
         self.assertEqual(resolve_people(mf1, None, 'B').team_leader.username, 'tl_mf1')
         self.assertEqual(resolve_people(mf1, None, 'C').team_leader.username, 'tl_mf1')
+
+    def test_coordinator_can_edit_question_options_and_override_options_only(self):
+        call_command('seed_five_s')
+        q1 = ChecklistQuestion.objects.get(code='Q1', zone__isnull=True)
+        updated_options = [
+            {'score': 1, 'label': 'Critical missing shadow board'},
+            {'score': 2, 'label': 'Major tools missing'},
+            {'score': 3, 'label': 'Minor label wear'},
+            {'score': 4, 'label': 'All tools stored properly'},
+            {'score': 5, 'label': 'Visual shadow board spotless'},
+        ]
+
+        # Non-coordinator cannot update options
+        auditor_token = make_jwt(role='auditor', mfs=['ALL'], shifts=['ALL'])
+        self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {auditor_token}')
+        res_forbidden = self.client.patch(
+            f'/api/v1/five-s/checklist/{q1.id}/',
+            {'options': updated_options},
+            format='json',
+        )
+        self.assertEqual(res_forbidden.status_code, 403)
+
+        # Coordinator updates options only on Global Q1 and gets fresh options in PATCH response
+        coord_token = make_jwt(role='coordinator', mfs=['ALL'], shifts=['ALL'])
+        self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {coord_token}')
+        res_patch = self.client.patch(
+            f'/api/v1/five-s/checklist/{q1.id}/',
+            {'options': updated_options},
+            format='json',
+        )
+        self.assertEqual(res_patch.status_code, 200, res_patch.content)
+        self.assertEqual(
+            [o['label'] for o in res_patch.json()['options']],
+            [o['label'] for o in updated_options],
+        )
+
+        # Blank or incomplete options are rejected with 400
+        bad_blank = [
+            {'score': 1, 'label': '   '},
+            {'score': 2, 'label': 'Two'},
+            {'score': 3, 'label': 'Three'},
+            {'score': 4, 'label': 'Four'},
+            {'score': 5, 'label': 'Five'},
+        ]
+        self.assertEqual(
+            self.client.patch(
+                f'/api/v1/five-s/checklist/{q1.id}/',
+                {'options': bad_blank},
+                format='json',
+            ).status_code,
+            400,
+        )
+        self.assertEqual(
+            self.client.patch(
+                f'/api/v1/five-s/checklist/{q1.id}/',
+                {'options': updated_options[:4]},
+                format='json',
+            ).status_code,
+            400,
+        )
+
+        # Zone override changing only options while keeping same question wording
+        mf2_options = [
+            {'score': 1, 'label': 'MF2 Actuator bench disorganized'},
+            {'score': 2, 'label': 'MF2 Minor fixtures misplaced'},
+            {'score': 3, 'label': 'MF2 Labels partially legible'},
+            {'score': 4, 'label': 'MF2 Clean within zone marks'},
+            {'score': 5, 'label': 'MF2 Golden standard actuator cell'},
+        ]
+        res_override = self.client.post(
+            '/api/v1/five-s/checklist/',
+            {
+                'code': q1.code,
+                'pillar': q1.pillar,
+                'text': q1.text,
+                'order': q1.order,
+                'active': q1.active,
+                'zone': 'MF2',
+                'options': mf2_options,
+            },
+            format='json',
+        )
+        self.assertEqual(res_override.status_code, 201, res_override.content)
+
+        mf2_list = self.client.get('/api/v1/five-s/checklist/?zone=MF2').json()
+        mf1_list = self.client.get('/api/v1/five-s/checklist/?zone=MF1').json()
+        self.assertEqual(
+            [o['label'] for o in mf2_list[0]['options']],
+            [o['label'] for o in mf2_options],
+        )
+        self.assertEqual(
+            [o['label'] for o in mf1_list[0]['options']],
+            [o['label'] for o in updated_options],
+        )

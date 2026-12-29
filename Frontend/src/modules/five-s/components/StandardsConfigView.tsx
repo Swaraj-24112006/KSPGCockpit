@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from 'react';
-import { Eye, Save, ShieldCheck } from 'lucide-react';
-import { Badge, Button, Card, Textarea } from '../../../ui';
+import { Eye, RotateCcw, Save, ShieldCheck } from 'lucide-react';
+import { Badge, Button, Card, Field, Input, Textarea } from '../../../ui';
 import { ApiError } from '../api/client';
 import { fiveSApi } from '../api/fiveSApi';
 import type {
   AssignmentCoverageSummary,
+  ChecklistOption,
   ChecklistQuestion,
   CockpitFiveSUser,
   ShiftAssignmentItem,
@@ -22,6 +23,18 @@ interface StandardsConfigViewProps {
   onInspectPhoto: (opts: { src?: string; title: string; subtitle?: string }) => void;
 }
 
+function sortOptionsByScore(options: ChecklistOption[]): ChecklistOption[] {
+  return [...options].sort((a, b) => a.score - b.score);
+}
+
+function buildOptionDraftMap(options: ChecklistOption[]): Record<number, string> {
+  const map: Record<number, string> = {};
+  for (const opt of sortOptionsByScore(options)) {
+    map[opt.score] = opt.label;
+  }
+  return map;
+}
+
 export const StandardsConfigView: React.FC<StandardsConfigViewProps> = ({
   user,
   zones,
@@ -35,6 +48,8 @@ export const StandardsConfigView: React.FC<StandardsConfigViewProps> = ({
   const [coverage, setCoverage] = useState<AssignmentCoverageSummary | null>(null);
   const [cockpitUsers, setCockpitUsers] = useState<CockpitFiveSUser[]>([]);
   const [editingText, setEditingText] = useState<Record<number, string>>({});
+  const [editingOptions, setEditingOptions] = useState<Record<number, Record<number, string>>>({});
+  const [savingId, setSavingId] = useState<number | null>(null);
 
   const loadConfig = async () => {
     try {
@@ -48,9 +63,14 @@ export const StandardsConfigView: React.FC<StandardsConfigViewProps> = ({
       setAssignments(aRes);
       setCoverage(covRes);
       setCockpitUsers(dirRes);
-      const map: Record<number, string> = {};
-      for (const q of qRes) map[q.id] = q.text;
-      setEditingText(map);
+      const textMap: Record<number, string> = {};
+      const optionMap: Record<number, Record<number, string>> = {};
+      for (const q of qRes) {
+        textMap[q.id] = q.text;
+        optionMap[q.id] = buildOptionDraftMap(q.options);
+      }
+      setEditingText(textMap);
+      setEditingOptions(optionMap);
     } catch (err) {
       onNotify(err instanceof ApiError ? err.message : 'Unable to load configuration.', 'danger');
     }
@@ -60,16 +80,58 @@ export const StandardsConfigView: React.FC<StandardsConfigViewProps> = ({
     void loadConfig();
   }, [selectedZone]);
 
+  const isQuestionDirty = (q: ChecklistQuestion): boolean => {
+    const draftText = (editingText[q.id] ?? q.text).trim();
+    if (draftText !== q.text.trim()) return true;
+    const draftOpts = editingOptions[q.id];
+    if (!draftOpts) return false;
+    return sortOptionsByScore(q.options).some(
+      (opt) => (draftOpts[opt.score] ?? opt.label).trim() !== opt.label.trim()
+    );
+  };
+
+  const handleResetQuestion = (q: ChecklistQuestion) => {
+    setEditingText((prev) => ({ ...prev, [q.id]: q.text }));
+    setEditingOptions((prev) => ({ ...prev, [q.id]: buildOptionDraftMap(q.options) }));
+  };
+
   const handleSaveQuestion = async (q: ChecklistQuestion) => {
     const nextText = (editingText[q.id] ?? q.text).trim();
     if (nextText.length < 3) {
-      onNotify('Question text must be at least 3 characters.', 'danger');
+      onNotify('Question text must be at least 3 characters. Enter a longer question.', 'danger');
       return;
     }
+
+    const sortedOpts = sortOptionsByScore(q.options);
+    const optDraft = editingOptions[q.id] ?? {};
+    const nextOptions = sortedOpts.map((opt) => ({
+      score: opt.score,
+      label: (optDraft[opt.score] ?? opt.label).trim(),
+    }));
+    const blankOpt = nextOptions.find((opt) => opt.label.length === 0);
+    if (blankOpt) {
+      onNotify(
+        `Option label for score ${blankOpt.score} on ${q.code} cannot be blank. Enter a scoring description.`,
+        'danger'
+      );
+      return;
+    }
+    if (nextOptions.length !== 5) {
+      onNotify(`${q.code} must have all 5 scoring options (1 to 5).`, 'danger');
+      return;
+    }
+
+    const textChanged = nextText !== q.text.trim();
+    const optionsChanged = sortedOpts.some((opt, idx) => nextOptions[idx]?.label !== opt.label.trim());
+
+    setSavingId(q.id);
     try {
       if (selectedZone !== 'GLOBAL' && q.zone === null) {
-        if (nextText === q.text.trim()) {
-          onNotify(`Edit ${q.code} wording to create a ${selectedZone}-specific override.`, 'danger');
+        if (!textChanged && !optionsChanged) {
+          onNotify(
+            `Edit ${q.code} wording or options to create a ${selectedZone}-specific override.`,
+            'danger'
+          );
           return;
         }
         await fiveSApi.createQuestion({
@@ -79,16 +141,21 @@ export const StandardsConfigView: React.FC<StandardsConfigViewProps> = ({
           order: q.order,
           active: q.active,
           zone: selectedZone,
-          options: q.options.map((o) => ({ score: o.score, label: o.label })),
+          options: nextOptions,
         });
         onNotify(`Created ${selectedZone} override for ${q.code}.`, 'ok');
       } else {
-        await fiveSApi.updateQuestion(q.id, { text: nextText });
+        await fiveSApi.updateQuestion(q.id, {
+          text: nextText,
+          options: nextOptions,
+        });
         onNotify(`Saved ${q.code}${q.zone ? ` (${q.zone})` : ' (Global)'}.`, 'ok');
       }
       await loadConfig();
     } catch (err) {
       onNotify(err instanceof ApiError ? err.message : 'Unable to save question.', 'danger');
+    } finally {
+      setSavingId(null);
     }
   };
 
@@ -166,42 +233,126 @@ export const StandardsConfigView: React.FC<StandardsConfigViewProps> = ({
             ))}
           </div>
         </div>
-        <div className="p-3 space-y-2.5">
-          {questions.map((q) => (
-            <div key={q.id} className="p-3 rounded-md border border-line bg-surface space-y-2">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <span className="text-xs font-semibold text-ink">
-                    {q.code} · {q.pillar.replace(/_/g, ' ')}
-                  </span>
-                  <Badge tone={q.zone ? 'info' : 'neutral'}>
-                    {q.zone ? `${q.zone} override` : 'Global default'}
-                  </Badge>
+        <div className="p-3 space-y-3">
+          {questions.map((q) => {
+            const sortedOptions = sortOptionsByScore(q.options);
+            const draftText = editingText[q.id] ?? q.text;
+            const trimmedLen = draftText.trim().length;
+            const textError =
+              trimmedLen === 0
+                ? 'Question text cannot be blank. Enter at least 3 characters.'
+                : trimmedLen < 3
+                  ? 'Question text must be at least 3 characters.'
+                  : undefined;
+            const dirty = isQuestionDirty(q);
+
+            return (
+              <div key={q.id} className="p-3 rounded-md border border-line bg-surface space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs font-semibold text-ink">
+                      {q.code} · {q.pillar.replace(/_/g, ' ')}
+                    </span>
+                    <Badge tone={q.zone ? 'info' : 'neutral'}>
+                      {q.zone ? `${q.zone} override` : 'Global default'}
+                    </Badge>
+                  </div>
+                  {isCoordinator && (
+                    <div className="flex items-center gap-2">
+                      {dirty && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="secondary"
+                          icon={RotateCcw}
+                          disabled={savingId === q.id}
+                          onClick={() => handleResetQuestion(q)}
+                        >
+                          Reset
+                        </Button>
+                      )}
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="primary"
+                        icon={Save}
+                        loading={savingId === q.id}
+                        disabled={savingId !== null && savingId !== q.id}
+                        onClick={() => handleSaveQuestion(q)}
+                      >
+                        {selectedZone !== 'GLOBAL' && q.zone === null
+                          ? `Override for ${selectedZone}`
+                          : 'Save changes'}
+                      </Button>
+                    </div>
+                  )}
                 </div>
-                {isCoordinator && (
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="primary"
-                    icon={Save}
-                    onClick={() => handleSaveQuestion(q)}
-                  >
-                    {selectedZone !== 'GLOBAL' && q.zone === null ? `Override for ${selectedZone}` : 'Save'}
-                  </Button>
+
+                {isCoordinator ? (
+                  <Field label="Question text" error={textError}>
+                    <Textarea
+                      rows={2}
+                      value={draftText}
+                      onChange={(e) => setEditingText((prev) => ({ ...prev, [q.id]: e.target.value }))}
+                      className="min-h-0"
+                    />
+                  </Field>
+                ) : (
+                  <div className="text-sm text-ink">{q.text}</div>
                 )}
+
+                <div className="space-y-1.5">
+                  <div className="text-xs font-medium text-ink-muted">Scoring options (1 to 5)</div>
+                  <div className="space-y-1.5">
+                    {sortedOptions.map((opt) => {
+                      const optValue = editingOptions[q.id]?.[opt.score] ?? opt.label;
+                      const isBlankOpt = optValue.trim().length === 0;
+                      const tone = opt.score >= 4 ? 'ok' : opt.score === 3 ? 'warn' : 'danger';
+                      const inputId = `q-${q.id}-opt-${opt.score}`;
+
+                      return (
+                        <div key={opt.score} className="space-y-1">
+                          <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+                            <label htmlFor={inputId} className="shrink-0">
+                              <Badge tone={tone} className="w-20 justify-center">
+                                Score {opt.score}
+                              </Badge>
+                            </label>
+                            {isCoordinator ? (
+                              <Input
+                                id={inputId}
+                                type="text"
+                                value={optValue}
+                                aria-invalid={isBlankOpt || undefined}
+                                onChange={(e) =>
+                                  setEditingOptions((prev) => ({
+                                    ...prev,
+                                    [q.id]: {
+                                      ...(prev[q.id] || {}),
+                                      [opt.score]: e.target.value,
+                                    },
+                                  }))
+                                }
+                                placeholder={`Enter label for score ${opt.score}...`}
+                                className={isBlankOpt ? 'border-danger' : undefined}
+                              />
+                            ) : (
+                              <span className="text-xs text-ink">{opt.label}</span>
+                            )}
+                          </div>
+                          {isCoordinator && isBlankOpt && (
+                            <p className="text-xs text-danger-ink sm:pl-22">
+                              Option {opt.score} cannot be blank. Enter a scoring description.
+                            </p>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
               </div>
-              {isCoordinator ? (
-                <Textarea
-                  rows={2}
-                  value={editingText[q.id] ?? q.text}
-                  onChange={(e) => setEditingText((prev) => ({ ...prev, [q.id]: e.target.value }))}
-                  className="min-h-0"
-                />
-              ) : (
-                <div className="text-xs text-ink">{q.text}</div>
-              )}
-            </div>
-          ))}
+            );
+          })}
         </div>
       </Card>
 

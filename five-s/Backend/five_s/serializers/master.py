@@ -193,13 +193,25 @@ class ChecklistQuestionSerializer(serializers.ModelSerializer):
             mutable['zone'] = normalize_factory_code(mutable['zone'])
         return super().to_internal_value(mutable)
 
+    def validate_text(self, value):
+        cleaned = str(value or '').strip()
+        if len(cleaned) < 3:
+            raise serializers.ValidationError('Question text must be at least 3 characters.')
+        return cleaned
+
     def validate_options(self, options):
         if len(options) != 5:
             raise serializers.ValidationError('Exactly 5 options (scores 1 to 5) are required.')
         scores = sorted(opt['score'] for opt in options)
         if scores != [1, 2, 3, 4, 5]:
             raise serializers.ValidationError('Options must cover exact scores 1, 2, 3, 4, and 5.')
-        return options
+        cleaned = []
+        for opt in options:
+            label = str(opt.get('label', '') or '').strip()
+            if not label:
+                raise serializers.ValidationError(f"Option label for score {opt['score']} cannot be blank.")
+            cleaned.append({'score': opt['score'], 'label': label})
+        return cleaned
 
     @transaction.atomic
     def create(self, validated_data):
@@ -222,4 +234,6 @@ class ChecklistQuestionSerializer(serializers.ModelSerializer):
                     score=opt['score'],
                     defaults={'label': opt['label']},
                 )
+            if hasattr(instance, '_prefetched_objects_cache'):
+                instance._prefetched_objects_cache.clear()
         return instance
