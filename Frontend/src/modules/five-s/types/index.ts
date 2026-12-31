@@ -413,3 +413,82 @@ export interface LeaderboardData {
     composite_score: number | null;
   }>;
 }
+
+export type AnalyticsWeekKey = 'W1' | 'W2' | 'W3' | 'W4' | 'W5';
+
+export interface AnalyticsTargetThresholds {
+  zero_pct: number;
+  hundred_pct: number;
+  two_hundred_pct: number;
+}
+
+export interface AnalyticsSubLineWeeklyItem {
+  zone: ZoneCode;
+  zone_name: string;
+  code: string;
+  name: string;
+  weeks: Record<AnalyticsWeekKey, number | null>;
+  month_avg: number | null;
+  audit_count: number;
+}
+
+export interface AnalyticsMonthMeta {
+  month: number;
+  key: string;
+  label: string;
+}
+
+export interface AnalyticsZoneMonthlyItem {
+  zone: ZoneCode;
+  short_name: string;
+  name: string;
+  months: Record<string, number | null>;
+  year_avg: number | null;
+}
+
+export interface AnalyticsCheckpointQuestionMeta {
+  code: string;
+  pillar: string;
+  order: number;
+  text: string;
+}
+
+export interface AnalyticsCheckpointScoreItem {
+  code: string;
+  pct: number | null;
+  count: number;
+}
+
+export interface DashboardAnalyticsData {
+  month: string;
+  year: number;
+  shift: string;
+  zone: string;
+  audit_type: string;
+  targets: {
+    sub_line: AnalyticsTargetThresholds;
+    zone: AnalyticsTargetThresholds;
+  };
+  weekly: {
+    weeks: AnalyticsWeekKey[];
+    sub_lines: AnalyticsSubLineWeeklyItem[];
+    plant: {
+      weeks: Record<AnalyticsWeekKey, number | null>;
+      month_avg: number | null;
+    };
+  };
+  monthly: {
+    year: number;
+    months: AnalyticsMonthMeta[];
+    zones: AnalyticsZoneMonthlyItem[];
+    plant: {
+      months: Record<string, number | null>;
+      year_avg: number | null;
+    };
+  };
+  checkpoints: {
+    questions: AnalyticsCheckpointQuestionMeta[];
+    month: AnalyticsCheckpointScoreItem[];
+    weeks: Record<AnalyticsWeekKey, AnalyticsCheckpointScoreItem[]>;
+  };
+}

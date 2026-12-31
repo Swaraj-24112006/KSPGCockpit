@@ -281,6 +281,8 @@ export default function FiveSModule() {
         <CommandDashboard
           role={user.five_s_role}
           dashboard={dashboard}
+          zones={zones}
+          shiftFilter={shiftFilter}
           audits={audits}
           tickets={tickets}
           chartView={chartView}

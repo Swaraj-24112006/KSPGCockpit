@@ -2,7 +2,15 @@ import React, { useMemo } from 'react';
 import { Camera, ClipboardCheck, Clock, Eye, ShieldAlert } from 'lucide-react';
 import type { FiveSRole } from '../../../lib/rbac';
 import { Badge, Banner, Button, Card, Stat, Table, TableEmpty, Td, Th, Tr } from '../../../ui';
-import type { AuditRecordItem, CapaTicketItem, DashboardSummary, ZoneCode } from '../types';
+import type {
+  AuditRecordItem,
+  CapaTicketItem,
+  DashboardSummary,
+  ShiftCode,
+  ZoneCode,
+  ZoneItem,
+} from '../types';
+import { FiveSScoreAnalyticsCard } from './analytics/FiveSScoreAnalyticsCard';
 import { AuthenticatedPhoto } from './AuthenticatedPhoto';
 import { MinifactoryHeatMap } from './MinifactoryHeatMap';
 import { type AnalyticsChartView, PlantVisualAnalytics } from './PlantVisualAnalytics';
@@ -11,6 +19,8 @@ import { StatusBadge } from './StatusBadge';
 interface CommandDashboardProps {
   role: FiveSRole | '';
   dashboard: DashboardSummary;
+  zones: ZoneItem[];
+  shiftFilter: ShiftCode | 'ALL';
   audits: AuditRecordItem[];
   tickets: CapaTicketItem[];
   chartView: AnalyticsChartView;
@@ -27,6 +37,8 @@ interface CommandDashboardProps {
 export const CommandDashboard: React.FC<CommandDashboardProps> = ({
   role,
   dashboard,
+  zones,
+  shiftFilter,
   audits,
   tickets,
   chartView,
@@ -214,6 +226,8 @@ export const CommandDashboard: React.FC<CommandDashboardProps> = ({
           </tbody>
         </Table>
       </Card>
+
+      <FiveSScoreAnalyticsCard zones={zones} shiftFilter={shiftFilter} audits={audits} />
 
       <Card className="p-0 overflow-hidden">
         <div className="px-4 py-3 border-b border-line bg-sunken/50 flex items-center justify-between gap-2">

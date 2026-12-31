@@ -19,6 +19,7 @@ from five_s.views.master import (
 from five_s.views.photos import PhotoDownloadView, PhotoUploadView
 from five_s.views.reports import (
     DailyCsvReportView,
+    DashboardAnalyticsView,
     DashboardSummaryView,
     GembaOverrideListCreateView,
     LeaderboardView,
@@ -71,6 +72,7 @@ urlpatterns = [
     path('occurrences/my-due/', MyDueOccurrencesView.as_view(), name='five-s-my-due-occurrences'),
     path('gemba-overrides/', GembaOverrideListCreateView.as_view(), name='five-s-gemba-overrides'),
     path('dashboard/summary/', DashboardSummaryView.as_view(), name='five-s-dashboard-summary'),
+    path('dashboard/analytics/', DashboardAnalyticsView.as_view(), name='five-s-dashboard-analytics'),
     path('leaderboard/', LeaderboardView.as_view(), name='five-s-leaderboard'),
     path('reports/daily.csv', DailyCsvReportView.as_view(), name='five-s-daily-csv'),
 ]

@@ -4,9 +4,11 @@ import { fetchAllPages, type PagedResponse } from './pagination';
 import type {
   AssignmentCoverageSummary,
   AuditRecordItem,
+  AuditType,
   CapaTicketItem,
   ChecklistQuestion,
   CockpitFiveSUser,
+  DashboardAnalyticsData,
   DashboardSummary,
   GembaOverrideItem,
   LeaderboardData,
@@ -110,6 +112,18 @@ export const fiveSApi = {
     apiJson<DashboardSummary>(
       `/dashboard/summary/?date=${encodeURIComponent(date)}&shift=${encodeURIComponent(shift)}`
     ),
+  getDashboardAnalytics: (params: {
+    month: string;
+    shift?: ShiftCode | 'ALL';
+    zone?: ZoneCode | 'ALL';
+    auditType?: AuditType | 'ALL';
+  }) => {
+    const q = new URLSearchParams({ month: params.month });
+    if (params.shift) q.set('shift', params.shift);
+    if (params.zone) q.set('zone', params.zone);
+    if (params.auditType) q.set('audit_type', params.auditType);
+    return apiJson<DashboardAnalyticsData>(`/dashboard/analytics/?${q.toString()}`);
+  },
   getLeaderboard: (month: string, zone: ZoneCode | 'ALL' = 'ALL', shift: ShiftCode | 'ALL' = 'ALL') =>
     apiJson<LeaderboardData>(
       `/leaderboard/?month=${encodeURIComponent(month)}&zone=${encodeURIComponent(zone)}&shift=${encodeURIComponent(shift)}`
@@ -124,6 +138,7 @@ export const fiveSApi = {
       params
     );
   },
+  getAuditDetail: (id: number) => apiJson<AuditRecordItem>(`/audits/${id}/`),
   submitAudit: (payload: Record<string, unknown>) =>
     apiJson<AuditRecordItem>('/audits/', { method: 'POST', body: JSON.stringify(payload) }),
   getTickets: async (params?: Record<string, string>) =>

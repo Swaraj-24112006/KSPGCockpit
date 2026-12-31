@@ -12,6 +12,7 @@ from five_s.constants import normalize_factory_code
 from five_s.models.audit import Audit
 from five_s.models.gemba import GembaOverride
 from five_s.permissions import HasAnyFiveSRole, IsDashboardFiveS, IsManagementFiveS, require_scope
+from five_s.services.analytics import build_dashboard_analytics
 from five_s.services.reports import (
     build_dashboard_summary,
     build_leaderboard,
@@ -141,6 +142,20 @@ class DashboardSummaryView(APIView):
             user=request.user,
             target_date=target_date,
             shift_filter=shift_param,
+        )
+        return Response(data)
+
+
+class DashboardAnalyticsView(APIView):
+    permission_classes = [IsDashboardFiveS]
+
+    def get(self, request):
+        data = build_dashboard_analytics(
+            user=request.user,
+            month_str=request.query_params.get('month'),
+            shift_filter=request.query_params.get('shift'),
+            zone_filter=request.query_params.get('zone'),
+            audit_type_filter=request.query_params.get('audit_type'),
         )
         return Response(data)
 
