@@ -1306,30 +1306,111 @@ def build_input_files_status(
     for u in active_uploads:
         by_slot.setdefault(u.file_slot, []).append(u)
 
+    # Include auto-generated Inventory_Escalation_Log mirror when present
+    gen_inv_esc = (
+        InputFileUpload.objects.filter(
+            period_ym=safe_ym, file_slot=GENERATED_INV_ESC_SLOT, is_active=True
+        )
+        .order_by("-uploaded_at")
+        .first()
+    )
+
+    # Detect biometric presence even if imported via legacy DB without raw InputFileUpload
+    bio_has_direct = BiometricAttendanceRecord.objects.filter(
+        period_ym=safe_ym, source_type="DIRECT"
+    ).exists()
+    bio_has_contract = BiometricAttendanceRecord.objects.filter(
+        period_ym=safe_ym, source_type="CONTRACT"
+    ).exists()
+    bio_latest_by_src: Dict[str, BiometricUploadBatch] = {}
+    for b in BiometricUploadBatch.objects.filter(period_ym=safe_ym).order_by("-uploaded_at_iso"):
+        bio_latest_by_src.setdefault(b.source_type, b)
+
+    has_actor_context = is_open_mode or user_obj is not None or safe_user is not None
+
+    file_permissions: Dict[str, bool] = {}
+    for spec in STANDARD_GRID_SPECS:
+        file_permissions[spec.slot] = (
+            can_actor_edit_dataset(user_obj, safe_user, spec.slot, is_open_mode=is_open_mode)
+            if has_actor_context
+            else True
+        )
+    for ds_spec in DATASET_SPECS:
+        file_permissions[ds_spec.id] = (
+            can_actor_edit_dataset(user_obj, safe_user, ds_spec.id, is_open_mode=is_open_mode)
+            if has_actor_context
+            else True
+        )
+    file_permissions["dev_log"] = (
+        can_actor_edit_dataset(user_obj, safe_user, "dev_log", is_open_mode=is_open_mode)
+        if has_actor_context
+        else True
+    )
+
     standard_inputs: List[Dict[str, Any]] = []
     for spec in STANDARD_GRID_SPECS:
+        if has_actor_context and not file_permissions.get(spec.slot, False):
+            continue
         matches = by_slot.get(spec.slot) or []
         rec = matches[0] if matches else None
+        if rec is None and spec.slot == "inv_esc_log" and gen_inv_esc is not None:
+            rec = gen_inv_esc
+
+        present = rec is not None
+        file_name = rec.original_filename if rec else spec.canonical_name
+        rel_path = rec.rel_path if rec else ""
+        size = int(rec.file_size) if rec else 0
+        modified = rec.uploaded_at.isoformat() if rec and rec.uploaded_at else ""
+
+        if not present and spec.slot == "bio_direct" and bio_has_direct:
+            present = True
+            b = bio_latest_by_src.get("DIRECT")
+            file_name = (b.filename if b and b.filename else spec.canonical_name)
+            rel_path = f"{spec.target_subdir}/{spec.canonical_name}"
+            modified = b.uploaded_at_iso if b else ""
+        elif not present and spec.slot == "bio_contract" and bio_has_contract:
+            present = True
+            b = bio_latest_by_src.get("CONTRACT")
+            file_name = (b.filename if b and b.filename else spec.canonical_name)
+            rel_path = f"{spec.target_subdir}/{spec.canonical_name}"
+            modified = b.uploaded_at_iso if b else ""
+
         standard_inputs.append({
             "id": spec.slot,
             "name": spec.canonical_name,
             "description": spec.description,
             "required": spec.grid_required,
-            "present": rec is not None,
-            "fileName": rec.original_filename if rec else spec.canonical_name,
-            "relPath": rec.rel_path if rec else "",
-            "size": int(rec.file_size) if rec else 0,
-            "modified": rec.uploaded_at.isoformat() if rec and rec.uploaded_at else "",
+            "present": present,
+            "fileName": file_name,
+            "relPath": rel_path,
+            "size": size,
+            "modified": modified,
         })
 
+    # v43 retired legacy MF1..Machining folder attendance in favor of Biometric Direct/CLMS
     manpower_units: List[Dict[str, Any]] = []
-    for unit in MANPOWER_UNITS:
-        slot = MANPOWER_UNIT_TO_SLOT[unit]
-        cnt = len(by_slot.get(slot) or [])
-        manpower_units.append({"unit": unit, "count": cnt, "present": cnt > 0})
 
-    files_list = [
-        {
+    files_list = []
+    for u in active_uploads:
+        if has_actor_context:
+            # Match upstream: show only files the actor is authorized to edit/upload
+            slot_key = u.file_slot
+            allowed = file_permissions.get(slot_key)
+            if allowed is None:
+                allowed = can_actor_edit_dataset(
+                    user_obj, safe_user, slot_key, is_open_mode=is_open_mode
+                )
+            if not allowed and user_obj is not None:
+                slot_spec = SLOT_MAP.get(slot_key)
+                if slot_spec and (
+                    getattr(user_obj, "is_superuser", False)
+                    or user_obj.has_perm("executive_mis.upload_all_mis_files")
+                    or user_obj.has_perm(f"executive_mis.{slot_spec.perm_codename}")
+                ):
+                    allowed = True
+            if not allowed:
+                continue
+        files_list.append({
             "id": str(u.id),
             "slot": u.file_slot,
             "name": u.original_filename,
@@ -1338,19 +1419,7 @@ def build_input_files_status(
             "updatedAt": u.uploaded_at.isoformat() if u.uploaded_at else "",
             "modified": u.uploaded_at.isoformat() if u.uploaded_at else "",
             "category": u.subfolder or "Standard Input",
-        }
-        for u in active_uploads
-    ]
-
-    file_permissions: Dict[str, bool] = {}
-    for spec in STANDARD_GRID_SPECS:
-        file_permissions[spec.slot] = can_actor_edit_dataset(
-            user_obj, safe_user, spec.slot, is_open_mode=is_open_mode
-        )
-    for ds_spec in DATASET_SPECS:
-        file_permissions[ds_spec.id] = can_actor_edit_dataset(
-            user_obj, safe_user, ds_spec.id, is_open_mode=is_open_mode
-        )
+        })
 
     return {
         "period_ym": safe_ym,
@@ -2738,10 +2807,17 @@ def get_data_hub_catalog_for_actor(
             "canTemplate": True,
         })
 
-    file_permissions = {
-        s.id: can_actor_edit_dataset(user_obj, safe_user, s.id, is_open_mode=is_open_mode)
-        for s in DATASET_SPECS
+    file_permissions: Dict[str, bool] = {
+        s.slot: can_actor_edit_dataset(user_obj, safe_user, s.slot, is_open_mode=is_open_mode)
+        for s in STANDARD_GRID_SPECS
     }
+    for s in DATASET_SPECS:
+        file_permissions[s.id] = can_actor_edit_dataset(
+            user_obj, safe_user, s.id, is_open_mode=is_open_mode
+        )
+    file_permissions["dev_log"] = can_actor_edit_dataset(
+        user_obj, safe_user, "dev_log", is_open_mode=is_open_mode
+    )
     return {
         "period_ym": safe_ym,
         "can_bulk_upload": can_actor_bulk_upload(user_obj, safe_user, is_open_mode=is_open_mode),

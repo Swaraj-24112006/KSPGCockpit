@@ -304,9 +304,11 @@ def can_actor_edit_dataset(
     *,
     is_open_mode: bool = False,
 ) -> bool:
-    """Enforce v43 17-dataset RBAC matrix + monolith per-slot upload perms."""
-    spec = get_dataset_spec(dataset_id)
-    if not spec:
+    """Enforce v43 17-dataset + log-slot RBAC matrix + monolith per-slot upload perms."""
+    ds_key = str(dataset_id or "").strip()
+    is_log_slot = ds_key in ("dev_log", "deviation_log", "inv_esc_log")
+    spec = get_dataset_spec(ds_key)
+    if not spec and not is_log_slot:
         return False
     if is_open_mode and user_obj is None:
         return True
@@ -314,9 +316,21 @@ def can_actor_edit_dataset(
         return True
 
     role = str((safe_user or {}).get("role") or "").upper()
-    # Data Admin and Plant Head have full access to all controlled datasets
+    # Data Admin and Plant Head have full access to all controlled datasets and log workbooks
     if role in ("DATA_ADMIN", "PLANT_HEAD"):
         return True
+
+    # Log workbooks (dev_log, inv_esc_log) are restricted to Data Admin / Plant Head
+    # (unless an EXECUTIVE_VIEWER monolith user has explicit Django upload_* permission)
+    if is_log_slot:
+        if user_obj is not None and role == "EXECUTIVE_VIEWER":
+            slot_key = "deviation_log" if ds_key in ("dev_log", "deviation_log") else ds_key
+            slot_spec = SLOT_MAP.get(slot_key)
+            if user_obj.has_perm("executive_mis.upload_all_mis_files") or (
+                slot_spec and user_obj.has_perm(f"executive_mis.{slot_spec.perm_codename}")
+            ):
+                return True
+        return False
 
     # Strictly blocked plant roles for Data Hub uploads/edits
     if role in ("OPERATION_HEAD", "SHIFT_SUPERVISOR", "TEAM_LEADER"):

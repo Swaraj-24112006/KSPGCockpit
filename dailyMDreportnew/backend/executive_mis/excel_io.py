@@ -478,7 +478,7 @@ def validate_parsed_workbook_for_slot(
             _scan_header_match(
                 aoa,
                 lambda vals, _r: any(
-                    k in v for v in vals for k in ("rm_part", "part number", "part #", "material")
+                    k in v for v in vals for k in ("rm_part", "rm part", "part number", "part #", "part no", "material")
                 ),
             )
             for aoa in all_aoas
@@ -491,8 +491,8 @@ def validate_parsed_workbook_for_slot(
         ok = any(
             _scan_header_match(
                 aoa,
-                lambda vals, _r: any(k in v for v in vals for k in ("fg_part", "fg part", "parent", "assembly", "product number"))
-                and any(k in v for v in vals for k in ("rm_part", "rm part", "component", "child", "part number")),
+                lambda vals, _r: any(k in v for v in vals for k in ("fg_part", "fg part", "parent", "assembly", "product number", "part #", "part no"))
+                and any(k in v for v in vals for k in ("rm_part", "rm part", "component", "child", "part number", "material")),
             )
             for aoa in all_aoas
         )
@@ -504,8 +504,8 @@ def validate_parsed_workbook_for_slot(
         ok = any(
             _scan_header_match(
                 aoa,
-                lambda vals, _r: any(k in v for v in vals for k in ("rm_part", "part", "material"))
-                and any(k in v for v in vals for k in ("qty", "quantity", "git", "transit", "eta", "po")),
+                lambda vals, _r: any(k in v for v in vals for k in ("rm_part", "rm part", "part", "material"))
+                and any(k in v for v in vals for k in ("qty", "quantity", "git", "transit", "eta", "expected date", "delivery date", "po")),
             )
             for aoa in all_aoas
         )
@@ -517,8 +517,8 @@ def validate_parsed_workbook_for_slot(
         ok = any(
             _scan_header_match(
                 aoa,
-                lambda vals, _r: any(k in v for v in vals for k in ("part_number", "part", "mf"))
-                and any(k in v for v in vals for k in ("fst", "line_1", "oee", "mf", "description")),
+                lambda vals, _r: any(k in v for v in vals for k in ("part_number", "part number", "part #", "part no", "part", "mf"))
+                and any(k in v for v in vals for k in ("fst", "line_1", "line", "oee", "cycle", "mf", "description")),
             )
             for aoa in all_aoas
         )
@@ -531,7 +531,10 @@ def validate_parsed_workbook_for_slot(
             _scan_header_match(
                 aoa,
                 lambda vals, _r: any(
-                    k in v for v in vals for k in ("line_name", "line_loss_factor", "absenteeism", "team_leaders", "mf")
+                    k in v for v in vals for k in (
+                        "line_name", "line name", "line_loss_factor", "loss factor",
+                        "absenteeism", "team_leaders", "team leader", "operator", "mini factory", "mf",
+                    )
                 ),
             )
             for aoa in all_aoas
@@ -545,7 +548,10 @@ def validate_parsed_workbook_for_slot(
             _scan_header_match(
                 aoa,
                 lambda vals, _r: any(
-                    k in v for v in vals for k in ("emp_no", "empno", "employee_name", "name", "department", "doj")
+                    k in v for v in vals for k in (
+                        "emp_no", "emp no", "empno", "employee_name", "employee name",
+                        "name", "department", "dept", "doj", "joining",
+                    )
                 ),
             )
             for aoa in all_aoas
@@ -559,7 +565,10 @@ def validate_parsed_workbook_for_slot(
             _scan_header_match(
                 aoa,
                 lambda vals, _r: any(
-                    k in v for v in vals for k in ("esc_id", "rm_part", "mini factory", "issue", "action")
+                    k in v for v in vals for k in (
+                        "esc_id", "rm_part", "rm part", "mini_factory", "mini factory",
+                        "supplier", "reason", "severity", "issue", "action", "status",
+                    )
                 ),
             )
             for aoa in all_aoas

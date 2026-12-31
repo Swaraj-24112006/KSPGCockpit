@@ -338,17 +338,23 @@ class FolderUploadRolloverAndDownloadTests(MisBaseTestCase):
         self.assertIn("Manpower Data/MF1/MF1_Att.xlsx", saved_paths)
         self.assertIn("Manpower Data/Machining/MC_Att.xlsx", saved_paths)
 
-        # Verify 11-card grid & human label (never filesystem path)
+        # Verify v43 18-card grid (matching Dailyreport18122026) & human label (never filesystem path)
         r_status = self.client.get("/api/input_files?period=2026-12")
         self.assertEqual(r_status.status_code, 200)
         st = r_status.json()
-        self.assertEqual(len(st["standard_inputs"]), 11)
-        self.assertTrue(all(card["present"] for card in st["standard_inputs"]))
+        self.assertEqual(len(st["standard_inputs"]), 18)
+        std_by_id = {card["id"]: card for card in st["standard_inputs"]}
+        expected_18 = {
+            "calendar", "crm", "demand", "master", "mb51", "mb52", "price", "prod_plan", "rmpm",
+            "bio_direct", "bio_contract", "rm_master", "bom_master", "open_po_git",
+            "mp_routing", "line_policy", "emp_tenure", "inv_esc_log",
+        }
+        self.assertEqual(set(std_by_id.keys()), expected_18)
+        for core_id in ("calendar", "crm", "demand", "master", "mb51", "mb52", "price", "prod_plan", "rmpm"):
+            self.assertTrue(std_by_id[core_id]["present"], f"{core_id} should be present")
         self.assertNotIn("/", st["folder"])
         self.assertIn("Dec 2026", st["folder"])
-        mp_map = {u["unit"]: u["count"] for u in st["manpower_units"]}
-        self.assertEqual(mp_map["MF1"], 1)
-        self.assertEqual(mp_map["Machining"], 1)
+        self.assertEqual(st["manpower_units"], [])
 
         # Verify CRM Rollover Output used Plan (600) NOT CB (9999), and computed carryover!
         crm_out = CrmRolloverOutput.objects.get(period_ym="2026-12")
@@ -1424,10 +1430,27 @@ class RbacPdfFullMatrixTests(MisBaseTestCase):
             )
             self.assertEqual(r_bulk.status_code, expected, f"isBulk mismatch for {rk}")
 
-        # 5. Legacy /api/input_files & /api/download_input_file: 403 for OH, SS, TL; per-file check on download
+        # 5. /api/input_files & /api/download_input_file: 403 for OH, SS, TL; role-filtered 18-card grid; per-file check on download
         for rk in ("OPERATION_HEAD", "SHIFT_SUPERVISOR", "TEAM_LEADER"):
             self.assertEqual(Client().get("/api/input_files?period=2026-12", **hdrs[rk]).status_code, 403)
             self.assertEqual(Client().get("/api/download_input_file?period=2026-12&path=Mb51.xlsx", **hdrs[rk]).status_code, 403)
+
+        # Verify exact role-filtered standard_inputs counts (v43 18-file parity)
+        for rk, expected_cnt in (
+            ("DATA_ADMIN", 18),
+            ("PLANT_HEAD", 18),
+            ("PRODUCTION_PLANNER", 13),
+            ("PROCUREMENT_TEAM", 6),
+            ("MF_MANAGER", 3),
+            ("HR_TEAM", 2),
+        ):
+            r_ifm = Client().get("/api/input_files?period=2026-12", **hdrs[rk])
+            self.assertEqual(r_ifm.status_code, 200, f"/api/input_files failed for {rk}")
+            self.assertEqual(
+                len(r_ifm.json()["standard_inputs"]),
+                expected_cnt,
+                f"Expected {expected_cnt} standard_inputs cards for {rk}",
+            )
 
         # Planner can download Demand.xlsx (200) but NOT Mb51.xlsx (403)
         self.assertEqual(Client().get("/api/download_input_file?period=2026-12&path=Demand.xlsx", **hdrs["PRODUCTION_PLANNER"]).status_code, 200)
